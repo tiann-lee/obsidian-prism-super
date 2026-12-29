@@ -12,6 +12,8 @@ Judgement-call standards read during `/code-review`, complementing automated che
 - **Stepped optical radii over identical copy.** Stacked secondary cards (queued/takeover cards above the composer) should follow the composer radius setting with smaller stepped values (e.g., `6 / 10 / 12 / 14px`) rather than copying large pill radii (`24px`) verbatim.
 - **No budget-gaming compression.** When a module approaches its 40 KB cap (`ADR-008`), extract shared logic into a lower-layer helper module rather than stripping whitespace or collapsing readable identifiers.
 - **Keep `style.css` within raw budget before finishing.** `test/gates/performance-fitness.test.mjs` enforces `style.css <= 208,800 B` / `860` lines and `darkChatActiveBytes < 180 KB`; deduplicate redundant variable overrides instead of raising thresholds.
+- **Reuse lightweight host grouping.** When the host already groups read-only rows with `divide-y` / outer hairline borders (e.g., `ask-*-entry-readonly`), keep rows transparent and tint only the divider instead of wrapping each row in opaque `.rounded-xl.bg-card` chrome.
+- **Scope fixed icon-button sizing strictly.** Inside toolbars that mix icons and text pills (e.g., subagent count pills in `cascade-system-message-toolbar`), bind `24x24 / padding: 0` explicitly to icon classes (`.agy-button-icon`, `.agy-button-icon-sm`, `.ag-cs-turn-more-btn`) rather than broad `button:not(...)` selectors.
 
 ## Tooling & Hygiene
 

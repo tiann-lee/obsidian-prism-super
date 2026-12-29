@@ -61,29 +61,29 @@ function pickWorkbenchTarget(targets) {
   );
 }
 
-function evalInTarget(wsUrl, expression) {
+function callCdp(wsUrl, method, params) {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(wsUrl);
     const timer = setTimeout(() => {
       try { ws.close(); } catch {}
-      reject(new Error('CDP Runtime.evaluate timed out'));
+      reject(new Error(`CDP ${method} timed out`));
     }, 10000);
     ws.onopen = () => {
-      ws.send(JSON.stringify({
-        id: 1,
-        method: 'Runtime.evaluate',
-        params: { expression, returnByValue: true, awaitPromise: true },
-      }));
+      ws.send(JSON.stringify({ id: 1, method, params }));
     };
     ws.onmessage = (event) => {
       clearTimeout(timer);
       const msg = JSON.parse(event.data);
       try { ws.close(); } catch {}
+      if (msg.error) {
+        reject(new Error(msg.error.message || `CDP ${method} error`));
+        return;
+      }
       if (msg.result?.exceptionDetails) {
         reject(new Error(msg.result.exceptionDetails.exception?.description || msg.result.exceptionDetails.text || 'Evaluation failed'));
         return;
       }
-      resolve(msg.result?.result?.value);
+      resolve(msg.result);
     };
     ws.onerror = (err) => {
       clearTimeout(timer);
@@ -92,13 +92,56 @@ function evalInTarget(wsUrl, expression) {
   });
 }
 
+function evalInTarget(wsUrl, expression) {
+  return callCdp(wsUrl, 'Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
+    .then((res) => res?.result?.value);
+}
+
+function buildSelectorExpr(selector) {
+  return `(() => {
+    const nodes = [...document.querySelectorAll(${JSON.stringify(selector)})];
+    return nodes.slice(0, 12).map((el) => {
+      const cs = getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      const cv = el.querySelector(':scope > .ag-cs-prism-rim-cv');
+      const cvR = cv ? cv.getBoundingClientRect() : null;
+      const cvCs = cv ? getComputedStyle(cv) : null;
+      return {
+        tag: el.tagName,
+        testid: el.getAttribute('data-testid'),
+        rect: { x: +r.left.toFixed(2), y: +r.top.toFixed(2), w: +r.width.toFixed(2), h: +r.height.toFixed(2) },
+        bg: cs.backgroundColor,
+        borderRadius: [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius],
+        borderWidth: [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth],
+        gap: cs.gap,
+        padding: cs.padding,
+        boxShadow: cs.boxShadow,
+        rimCanvas: cv ? {
+          attrW: cv.width,
+          attrH: cv.height,
+          display: cvCs.display,
+          borderRadius: cvCs.borderTopLeftRadius,
+          dx: +(cvR.left - r.left).toFixed(2),
+          dy: +(cvR.top - r.top).toFixed(2),
+          scaleX: cvR.width ? +(cv.width / cvR.width).toFixed(4) : 0,
+          scaleY: cvR.height ? +(cv.height / cvR.height).toFixed(4) : 0,
+        } : null,
+      };
+    });
+  })()`;
+}
+
 function parseArgs(argv) {
-  const opts = { list: false, expr: '', file: '', port: 0 };
+  const opts = { list: false, expr: '', file: '', selector: '', clipShot: '', pad: 24, scale: 2, port: 0 };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--list') opts.list = true;
     else if (arg === '--expr' && argv[i + 1]) opts.expr = argv[++i];
     else if (arg === '--file' && argv[i + 1]) opts.file = argv[++i];
+    else if (arg === '--selector' && argv[i + 1]) opts.selector = argv[++i];
+    else if (arg === '--clip-shot' && argv[i + 1]) opts.clipShot = argv[++i];
+    else if (arg === '--pad' && argv[i + 1]) opts.pad = Math.max(0, Number(argv[++i]) || 0);
+    else if (arg === '--scale' && argv[i + 1]) opts.scale = Math.max(1, Math.min(4, Number(argv[++i]) || 2));
     else if (arg === '--port' && argv[i + 1]) opts.port = Number(argv[++i]) || 0;
   }
   return opts;
@@ -114,9 +157,9 @@ if (opts.list) {
   process.exit(0);
 }
 
-const expr = opts.file ? fs.readFileSync(path.resolve(opts.file), 'utf8') : opts.expr;
+const expr = opts.file ? fs.readFileSync(path.resolve(opts.file), 'utf8') : opts.selector ? buildSelectorExpr(opts.selector) : opts.expr;
 if (!expr.trim()) {
-  console.error('Usage: node scripts/cdp-inspect.mjs [--list | --expr "<js>" | --file <path>] [--port <n>]');
+  console.error('Usage: node scripts/cdp-inspect.mjs [--list | --expr "<js>" | --file <path> | --selector "<css>" [--clip-shot <out.png> --pad <px> --scale <n>]] [--port <n>]');
   process.exit(1);
 }
 
@@ -127,4 +170,24 @@ if (!target) {
 }
 
 const value = await evalInTarget(target.webSocketDebuggerUrl, expr);
+if (opts.clipShot && opts.selector) {
+  const first = Array.isArray(value) ? value[0] : null;
+  if (!first || first.rect.w < 2 || first.rect.h < 2) {
+    console.error(`No visible element matched selector: ${opts.selector}`);
+    process.exit(1);
+  }
+  const clip = {
+    x: Math.max(0, first.rect.x - opts.pad),
+    y: Math.max(0, first.rect.y - opts.pad),
+    width: first.rect.w + opts.pad * 2,
+    height: first.rect.h + opts.pad * 2,
+    scale: opts.scale,
+  };
+  const shot = await callCdp(target.webSocketDebuggerUrl, 'Page.captureScreenshot', { format: 'png', clip });
+  const outPath = path.resolve(opts.clipShot);
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
+  fs.writeFileSync(outPath, Buffer.from(shot.data, 'base64'));
+  console.log(JSON.stringify({ selector: opts.selector, count: value.length, saved: outPath, first }, null, 2));
+  process.exit(0);
+}
 console.log(typeof value === 'string' ? value : JSON.stringify(value, null, 2));

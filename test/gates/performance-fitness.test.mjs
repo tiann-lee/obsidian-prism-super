@@ -688,7 +688,7 @@ test('Performance Fitness 4: ripple-worker 1x1 probe cache, 120ms timeout & CSP 
     assert.ok(h.api.PROBE_TIMEOUT_MS >= 500, `PROBE_TIMEOUT_MS must be >= 500 to avoid Ch1 startup false timeout (got ${h.api.PROBE_TIMEOUT_MS})`);
     assert.ok(h.api.INIT_TIMEOUT_MS >= 800, `INIT_TIMEOUT_MS must be >= 800 (got ${h.api.INIT_TIMEOUT_MS})`);
 
-    const first = await h.api.probeWorkerWebGL2({ timeoutMs: 25, retryDelayMs: 20 });
+    const first = await h.api.probeWorkerWebGL2({ timeoutMs: 25, retryDelayMs: 120 });
     assert.equal(first.ok, false);
     assert.equal(first.reason, 'timeout');
     assert.equal(first.retryable, true, 'First timeout failure must allow one delayed retry');
@@ -700,15 +700,15 @@ test('Performance Fitness 4: ripple-worker 1x1 probe cache, 120ms timeout & CSP 
     assert.equal(h.getCounts().createdWorkers, 1, 'Must not retry before retryDelayMs expires');
 
     // 冷却期过后自动允许第 2 次探针（且仅此 1 次重试）
-    await new Promise((r) => setTimeout(r, 30));
-    const second = await h.api.probeWorkerWebGL2({ timeoutMs: 25, retryDelayMs: 20 });
+    await new Promise((r) => setTimeout(r, 150));
+    const second = await h.api.probeWorkerWebGL2({ timeoutMs: 25, retryDelayMs: 120 });
     assert.equal(second.ok, false);
     assert.equal(second.reason, 'timeout');
     assert.equal(second.retryable, false, 'Second consecutive timeout must permanently lock cache');
     assert.equal(h.getCounts().createdWorkers, 2);
 
     // 第 3 次调用绝不再建 Worker
-    await new Promise((r) => setTimeout(r, 30));
+    await new Promise((r) => setTimeout(r, 150));
     const third = await h.api.probeWorkerWebGL2({ timeoutMs: 25 });
     assert.equal(third.ok, false);
     assert.equal(h.getCounts().createdWorkers, 2, 'Must never exceed 1 retry after consecutive timeouts');

@@ -323,16 +323,14 @@ test('Law 2: Module size & monolith ratchet (new files <= 800 lines / 40 KB; leg
         violations.push(
           `${f}: ${lines} lines / ${bytes} B exceeds new-module cap (${NEW_FILE_MAX_LINES} lines / ${NEW_FILE_MAX_BYTES} B)`
         );
+      } else if (f.endsWith('.js') && bytes / NEW_FILE_MAX_BYTES >= 0.98) {
+        console.warn(`[size-headroom] ${f} is at ${((bytes / NEW_FILE_MAX_BYTES) * 100).toFixed(1)}% of ${NEW_FILE_MAX_BYTES} B cap; prefer extracting shared helpers over compressing formatting.`);
       }
     }
   }
   assert.deepEqual(violations, [], `File size ratchet violations:\n${violations.join('\n')}`);
   for (const f of ['prism-rim-canvas.js', 'home-ripple-host.js']) {
     const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
-    const ratio = Buffer.byteLength(src, 'utf8') / NEW_FILE_MAX_BYTES;
-    if (ratio >= 0.98) {
-      console.warn(`[size-headroom] ${f} is at ${(ratio * 100).toFixed(1)}% of ${NEW_FILE_MAX_BYTES} B cap; prefer extracting shared helpers over compressing formatting.`);
-    }
     assert.equal(/\bconst (?:addS|radG|boxOf|strokeRR|traceGhost)=\(/.test(src), false, `${f}: compressed whitespace helper violates ADR-008 readability`);
   }
 });
@@ -355,6 +353,19 @@ test('Law 6a: style.css anti-rot gate (0 :has(, 100% ASCII, balanced delimiters,
     [],
     `Forbidden new --_* or <=4-char CSS custom properties in style.css (use --ag-prism-*): ${badNewVars.join(', ')}`
   );
+  // Concentric rim canvases compute and clip exact inner radii themselves; border-radius:inherit clips corners on bordered hosts.
+  for (const line of cssText.split(/\r?\n/)) {
+    if (
+      line.includes('.ag-cs-prism-rim-cv{') &&
+      /(?:prism-mirror|step-plan|surface-composer-card|prism-reflect)/.test(line)
+    ) {
+      assert.equal(
+        /border-radius\s*:\s*inherit/i.test(line),
+        false,
+        `Rim canvas rule must not declare border-radius:inherit (causes corner double-arc clipping): ${line.slice(0, 120)}`
+      );
+    }
+  }
 });
 
 test('Law 6b: Runtime innerHTML / outerHTML / insertAdjacentHTML write ratchet permanently locked to 0', () => {

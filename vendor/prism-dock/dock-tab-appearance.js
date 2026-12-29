@@ -102,7 +102,7 @@ function render(ct,x){
     K.toggleRow(x,{key:'convTextColor',title:t('appConvTextColor'),desc:t('appConvTextColorDesc'),checked:vO(cfg,'convTextColor',df)!=='off',defaultValue:'on',attrs:at('convTextColor'),onChange:(v)=>void pt(x,{convTextColor:v?'on':'off'}),onReset:()=>void pt(x,{convTextColor:'on'})}),
     sR('ambientIntensity','appAmbient','0:@0% 35:@35% 70:@70% 100:@100%','','','seg-group is-row-4'),
   ].filter(Boolean)});
-  const cRadR=sRT('composerRadius','wsComposerRadius',[['default','wsRadDef'],['sharp','wsRadSharp'],['medium','wsRadMed'],['round','wsRadRound'],['pill','wsRadPill']],radV,'','seg-group is-row-5');
+  const cRadR=sRT('composerRadius','wsComposerRadius',Object.entries(RAD_LBL),radV,'','seg-group is-row-5');
   const prRimR=sRT('composerPrismRim','wsComposerPrismRim',[['on','wsPrismRimOn'],['accent','wsPrismRimAccent'],['silver','wsPrismRimSilver'],['off','ao.off']],rimV,'','seg-group is-row-4');
   const phR=sRT('placeholderStyle','wsPlaceholderStyle',[['studio','wsStudio'],['host','wsHost']],vO(cfg,'placeholderStyle',df)==='host'?'host':'studio');
   sDis(cRadR,!cOn);sDis(prRimR,!cOn);sDis(phR,!cOn);
@@ -116,7 +116,7 @@ function render(ct,x){
     wR('titlebarIconBlend','appTitlebarIconBlend','','appTitlebarIconBlendDesc'),
   ],null,true);
   const glowOpts=[['follow',o('follow')],['prism',o('glowPrism')],['rainbow',o('glowRainbow')],['cyber',o('glowCyber')],['sunset',o('glowSunset')],['aurora',o('glowAurora')],['plasma',o('glowPlasma')],['mono',o('mono')]];
-  const hlV=vO(cfg,'homeLayout',df),glC=vO(cfg,'homeGlowColor',df),glLbl=glC==='prism'?o('glowPrism'):glC==='rainbow'?o('glowRainbow'):glC==='cyber'?o('glowCyber'):glC==='sunset'?o('glowSunset'):glC==='aurora'?o('glowAurora'):glC==='plasma'?o('glowPlasma'):glC==='mono'?o('mono'):o('follow');
+  const hlV=vO(cfg,'homeLayout',df),glC=vO(cfg,'homeGlowColor',df),glLbl=glowOpts.find(([k])=>k===glC)?.[1]||o('follow');
   const g3=mkDrawer('03','appearance-home','appearance-home',t('appSecHome')||t('appHomeLayout'),`${o(hlV)} · ${glLbl}`,[
     sR('homeLayout','appHomeLayout','studio classic off'),
     wR('homeUsagePanel','appHomeUsagePanel',ho?t('ovHomeOff'):'','appHomeUsagePanelDesc'),

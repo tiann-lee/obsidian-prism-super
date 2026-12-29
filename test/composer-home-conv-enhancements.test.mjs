@@ -109,7 +109,13 @@ test('style.css defines rules for composerRadius, prism-rim accent, homeUsagePan
   assert.match(cfCss, /\[data-ag-cs-codex-flow="on"\]\[data-ag-cs-conv-text-color="on"\]/);
   const idCss = fs.readFileSync(path.join(ROOT, 'vendor/inline-diff/inline-diff-styles.js'), 'utf8');
   assert.match(idCss, /\[data-ag-cs-conv-text-color="on"\] \[data-ag-diff-chip="1"\]/);
-  assert.match(css, /:is\(\[data-testid="user-message-actions"\],\[data-testid="cascade-system-message-toolbar"\]\)\{gap:2px;& button:not\(\.ag-cs-turn-diff-btn\)\{[^}]*width:24px!important;height:24px!important;padding:0!important;border:0!important;[^}]*border-radius:var\(--ag-cs-r-sm\)!important/);
+  assert.match(css, /:is\(\[data-testid="user-message-actions"\] button,\[data-testid="cascade-system-message-toolbar"\] button:is\(\.agy-button-icon,\.ag-cs-turn-more-btn\)\)\{[^}]*width:24px!important;height:24px!important;padding:0!important;border:0!important;[^}]*border-radius:var\(--ag-cs-r-sm\)!important/);
+  assert.equal(css.includes('button:not(.ag-cs-turn-diff-btn)'), false, 'must scope 24px icon sizing strictly to icon-only buttons so pill buttons like subagent counts are never clipped');
+  assert.match(css, /#ag-prism-theme-toggle\{[^}]*border-radius:var\(--ag-cs-r-sm,4px\)!important/);
+  const dockShellSrc = fs.readFileSync(path.join(ROOT, 'vendor/prism-dock/dock-shell.js'), 'utf8');
+  assert.match(dockShellSrc, /\.ag-prism-dock-trigger\.ag-prism-dock-trigger\[data-testid="ag-prism-dock-trigger"\]\{[^}]*border-radius:var\(--ag-cs-r-sm,4px\)!important/);
+  assert.match(css, /\[data-testid="system-message-row"\]\{border:1px solid var\(--_kb\)!important;border-radius:8px!important;[^}]*& button\{border-radius:7px!important\}\}/);
+  assert.match(css, /html\[data-ag-cs-style\] \[data-testid="new-conversation-button"\]\{border:0!important;border-radius:8px!important;/);
   assert.equal(css.includes('[data-testid="revert-button"]'), false, 'revert-button must share unified message action bar style with no special border/red hover');
   const cmCss = fs.readFileSync(path.join(ROOT, 'vendor/context-menu/context-menu-styles.js'), 'utf8');
   assert.match(cmCss, /\.ag-cs-turn-diff-btn,& \.ag-cs-turn-more-btn\{[^}]*height:24px;min-width:24px;[^}]*border-radius:var\(--ag-cs-r-sm,4px\)/);

@@ -22,8 +22,9 @@ const ga = (e, k) => e?.getAttribute?.(k), ra = (e, k) => e?.removeAttribute?.(k
 const dis = (e) => !e || e.isConnected === false, gbr = (e) => e?.getBoundingClientRect?.();
 const addS = (g, a) => { for (let i = 0; i < a.length; i += 2) g.addColorStop(a[i], a[i + 1]); return g; };
 const radG = (ctx, x, y, r, st) => addS(ctx.createRadialGradient(x, y, 0, x, y, r), st);
+const getCore = () => G.__agCsRippleCore || G.__agPrismRipple;
 const palS = (g, tk, dk, ws, acc) => {
-  const core = G.__agCsRippleCore || G.__agPrismRipple;
+  const core = getCore();
   const stops = tk === 'accent' && acc && isFn(core?.buildAccentRimStops)
     ? core.buildAccentRimStops(acc, dk)
     : ws
@@ -38,7 +39,7 @@ const CS = 'data-ag-cs-', PB = CS + 'prism-box', PM = CS + 'prism-mirror', RF = 
 const isP = (b) => ga(b, PB) === '1', CAP = { capture: true, passive: true };
 const isSC = (b) => !!b && (b.scrollTop > 0 || (b.clientHeight > 0 && b.scrollHeight > b.clientHeight + 2 && (/(?:^|\s)overflow-(?:y-)?(?:auto|scroll)(?:\s|$)/.test(b.className || ga(b, 'class') || '') || /^(?:auto|scroll|overlay)$/.test(T(() => getComputedStyle(b).overflowY) || ''))));
 const okP = (b) => isP(b) && !isSC(b);
-const parseAmbientScale = (r) => G.__agPrismRipple?.parseAmbientScale ? G.__agPrismRipple.parseAmbientScale(r) : r == null || r === '' ? 1 : mx(0, mn(1, +r > 1 ? +r / 100 : Number.isFinite(+r) ? +r : 1));
+const parseAmbientScale = (r) => getCore()?.parseAmbientScale ? getCore().parseAmbientScale(r) : r == null || r === '' ? 1 : mx(0, mn(1, +r > 1 ? +r / 100 : Number.isFinite(+r) ? +r : 1));
 function createPrismRimCanvasController({
 isDestroyed: dead, isAllowed: ok, isDarkTheme: isDk, motionReduced: mRed, getMinFrameGapMs: gGap, getAmbientIntensity: gAmb, getAccentTone: gAcc,
 canMountRealCanvas: canCv, setAttrIfChanged: sA, runGuardedMut: gM, getActiveCrystalTrack: gTrk, setCrystalPointerClient: sCrys,
@@ -101,7 +102,7 @@ const onWpVars = alive((ev) => {
 });
 const readAmb = () => parseAmbientScale(gAmb ? gAmb() : gh(CS + 'ambient'));
 const readAccentRgb = (dark) => {
-  const core = G.__agCsRippleCore || G.__agPrismRipple;
+  const core = getCore();
   const fallback = dark ? [102, 157, 246] : [37, 99, 235];
   if (!isFn(core?.getThemeAccentKey) || !isFn(core?.readThemeAccentRgb)) return fallback;
   const doc = getDoc();
@@ -128,7 +129,8 @@ const ptrIn = () => ptr.x >= -1000, hasLitRim = () => pB.some((e) => !e.cl) || !
 const dragOff = () => gh(CS + 'resizing') === '1' || gh(CS + 'mascot-drag') === '1', canDraw = () => !isWB() && !dragOff() && isRimOn() && ptrIn();
 const wake = () => { if (canDraw()) { drawAt = 0; schedRaf(); } };
 const clrT = (id) => (id ? (isFn(G.clearTimeout) && clearTimeout(id), 0) : 0), clrIdle = () => { idleT = clrT(idleT); };
-const zCv = (c) => { if (c) { if (c.width || c.height) c.width = c.height = 0; if (c.style) { c.style.display = 'none'; c.style.visibility = ''; c.style.opacity = ''; c.style.maskImage = ''; } } };
+const clrVis = (s, d = '') => { if (s) { s.display = d; s.visibility = ''; s.opacity = ''; } };
+const zCv = (c) => { if (c) { if (c.width || c.height) c.width = c.height = 0; clrVis(c.style, 'none'); if (c.style) c.style.maskImage = ''; } };
 const zEnt = (e, all) => { if (e && (all || e.cl)) { e._s = ''; e._mk = ''; e._gc = null; e.cl = true; zCv(e.cv); } };
 const rstBr = () => { for (const e of pB) e.br = -1; }, offRim = () => { clrRaf(); clrAll(1); }, hidRim = () => { clrRaf(); shrinkRims(1); };
 const cGrad = (e, slot, key, build) => { const c = e._gc || (e._gc = Object.create(null)), h = c[slot]; return h && h.k === key ? h.g : (c[slot] = { k: key, g: build() }).g; };
@@ -267,21 +269,22 @@ const paintRim = (e, active, lx, ly, radius, dark, toneKey = 'default', amb = 1)
   }
   const dprCap = busOf()?.getAdaptiveDprCap?.(1.5) || 1.5;
   const dpr = mn(winOf()?.devicePixelRatio || G.devicePixelRatio || 1, dprCap);
-  const w = mx(4, rn((e.rect.width + ip) * dpr));
-  const h = mx(4, rn((e.rect.height + ip) * dpr));
+  const off = (e.bw || 0) - ip * 0.5;
+  const w = mx(4, rn((e.rect.width - off * 2) * dpr));
+  const h = mx(4, rn((e.rect.height - off * 2) * dpr));
   const cssR = e.br >= 0 ? e.br : 10, dk = dark ? 1 : 0;
   const wpFb = dark && !actWp && wpA && !isSilver && !isAcc;
   const tkK = `${dk}|${toneKey}|${isAcc ? acc.join(',') : actWp ? wpSig : (wpFb ? 1 : '')}`;
-  const sig = `${w}|${h}|${radius}|${isM ? `${dk}|m|${isSilver ? 's' : ''}` : tkK}|${isRB ? 'b' : isRT ? 't' : ''}|${effA.toFixed(3)}|${cssR}|${ip}`;
+  const sig = `${w}|${h}|${radius}|${isM ? `${dk}|m|${isSilver ? 's' : ''}` : tkK}|${isRB ? 'b' : isRT ? 't' : ''}|${effA.toFixed(3)}|${cssR}|${off}`;
   const stC = e.cv.style, hCv = stC?.display === 'none' || stC?.visibility === 'hidden' || stC?.opacity === '0';
   if (!e.cl && !hCv && e.cv.width === w && e.cv.height === h && e._s === sig && ab(lx - e._x) < 0.5 && ab(ly - e._y) < 0.5) return true;
-  if (hCv && stC) { if (stC.display === 'none') stC.display = ''; if (stC.visibility === 'hidden') stC.visibility = ''; if (stC.opacity === '0') stC.opacity = ''; }
+  if (hCv) clrVis(stC);
   if (e.cv.width !== w || e.cv.height !== h) { e.cv.width = w; e.cv.height = h; }
   e.cl = false; e._s = sig; e._x = lx; e._y = ly;
   const ctx = e.ctx;
   ctx.clearRect(0, 0, w, h);
-  const padOff = ip * 0.5, gx = (lx + padOff) * dpr, gy = (ly + padOff) * dpr, gr = radius * dpr;
-  const inset = (ip ? 1 : sbR ? 0.5 : 0.75) * dpr, rw = mx(2, w - inset * 2), rh = mx(2, h - inset * 2), rr = mn(rw * 0.5, rh * 0.5, mx(0, cssR - (sbR ? 0.5 : 0)) * dpr);
+  const gx = (lx - off) * dpr, gy = (ly - off) * dpr, gr = radius * dpr;
+  const inC = off < 0 ? -off : 0.5, inset = inC * dpr, rw = mx(2, w - inset * 2), rh = mx(2, h - inset * 2), rr = mn(rw * 0.5, rh * 0.5, mx(0, cssR - off - inC) * dpr);
   const prevA = ctx.globalAlpha, resA = () => { ctx.globalAlpha = prevA ?? 1; return true; };
   const canS = isFn(ctx.save), canClip = canS && isFn(ctx.clip), canTr = canS && isFn(ctx.translate) && isFn(ctx.restore);
 const clipBox = (x, y, cw, ch, cr, drawFn) => { ctx.save(); strokeRR(ctx, x, y, cw, ch, cr); ctx.clip(); drawFn(); ctx.restore(); };
@@ -294,29 +297,29 @@ const clipBox = (x, y, cw, ch, cr, drawFn) => { ctx.save(); strokeRR(ctx, x, y, 
   };
 
   if (isM) {
+    const cvR = mn(w * .5, h * .5, mx(0, cssR - off) * dpr);
+    const drawM = () => {
+      const mSt = dark ? [0, rW('.95'), .24, 'rgba(232,240,252,0.56)', .54, rg('186,202,228', .18), .85, rg('148,168,198', .03), 1, rz('148,168,198')] : (isSilver ? [0, '#FFFFFF', .26, '#CBD5E1', .56, '#94A3B8', .84, rg('100,116,139', .38), 1, '#64748B00'] : [0, '#0EA5E9', .26, '#2563EB', .56, '#7C3AED', .84, rg('2,132,199', .38), 1, '#0284C700']);
+      strokeRad('ms', `${gr}|${dk}|${isSilver ? 's' : ''}`, gx, gy, gr, (dark ? 1.35 : 1.45) * dpr, dark ? effA : mn(.88, effA * .84), (x, y, rad) => radG(ctx, x, y, rad, mSt));
+    };
     if (canClip && isFn(ctx.fillRect)) {
-      clipBox(0, 0, w, h, mn(w * .5, h * .5, cssR * dpr), () => {
+      clipBox(0, 0, w, h, cvR, () => {
         const mr = (dark ? 210 : 200) * dpr, [x0, y0, x1, y1] = boxOf(gx, gy, mr, w, h);
         if (x1 > x0 && y1 > y0) {
           const mF = dark
             ? [0, rg('238,245,255', .068), .42, rg('206,224,250', .026), .8, rg('180,202,238', .006), 1, rz('180,202,238')]
             : [0, rg(LB, .062), .46, rg(LV, .035), 1, rz(LB)];
-          if (canTr) {
-            ctx.save(); ctx.globalAlpha = (prevA ?? 1) * effA; ctx.translate(gx, gy);
-            ctx.fillStyle = cGrad(e, 'mf', `${mr}|${dk}`, () => radG(ctx, 0, 0, mr, mF));
-            ctx.fillRect(x0 - gx, y0 - gy, x1 - x0, y1 - y0); ctx.restore();
-          } else {
-            ctx.globalAlpha = (prevA ?? 1) * effA;
-            ctx.fillStyle = radG(ctx, gx, gy, mr, mF);
-            ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-            ctx.globalAlpha = prevA ?? 1;
-          }
+          const dx = canTr ? gx : 0, dy = canTr ? gy : 0;
+          canTr && (ctx.save(), ctx.translate(gx, gy));
+          ctx.globalAlpha = (prevA ?? 1) * effA;
+          ctx.fillStyle = canTr ? cGrad(e, 'mf', `${mr}|${dk}`, () => radG(ctx, 0, 0, mr, mF)) : radG(ctx, gx, gy, mr, mF);
+          ctx.fillRect(x0 - dx, y0 - dy, x1 - x0, y1 - y0);
+          canTr ? ctx.restore() : (ctx.globalAlpha = prevA ?? 1);
         }
         if (isFn(ctx.translate) && isFn(ctx.createLinearGradient)) drawRefl(e, ctx, gx, gy, w, h, dpr, dark, effA, e.rect.width, e.rect.height, lx, ly);
+        drawM();
       });
-    }
-    const mSt = dark ? [0, rW('.95'), .24, 'rgba(232,240,252,0.56)', .54, 'rgba(186,202,228,.18)', .85, 'rgba(148,168,198,.03)', 1, rz('148,168,198')] : (isSilver ? [0, '#FFFFFF', .26, '#CBD5E1', .56, '#94A3B8', .84, 'rgba(100,116,139,.38)', 1, '#64748B00'] : [0, '#0EA5E9', .26, '#2563EB', .56, '#7C3AED', .84, 'rgba(2,132,199,.38)', 1, '#0284C700']);
-    strokeRad('ms', `${gr}|${dk}|${isSilver ? 's' : ''}`, gx, gy, gr, (dark ? 1.35 : 1.45) * dpr, dark ? effA : mn(.88, effA * .84), (x, y, rad) => radG(ctx, x, y, rad, mSt));
+    } else drawM();
     setRimMask(e, '');
     return resA();
   }
@@ -376,7 +379,7 @@ const clipBox = (x, y, cw, ch, cr, drawFn) => { ctx.save(); strokeRR(ctx, x, y, 
       st2(1.15, nmA);
     });
   } else strokeRad('nm', `${gr}|${tkK}`, gx, gy, gr, (dark ? 1.45 : 1.55) * dpr, nmA, mkPal);
-  const core = G.__agCsRippleCore || G.__agPrismRipple;
+  const core = getCore();
   const isComposer = !!e.box?.classList?.contains?.('surface-composer-card');
   setRimMask(e, isComposer && isFn(core?.computeRimVerticalMask) ? core.computeRimVerticalMask(ly, e.rect.height) : '');
   return resA();
@@ -395,11 +398,8 @@ const onResize = alive((arg) => {
   if (!raf && isFn(G.requestAnimationFrame) && (hasLitRim() || ptrIn())) wake();
 });
 const ensureRo = () => (busOf()?.observeSize || boxRo || !isFn(G.ResizeObserver) ? boxRo : (boxRo = new ResizeObserver(onResize)));
-const readRad = (el, fb) => {
-  if (!el || !isFn(G.getComputedStyle)) return fb;
-  const v = T(() => parseFloat(getComputedStyle(el).borderTopLeftRadius || ''));
-  return Number.isFinite(v) && v >= 0 ? v : fb;
-};
+const pf = (v, fb) => { const n = parseFloat(v || ''); return n >= 0 && Number.isFinite(n) ? n : fb; };
+const readGeo = (el, fb) => (el && isFn(G.getComputedStyle) && T(() => { const cs = getComputedStyle(el); return [pf(cs?.borderTopLeftRadius, fb), pf(cs?.borderTopWidth, 0)]; })) || [fb, 0];
 const spOk = (e) => !dis(e) && !isSk(e) && !e.hidden && ga(e, 'aria-hidden') !== 'true' && ga(e, 'data-state') !== 'closed' && ga(e, 'aria-expanded') !== 'false' && e.style?.display !== 'none' && e.style?.visibility !== 'hidden' && !/(?:^|\s)(?:hidden|sr-only|grid-rows-\[0fr\]|h-0|max-h-0)(?:\s|$)/.test(e.className || '');
 const inVp = (r) => !!(r && r.width >= 4 && r.height >= 4 && r.bottom > 0 && r.right > 0 && r.top < (G.innerHeight || 900) && r.left < (G.innerWidth || 1440));
 const isVis = (on, br) => on && (!br || (br.width >= 4 && br.height >= 4)) ? 1 : 0;
@@ -444,7 +444,8 @@ const applySp = (ps, des) => {
   for (const s of [...spOn]) if (!des.has(s)) { spOn.delete(s); T(() => { ra(s, PB); ra(s, PM); s.style?.removeProperty?.('--ag-px'); s.style?.removeProperty?.('--ag-py'); }); }
   for (const s of des) { sA(s, PB, '1'); sA(s, PM, '1'); spOn.add(s); }
 };
-const syncSp = (rd) => { if (dead()) return; const { ps, des } = scanSp(rd); if (ps.length || spOn.size || spObs.size || visOffs.size) gM(() => { applySp(ps, des); prOrp(0); }); };
+const hasSp = (ps) => ps.length || spOn.size || spObs.size || visOffs.size;
+const syncSp = (rd) => { if (dead()) return; const { ps, des } = scanSp(rd); if (hasSp(ps)) gM(() => { applySp(ps, des); prOrp(0); }); };
 
 const rfBox = (now, aRd) => {
   const bus = busOf(), bSig = curBrSig();
@@ -456,24 +457,24 @@ const rfBox = (now, aRd) => {
   const trk = getTrk();
   let nextO = null;
   const pre = bList.map((box) => {
-    const prev = prevM.get(box), br = prev && prev.br >= 0 ? prev.br : (aRd ? readRad(box, 10) : -1);
-    return [box, prev, br, isSk(box, bus) ? null : (sp.rcs.get(box) || (aRd && gbr(box) || null))];
+    const prev = prevM.get(box), [br, bw] = prev && prev.br >= 0 ? [prev.br, prev.bw || 0] : (aRd ? readGeo(box, 10) : [-1, 0]);
+    return [box, prev, br, bw, isSk(box, bus) ? null : (sp.rcs.get(box) || (aRd && gbr(box) || null))];
   });
   const oRect = trk && aRd && !isSk(trk, bus) && gbr(trk) || null;
-  const mkEntry = (box, rect, prev, ip, br, mm, rb, rt) => {
+  const mkEntry = (box, rect, prev, ip, br, bw, mm, rb, rt) => {
     nextObs.add(box); addObs(box, szOffs, obsSet, bus, ro, onResize);
     const reuse = !!(prev?.cv?.isConnected), rim = reuse ? prev : ensureCv(box);
-    return { box, rect, cv: rim?.cv || null, ctx: rim?.ctx || null, ip, mm, rb, rt, br, sh: box.scrollHeight || 0, cl: prev ? !!prev.cl : !(rim?.cv?.width > 0 && rim?.cv?.height > 0), _s: prev?._s || '', _x: prev?._x ?? -9999, _y: prev?._y ?? -9999, _gc: (reuse && prev._gc) || null, px: prev?.px || '', py: prev?.py || '' };
+    return { box, rect, cv: rim?.cv || null, ctx: rim?.ctx || null, ip, mm, rb, rt, br, bw, sh: box.scrollHeight || 0, cl: prev ? !!prev.cl : !(rim?.cv?.width > 0 && rim?.cv?.height > 0), _s: prev?._s || '', _x: prev?._x ?? -9999, _y: prev?._y ?? -9999, _gc: (reuse && prev._gc) || null, px: prev?.px || '', py: prev?.py || '' };
   };
   gM(() => {
-    if (sp.ps.length || spOn.size || spObs.size || visOffs.size) applySp(sp.ps, sp.des);
-    for (const [box, prev, br, rect] of pre) {
+    if (hasSp(sp.ps)) applySp(sp.ps, sp.des);
+    for (const [box, prev, br, bw, rect] of pre) {
       const isHp = !!box.classList?.contains?.('ag-cs-home-panel');
       if (isHp && ga(box, PM) !== '1') sA(box, PM, '1');
       const mM = isHp || ga(box, PM) === '1', rf = mM ? '' : ga(box, RF), isSb = !!box.classList?.contains?.('agy-scroll-bottom');
-      next.push(mkEntry(box, rect, prev, mM || isHp || isSb || ga(box, 'data-testid') === 'step-plan' ? 0 : 2, br, mM, rf === 'bottom', rf === 'top'));
+      next.push(mkEntry(box, rect, prev, mM || isHp || isSb || ga(box, 'data-testid') === 'step-plan' ? 0 : 2, br, bw, mM, rf === 'bottom', rf === 'top'));
     }
-    if (trk) nextO = mkEntry(trk, oRect, oE?.box === trk ? oE : null, 0, 999);
+    if (trk) nextO = mkEntry(trk, oRect, oE?.box === trk ? oE : null, 0, 999, 0);
     pruneObs(szOffs, obsSet, ro, (el) => nextObs.has(el));
     const layNext = new Set(), addLay = (c) => { if (c && !dis(c) && !nextObs.has(c)) layNext.add(c); };
     for (const c of T(() => qsa(LAY_SEL)) || []) addLay(c);
@@ -556,7 +557,7 @@ const onAnimEnd = (ev) => {
   const hit = (b) => b && (b === t || ancOf(t, b)), inB = (b) => b && b !== t && ancOf(b, t), anyL = (it) => { for (const c of it) if (!dis(c) && (c === t || ancOf(t, c) || ancOf(c, t))) return true; return false; };
   let layHit = false;
   if (!pB.some((e) => hit(e?.box)) && !hit(oE?.box) && (pB.some((e) => inB(e?.box)) || inB(oE?.box) || !(layHit = anyL(laySzOffs.keys()) || anyL(layObsSet)))) return;
-  /border.*radius/i.test(pName) && (pB.forEach((e) => hit(e?.box) && (e.br = -1)), (pD = true));
+  /border.*(?:radius|width)/i.test(pName) && (pB.forEach((e) => hit(e?.box) && (e.br = -1)), (pD = true));
   const wakeOk = hasLitRim() || (ptrIn() && (layHit || /transform|translate|scale/i.test(pName) || !farAll()) && canDraw());
   rstD(); wakeOk && wake();
 };

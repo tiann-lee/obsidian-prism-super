@@ -1827,3 +1827,109 @@ test('Issue #535: scrollable prism-box skips/removes rim canvas on mount, async 
     ctl.teardown();
   }
 });
+
+test('prism-rim-canvas aligns bitmap dimensions and concentric corner radii for bordered mirror, composer, and borderless boxes', (t) => {
+  const { doc, boxes, makeEl } = createMockRimDom();
+  const rafs = [];
+  let now = 100, gcsCalls = 0;
+  const ovBox = makeEl(
+    'div',
+    { 'data-ag-cs-prism-box': '1', 'data-ag-cs-prism-mirror': '1' },
+    { left: 100, top: 100, width: 320, height: 500, right: 420, bottom: 600 }
+  );
+  const compBox = makeEl(
+    'div',
+    { class: 'surface-composer-card', 'data-ag-cs-prism-box': '1' },
+    { left: 100, top: 700, width: 420, height: 96, right: 520, bottom: 796 }
+  );
+  const sbBtn = makeEl(
+    'button',
+    { class: 'agy-scroll-bottom', 'data-ag-cs-prism-box': '1', 'data-ag-cs-prism-reflect': 'bottom' },
+    { left: 600, top: 700, width: 32, height: 32, right: 632, bottom: 732 }
+  );
+  boxes.push(ovBox, compBox, sbBtn);
+
+  const styles = new Map([
+    [ovBox, { borderTopLeftRadius: '13px', borderTopWidth: '1px' }],
+    [compBox, { borderTopLeftRadius: '24px', borderTopWidth: '1px' }],
+    [sbBtn, { borderTopLeftRadius: '9px', borderTopWidth: '0px' }],
+  ]);
+  const replacements = {
+    document: doc,
+    performance: { now: () => now },
+    requestAnimationFrame: (cb) => { rafs.push(cb); return rafs.length; },
+    cancelAnimationFrame: () => {},
+    devicePixelRatio: 1,
+    getComputedStyle: (el) => { gcsCalls++; return styles.get(el) || { borderTopLeftRadius: '10px', borderTopWidth: '0px' }; },
+  };
+  const saved = new Map(Object.keys(replacements).map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  for (const [k, value] of Object.entries(replacements)) Object.defineProperty(globalThis, k, { configurable: true, writable: true, value });
+  t.after(() => { for (const [k, desc] of saved) { if (desc) Object.defineProperty(globalThis, k, desc); else delete globalThis[k]; } });
+
+  const ctl = createPrismRimCanvasController({
+    isDestroyed: () => false,
+    isDarkTheme: () => true,
+    motionReduced: () => false,
+    getMinFrameGapMs: () => 0,
+    getAmbientIntensity: () => 1,
+    getAccentTone: () => 'default',
+    canMountRealCanvas: () => true,
+    setAttrIfChanged: (el, k, v) => { if (el.getAttribute(k) !== v) el.setAttribute(k, v); },
+    runGuardedMut: (fn) => fn(),
+  });
+  const drain = () => { while (rafs.length) rafs.shift()(now += 16); };
+  const findRoundRects = (cv) => {
+    const out = [];
+    const stack = [[0, 0]];
+    for (const op of cv._ctx.ops) {
+      if (op[0] === 'save') stack.push([...stack[stack.length - 1]]);
+      else if (op[0] === 'restore') stack.pop();
+      else if (op[0] === 'translate') {
+        const top = stack[stack.length - 1];
+        top[0] += op[1];
+        top[1] += op[2];
+      } else if (op[0] === 'roundRect') {
+        const [tx, ty] = stack[stack.length - 1];
+        out.push([op[1] + tx, op[2] + ty, op[3], op[4], op[5]]);
+      }
+    }
+    return out;
+  };
+
+  try {
+    ctl.mountNewBoxes();
+    // 1) Mirror / overview / step-plan (bw=1, ip=0 -> padding-box 318x498, clip r=12, stroke r=11.5)
+    ctl.onPointerMove({ clientX: 112, clientY: 112, target: ovBox });
+    drain();
+    const ovCv = ovBox.querySelector('.ag-cs-prism-rim-cv');
+    assert.equal(ovCv.width, 318, 'mirror canvas width must match padding-box (320 - 2*1)');
+    assert.equal(ovCv.height, 498, 'mirror canvas height must match padding-box (500 - 2*1)');
+    const ovRects = findRoundRects(ovCv);
+    assert.deepEqual(ovRects[0], [0, 0, 318, 498, 12], 'mirror clip must use concentric inner radius 13 - 1 = 12');
+    assert.deepEqual(ovRects[ovRects.length - 1], [0.5, 0.5, 317, 497, 11.5], 'mirror stroke must be concentric at 13 - 1 - 0.5 = 11.5');
+    assert.equal(gcsCalls, 3, 'each box must call getComputedStyle exactly once for radius + borderWidth');
+
+    // 2) Composer card (bw=1, ip=2 -> border-box 420x96, stroke r=23.5)
+    ctl.onPointerMove({ clientX: 200, clientY: 710, target: compBox });
+    drain();
+    const compCv = compBox.querySelector('.ag-cs-prism-rim-cv');
+    assert.equal(compCv.width, 420, 'composer canvas width must match border-box (calc(100% + 2px) on bw=1)');
+    assert.equal(compCv.height, 96, 'composer canvas height must match border-box');
+    assert.deepEqual(findRoundRects(compCv)[0], [0.5, 0.5, 419, 95, 23.5], 'composer stroke must center on 1px border with concentric r=23.5');
+
+    // 3) Scroll-bottom button (bw=0, ip=0 -> exact 32x32, stroke r=8.5)
+    ctl.onPointerMove({ clientX: 616, clientY: 730, target: sbBtn });
+    drain();
+    const sbCv = sbBtn.querySelector('.ag-cs-prism-rim-cv');
+    assert.equal(sbCv.width, 32, 'borderless scroll-bottom canvas width must stay 32');
+    assert.equal(sbCv.height, 32, 'borderless scroll-bottom canvas height must stay 32');
+    assert.deepEqual(findRoundRects(sbCv)[0], [0.5, 0.5, 31, 31, 8.5], 'borderless scroll-bottom stroke must use concentric r=8.5');
+  } finally {
+    ctl.teardown();
+  }
+
+  const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  const mirrorCvLine = css.split('\n').find((l) => l.includes(':is([data-ag-cs-prism-mirror="1"],[data-testid="step-plan"],.ag-cs-home-panel)>.ag-cs-prism-rim-cv{')) || '';
+  assert.ok(mirrorCvLine.length > 0, 'style.css must define mirror/step-plan/home-panel rim canvas rule');
+  assert.equal(mirrorCvLine.includes('border-radius:inherit'), false, 'inset:0 padding-box rim canvas must not clip corners with outer border-radius:inherit');
+});

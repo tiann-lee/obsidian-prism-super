@@ -25,6 +25,7 @@ const NEW_I18N_KEYS = [
   'appHostAccent', 'appHostAccentDesc',
   'ao.frosted', 'ao.liquid', 'appSecChatSurface', 'appSecHome',
   'wsGrpModels', 'wsGrpInputAssist', 'wsGrpSidebarPreview',
+  'appUserBubbleBlur', 'appUserBubbleOpacity',
 ];
 const ALL_12 = ['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'tr', 'vi', 'pt-BR', 'ru'];
 const NON_CJK = ['en', 'ko', 'es', 'fr', 'de', 'tr', 'vi', 'pt-BR', 'ru'];
@@ -32,6 +33,19 @@ const CJK_RE = /[\u3400-\u9FFF\uF900-\uFAFF]/;
 
 test('Schema, example config, dock store, and teardown cover all 5 enhancements', () => {
   const example = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.example.json'), 'utf8'));
+
+  assert.equal(schema.DEFAULT_CONFIG.userBubbleBlur, 16);
+  assert.equal(example.userBubbleBlur, 16);
+  assert.equal(schema.validateConfigEntry('userBubbleBlur', 0), true);
+  assert.equal(schema.validateConfigEntry('userBubbleBlur', 32), true);
+  assert.equal(schema.validateConfigEntry('userBubbleBlur', 33), false);
+  assert.equal(schema.validateConfigEntry('userBubbleBlur', -1), false);
+  assert.equal(schema.DEFAULT_CONFIG.userBubbleOpacity, 36);
+  assert.equal(example.userBubbleOpacity, 36);
+  assert.equal(schema.validateConfigEntry('userBubbleOpacity', 0), true);
+  assert.equal(schema.validateConfigEntry('userBubbleOpacity', 100), true);
+  assert.equal(schema.validateConfigEntry('userBubbleOpacity', 101), false);
+  assert.equal(schema.validateConfigEntry('userBubbleOpacity', -1), false);
 
   assert.equal(schema.DEFAULT_CONFIG.composerRadius, 'default');
   assert.equal(example.composerRadius, 'default');
@@ -488,7 +502,7 @@ test('home-studio-panel hides panel seat and skips rollup when getHomeUsagePanel
   }
 });
 
-test('Prism Dock v3 i18n covers all 27 new keys in all 12 locales with 0 CJK leaks in non-CJK locales', () => {
+test('Prism Dock v3 i18n covers all 29 new keys in all 12 locales with 0 CJK leaks in non-CJK locales', () => {
   const sandbox = { globalThis: null, window: null };
   sandbox.globalThis = sandbox;
   sandbox.window = sandbox;

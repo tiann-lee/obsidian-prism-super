@@ -72,6 +72,8 @@ if((needDomMarkerOnReady||!D.documentElement)&&typeof D.addEventListener==='func
 
     const bootCfgJson = serializeJsonForEval({
       userBubbleStyle: cfg.userBubbleStyle || 'classic',
+      userBubbleBlur: Number.isInteger(cfg.userBubbleBlur) ? cfg.userBubbleBlur : 16,
+      userBubbleOpacity: Number.isInteger(cfg.userBubbleOpacity) ? cfg.userBubbleOpacity : 36,
       permissionIconTone: cfg.permissionIconTone || 'off',
       themeOverride: cfg.themeOverride || 'auto',
       palette: cfg.palette || 'obsidian',

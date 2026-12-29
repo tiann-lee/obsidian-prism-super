@@ -454,7 +454,7 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
   defineSpec({
     id: 'visualAccents', channelNumber: 22, order: 220, tier: 'addon', topLevelPack: true,
     label: 'Visual Accents (Bubble Material & Duotone Permission Icons)',
-    configKeys: ['userBubbleStyle', 'permissionIconTone', 'themeOverride', 'palette', 'lightPreset', 'accentTone', 'performanceMode', 'motionLevel'],
+    configKeys: ['userBubbleStyle', 'userBubbleBlur', 'userBubbleOpacity', 'permissionIconTone', 'themeOverride', 'palette', 'lightPreset', 'accentTone', 'performanceMode', 'motionLevel'],
     files: ['src/runtime/visual-accents-bubbles.js', 'src/runtime/visual-accents.js'],
     mountGlobal: '__agPrismVisualAccents', respectSkippedByLiveCfg: true, tracksSkippedNonHost: true, budgetBytes: 40 * 1024,
     probeLines: stdProbe('hasVisualAccents', 'visualAccentsCodeHash', '__agPrismVisualAccents', "$g.getStatus?.()?.status !== 'destroyed'"),

@@ -35,7 +35,8 @@ tools/wgc-scene-bridge/obj/
 *.user
 *.suo
 
-# Internal audit drafts & editor backups
+# Internal audit drafts, editor & runtime backups
 docs/audit/
+backups/
 *.bak
 *.swp

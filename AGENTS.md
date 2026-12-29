@@ -1,8 +1,9 @@
 # AGENTS.md — Obsidian Prism 实战开发与五防工程合同
 
-> **定位**：所有协作代理在 Obsidian Prism 仓库执行研发、瘦身与审查的工程不变量。已由秒级门禁 `npm run test:gates`（28/28）自动校验的规则（零外部运行期依赖、L0→L4 单向 DAG、`.cjs`/`.mjs` 边界、模块行数棘轮、通道预算、四防安全、12 语种中非中日韩语言零汉字泄漏、目录与编码卫生）保持代码化常驻守护，交卷以门禁全绿与实机生效为准。
+> **定位**：所有协作代理在 Obsidian Prism 仓库执行研发、瘦身与审查的工程不变量。秒级门禁 `npm run test:gates`（28/28）守护静态架构、预算、安全与 12 语种规则；交卷以门禁全绿与实机生效为准。
 >
 > - 架构宪法：[`.github/ARCHITECTURE.md`](./.github/ARCHITECTURE.md) ｜ 架构决策卡（ADR）：[`docs/adr/README.md`](./docs/adr/README.md) ｜ 路线图：[`docs/ROADMAP.md`](./docs/ROADMAP.md)
+> - 改动宿主样式/主题/工具栏/光边前先读：[`docs/host-compat/gotchas.md`](./docs/host-compat/gotchas.md) ｜ 代码审查判断标准：[`docs/CODING_STANDARDS.md`](./docs/CODING_STANDARDS.md)
 
 ---
 

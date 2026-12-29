@@ -212,13 +212,16 @@ const CONFIG_SCHEMA = {
   thoughtTrigger: Object.freeze({ type: 'enum', values: Object.freeze(['preload', 'expand']), default: 'preload' }),
   homeLayout: Object.freeze({ type: 'enum', values: Object.freeze(['studio', 'classic', 'off']), default: 'studio', aliasPair: 'homeMode', aliasKind: 'string' }),
   homeMode: Object.freeze({ type: 'enum', values: Object.freeze(['studio', 'classic', 'off']), default: 'studio', aliasOf: 'homeLayout' }),
+  homeUsagePanel: Object.freeze({ type: 'boolean', default: true, stringBoolMode: 'notOff', dockOnly: true }),
   homeRipple: Object.freeze({ type: 'boolean', default: true, aliasPair: 'ripple', aliasKind: 'boolOnOff' }),
   homeGlow: Object.freeze({ type: 'boolean', default: true, stringBoolMode: 'notOff' }),
+  homeGlowColor: Object.freeze({ type: 'enum', values: Object.freeze(['follow', 'prism', 'rainbow', 'cyber', 'sunset', 'aurora', 'plasma', 'mono']), default: 'follow', dockOnly: true }),
   convRipple: Object.freeze({ type: 'enum', values: Object.freeze(['off', 'subtle', 'medium', 'full']), default: 'off' }),
   ripple: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'on', aliasOf: 'homeRipple' }),
   composerRestyle: Object.freeze({ type: 'boolean', default: true, aliasPair: 'composer', aliasKind: 'boolOnOff' }),
   composer: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'on', aliasOf: 'composerRestyle' }),
-  composerPrismRim: Object.freeze({ type: 'enum', values: Object.freeze(['on', 'silver', 'off']), default: 'on', dockOnly: true }),
+  composerRadius: Object.freeze({ type: 'enum', values: Object.freeze(['default', 'sharp', 'medium', 'round', 'pill']), default: 'default', dockOnly: true }),
+  composerPrismRim: Object.freeze({ type: 'enum', values: Object.freeze(['on', 'accent', 'silver', 'off']), default: 'on', dockOnly: true }),
   spinnerTone: Object.freeze({ type: 'enum', values: Object.freeze(['classic', 'camp']), default: 'classic', dockOnly: true }),
   titlebarIconBlend: Object.freeze({ type: 'boolean', default: true, stringBoolMode: 'notOff', dockOnly: true }),
   placeholderStyle: Object.freeze({ type: 'enum', values: Object.freeze(['studio', 'host']), default: 'studio', aliasPair: 'promptStyle', aliasKind: 'string' }),
@@ -234,8 +237,10 @@ const CONFIG_SCHEMA = {
   scrollBottomMotion: Object.freeze({ type: 'enum', values: Object.freeze(['smooth', 'instant']), default: 'smooth' }),
   contextMenu: Object.freeze({ type: 'boolean', default: true, stringBoolMode: 'notOff' }),
   accentTone: Object.freeze({ type: 'enum', values: Object.freeze(['follow', 'cobalt', 'iris', 'amber', 'mono']), default: 'follow' }),
+  hostAccent: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'off', coerceBoolToOnOff: true, dockOnly: true }),
   userBubbleStyle: Object.freeze({ type: 'enum', values: Object.freeze(['classic', 'prism', 'aura']), default: 'classic', dockOnly: true }),
   permissionIconTone: Object.freeze({ type: 'enum', values: Object.freeze(['off', 'duotone']), default: 'off', dockOnly: true }),
+  convTextColor: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'on', coerceBoolToOnOff: true, dockOnly: true }),
   cornerStyle: Object.freeze({ type: 'enum', values: Object.freeze(['sharp', 'balanced', 'soft']), default: 'balanced' }),
   chatFont: Object.freeze({ type: 'enum', values: Object.freeze(['default', 'system-sans', 'noto-sans', 'inter', 'harmony', 'custom']), default: 'default' }),
   chatFontCustom: Object.freeze({ type: 'string', default: '', maxLength: 160 }),
@@ -460,6 +465,7 @@ function reconcileConfigAliases(raw) {
     } else if (typeof rawPr === 'string') {
       const lowPr = rawPr.trim().toLowerCase();
       if (lowPr === 'true' || lowPr === 'on' || lowPr === 'rainbow') out.composerPrismRim = 'on';
+      else if (lowPr === 'accent' || lowPr === 'theme') out.composerPrismRim = 'accent';
       else if (lowPr === 'silver') out.composerPrismRim = 'silver';
       else if (lowPr === 'false' || lowPr === 'off') out.composerPrismRim = 'off';
     }

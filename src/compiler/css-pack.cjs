@@ -569,7 +569,7 @@ const BUCKET_PREDICATES = [
   ['themeLight', (s) => s.includes('[data-ag-cs-theme="light"]')],
   ['paletteWarm', (s) => s.includes('[data-ag-cs-palette="warm"]')],
   ['paletteHost', (s) => s.includes('[data-ag-cs-palette="host"]')],
-  ['accentCustom', (s) => s.includes('[data-ag-cs-accent')],
+  ['accentCustom', (s) => s.includes('[data-ag-cs-accent') || s.includes('data-ag-cs-host-accent') || s.includes('data-ag-cs-conv-text-color') || s.includes('[data-ag-cs-composer-radius=') || s.includes('[data-ag-cs-prism-rim="accent"]')],
   ['convRipple', (s) => s.includes('[data-ag-cs-conv-ripple="1"]')],
   ['viewHome', (s) => VIEW_HOME_RE.test(s)],
   ['viewSettings', (s) => VIEW_SETTINGS_RE.test(s)],

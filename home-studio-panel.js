@@ -76,7 +76,8 @@ ru|Всего|Оплач.|Оплачиваемые токены|Включая �
   const getModelsChartApi = () => loadRuntimeMod('__agPrismHomeModelsChart', './src/runtime/home-studio-models-chart.js');
 
   const createHomeStudioPanelController = (cfg) => {
-    const { usageCore, storageUsageCacheKey = 'ag-prism:trajRollup.v1', waitTickMs = 120, getHomeLayout, getLang, uiText, getDisplayName, ensureHooks, canMountRealCanvas, setAttrIfChanged, runGuardedMut } = cfg;
+    const { usageCore, storageUsageCacheKey = 'ag-prism:trajRollup.v1', waitTickMs = 120, getHomeLayout, getHomeUsagePanel, getLang, uiText, getDisplayName, ensureHooks, canMountRealCanvas, setAttrIfChanged, runGuardedMut } = cfg;
+    const isUsagePanelOn = () => (isFn(getHomeUsagePanel) ? getHomeUsagePanel() !== false : true);
     const scOpt = cfg.scopeKey || '', isHostDead = cfg.isDestroyed;
     let disposed = false;
     const isDestroyed = () => disposed || !!isHostDead?.(), usageRecords = new Map(), replacedGreetings = new Map(), stApi = getStoreApi(), expApi = getExpandApi(), chartApi = getModelsChartApi();
@@ -264,7 +265,7 @@ ru|Всего|Оплач.|Оплачиваемые токены|Включая �
     };
 
     const scheduleUsageRollupRefresh = (delayMs = 1800) => {
-      if (isDestroyed() || getHomeLayout() !== 'studio') return;
+      if (isDestroyed() || getHomeLayout() !== 'studio' || !isUsagePanelOn()) return;
       if (!usageHasData && !canMountRealCanvas(getDoc()?.body)) { void refreshUsageRollup(false); return; }
       if (deferredUsageTimer) return;
       const onHome = () => !isDestroyed() && getDoc()?.querySelector('.agy-home') && getHomeLayout() === 'studio';
@@ -413,7 +414,7 @@ ru|Всего|Оплач.|Оплачиваемые токены|Включая �
     };
 
     const syncGreeting = (inHero) => {
-      if (inHero && !wasHero) { if (!usageHasData) bookPick = Math.random(); pendingHeroSync = true; if (getHomeLayout() === 'studio') scheduleUsageRollupRefresh(usageHasData ? 500 : 1800); }
+      if (inHero && !wasHero) { if (!usageHasData) bookPick = Math.random(); pendingHeroSync = true; if (getHomeLayout() === 'studio' && isUsagePanelOn()) scheduleUsageRollupRefresh(usageHasData ? 500 : 1800); }
       else if (!inHero && deferredUsageTimer) deferredUsageTimer = (cT(deferredUsageTimer), 0);
       wasHero = !!inHero;
       const h1 = getDoc()?.querySelector('[data-testid="home-greeting"] h1');
@@ -473,7 +474,7 @@ ru|Всего|Оплач.|Оплачиваемые токены|Включая �
     const parkPanelSeat = () => { hideHeatTip(); expApi?.cancelPanelAnim?.(panelEl, getWin()); panelSeat?.parentElement?.removeChild(panelSeat); };
     const unmountPanelSeat = () => { if (deferredUsageTimer) deferredUsageTimer = (cT(deferredUsageTimer), 0); parkPanelSeat(); panelSeat = panelEl = panelBody = heatTipEl = null; lastPanelRenderKey = ''; };
     const ensurePanelSeat = () => {
-      if (getHomeLayout() !== 'studio') { unmountPanelSeat(); return null; }
+      if (getHomeLayout() !== 'studio' || !isUsagePanelOn()) { unmountPanelSeat(); return null; }
       const d = getDoc(), st = d?.head && d.getElementById(STUDIO_STYLE_ID), css = (chartApi?.MODELS_CHART_CSS || '') + (expApi?.EXPAND_CSS || '') + '.ag-cs-quota-apikey-note{padding:8px 10px;border-radius:6px;border:1px solid var(--_kb);background:var(--_k1);color:var(--muted-foreground);font-size:11.5px;line-height:1.45}';
       if (d?.head && (!st || st.textContent !== css)) runGuardedMut(() => { if (st) st.textContent = css; else { const s = mk('style', '', css, { 'data-ag-owned': '1' }); s.id = STUDIO_STYLE_ID; ap(d.head, s); } });
       const home = d?.querySelector('.agy-home');

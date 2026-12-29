@@ -95,6 +95,7 @@ enum GeneratedSsot {
 
     static let notOffBoolKeys: [String] = [
         "telemetryPassiveQuotaOnly",
+        "homeUsagePanel",
         "homeGlow",
         "titlebarIconBlend",
         "smoothCaret",
@@ -109,6 +110,8 @@ enum GeneratedSsot {
         "effortMemory",
         "sidebarNavFold",
         "projectPartitions",
+        "hostAccent",
+        "convTextColor",
         "omniModule",
         "sidebarStudio",
         "autoUpdate",
@@ -149,10 +152,12 @@ enum GeneratedSsot {
         ("thoughtTrigger", "preload", "preload,expand"),
         ("homeLayout", "studio", "studio,classic,off"),
         ("homeMode", "studio", "studio,classic,off"),
+        ("homeGlowColor", "follow", "follow,prism,rainbow,cyber,sunset,aurora,plasma,mono"),
         ("convRipple", "off", "off,subtle,medium,full"),
         ("ripple", "on", "O"),
         ("composer", "on", "O"),
-        ("composerPrismRim", "on", "on,silver,off"),
+        ("composerRadius", "default", "default,sharp,medium,round,pill"),
+        ("composerPrismRim", "on", "on,accent,silver,off"),
         ("spinnerTone", "classic", "classic,camp"),
         ("placeholderStyle", "studio", "studio,host"),
         ("promptStyle", "studio", "studio,host"),
@@ -163,8 +168,10 @@ enum GeneratedSsot {
         ("projectPartitions", "off", "O"),
         ("scrollBottomMotion", "smooth", "smooth,instant"),
         ("accentTone", "follow", "follow,cobalt,iris,amber,mono"),
+        ("hostAccent", "off", "O"),
         ("userBubbleStyle", "classic", "classic,prism,aura"),
         ("permissionIconTone", "off", "off,duotone"),
+        ("convTextColor", "on", "O"),
         ("cornerStyle", "balanced", "sharp,balanced,soft"),
         ("chatFont", "default", "default,system-sans,noto-sans,inter,harmony,custom"),
         ("chatFontWeight", "standard", "standard,medium"),
@@ -202,6 +209,7 @@ enum GeneratedSsot {
     ]
 
     static let boolSchemaDefaultTrueKeys: [String] = [
+        "homeUsagePanel",
         "homeRipple",
         "homeGlow",
         "composerRestyle",

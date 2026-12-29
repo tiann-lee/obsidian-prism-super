@@ -10,6 +10,14 @@
   const PP_OPEN = 'data-ag-pp-open';
   const SB = 'aside,[data-side-panel-body]', FG_CARD = '.surface-composer-card,.ag-cs-home-panel', GCLS = 'ag-cs-brand-glow', GTID = 'onboarding-brand-glow', RCLS = 'ag-cs-ripple-canvas';
   const CP = { subtle: [0.6, 0.4, 0.45, 0.55, 32, 340, 72, 196, 0.62, 0.28, 0.72], medium: [0.85, 0.75, 0.75, 0.82, 22, 270, 54, 215, 0.85, 0.34, 0.88], full: [1, 1, 1, 1, 16, 220, 42, 230, 1, 0.4, 1] };
+  const GLOW_PALETTES = {
+    prism: [[63, 125, 224], [135, 100, 200], [206, 88, 108], [45, 154, 130]],
+    rainbow: [[66, 133, 244], [155, 114, 203], [234, 67, 53], [251, 188, 4]],
+    cyber: [[34, 211, 238], [59, 130, 246], [168, 85, 247], [236, 72, 153]],
+    sunset: [[249, 115, 22], [239, 68, 68], [236, 72, 153], [168, 85, 247]],
+    aurora: [[16, 185, 129], [6, 182, 212], [59, 130, 246], [139, 92, 246]],
+    plasma: [[147, 51, 234], [192, 38, 211], [34, 197, 94], [6, 182, 212]],
+  };
   const isF = (v) => typeof v === 'function', isFin = Number.isFinite, ga = (e, k) => e?.getAttribute?.(k), T = (f) => { try { return f(); } catch {} }, gbr = (e) => e?.getBoundingClientRect?.();
   const ra = (e, k) => { if (e?.hasAttribute?.(k)) e.removeAttribute(k); }, hasH = (e) => ga(e, HA) === 'true' || ga(e, DHA) === 'true';
   const docOf = () => (typeof document !== 'undefined' ? document : null), winOf = () => (typeof window !== 'undefined' ? window : null);
@@ -22,8 +30,8 @@
   const NOOP_W = { active: NF, disturb: N, advance: N };
   const pAmb = (r) => G.__agPrismRipple?.parseAmbientScale ? G.__agPrismRipple.parseAmbientScale(r) : r == null || r === '' ? 1 : cl(+r > 1 ? +r / 100 : isFin(+r) ? +r : 1, 0, 1);
 
-  function createHomeRippleController({ rippleCore: rc, isDestroyed: isD, isAllowed, isGlowAllowed, isConvAllowed, getConvLevel, isConvRunning, isDarkTheme, motionReduced: mRed, getMinFrameGapMs, getAmbientIntensity, getAccentTone, setAttrIfChanged: sa, onPointerPressMascot }) {
-  let rm = null, cHost = null, rRaf = 0, recT = 0, recRaf = 0, rzT = 0, mAt = 0, tideAt = 0, ro = null, unWin = null, syncMFn = null, strChk = null, refLv = null;
+  function createHomeRippleController({ rippleCore: rc, isDestroyed: isD, isAllowed, isGlowAllowed, isConvAllowed, getConvLevel, isConvRunning, isDarkTheme, motionReduced: mRed, getMinFrameGapMs, getAmbientIntensity, getAccentTone, getHomeGlowColor, setAttrIfChanged: sa, onPointerPressMascot }) {
+  let rm = null, cHost = null, rRaf = 0, recT = 0, recRaf = 0, rzT = 0, mAt = 0, tideAt = 0, ro = null, unWin = null, syncMFn = null, strChk = null, refLv = null, accGK = '', accGP = null;
   const html = () => docOf()?.documentElement || null, rw = () => G.__agPrismRippleWorker || null, gH = (k) => ga(html(), k);
   const fAll = () => !!isAllowed(), gAll = () => (isF(isGlowAllowed) ? !!isGlowAllowed() : fAll());
   const pMode = () => String(html()?.dataset?.agCsPerfMode || gH(PMA) || '').trim().toLowerCase();
@@ -69,6 +77,35 @@
 
   const ambScale = () => pAmb(isF(getAmbientIntensity) ? getAmbientIntensity() : gH('data-ag-cs-ambient'));
   const daSc = (d) => (d ? ({ subtle: .72, vivid: 1.24 }[gH('data-ag-cs-dark-aura')] || 1) : 1);
+  const glowColorMode = () => String((isF(getHomeGlowColor) ? getHomeGlowColor() : null) || gH('data-ag-cs-home-glow-color') || 'follow').trim().toLowerCase();
+  const resolveGlowAccentPal = (dark) => {
+    const h = html(), ac = gH('data-ag-cs-accent') || 'follow', pal = gH('data-ag-cs-palette') || 'obsidian', th = gH('data-ag-theme-id') || '';
+    const key = isF(rc.getThemeAccentKey)
+      ? rc.getThemeAccentKey(docOf(), dark)
+      : `${dark ? 1 : 0}|${ac}|${pal}|${gH('data-ag-cs-light-preset') || ''}|${th}`;
+    if (key === accGK) return accGP;
+    let rgb = null;
+    if (h && isF(rc.readThemeAccentRgb)) {
+      rgb = rc.readThemeAccentRgb(docOf(), typeof window < 'u' ? window : null);
+    } else if (h && isF(rc.parseCssColorToRgb)) {
+      const readRgb = (s) => s?.getPropertyValue ? (rc.parseCssColorToRgb(s.getPropertyValue('--ag-cs-accent')) || rc.parseCssColorToRgb(s.getPropertyValue('--primary'))) : null;
+      rgb = (typeof getComputedStyle === 'function' ? T(() => readRgb(getComputedStyle(h))) : null) || readRgb(h.style);
+    }
+    accGK = key;
+    if (!rgb) return (accGP = null);
+    const isDefBlue = ac === 'follow' && pal === 'obsidian' && !th && (dark ? (rgb[0] === 102 && rgb[1] === 157 && rgb[2] === 246) : (rgb[0] === 37 && rgb[1] === 99 && rgb[2] === 235));
+    if (isDefBlue) return (accGP = null);
+    const mix = (t, k) => rgb.map((v) => cl(round(v * k + t * (1 - k)), 0, 255));
+    return (accGP = [mix(0, dark ? 0.62 : 0.78), rgb, mix(255, dark ? 0.76 : 0.88), mix(255, dark ? 0.48 : 0.68)]);
+  };
+  const resolveGlowOpts = (dark, sp) => {
+    const m = glowColorMode();
+    if (m === 'mono') return { sp: 'mono', wp: null, wk: 'mono', prism: 0 };
+    if (Object.prototype.hasOwnProperty.call(GLOW_PALETTES, m)) return { sp, wp: GLOW_PALETTES[m], wk: m, prism: 0.62 };
+    const ap = resolveGlowAccentPal(dark);
+    if (ap) return { sp, wp: ap, wk: 'acc:' + ap[1].join(','), prism: 0.56 };
+    return { sp, wp: null, wk: '', prism: 0 };
+  };
   function specMode(dark) {
     const t = (isF(getAccentTone) ? getAccentTone() : null) || gH('data-ag-cs-accent') || 'follow';
     if (t === 'mono' || t === 'cobalt' || t === 'iris' || t === 'amber' || t === 'neon') return t;
@@ -395,7 +432,7 @@
         const sp = specMode(tok.dark), pal = buildPal(tok, as, aT, amb, sp, st.mode, st.convLevel);
         if (hasGSz()) {
           if (amb <= 0.001) { if (!gZero) { gl?.clear?.(); gZero = true; } }
-          else { gZero = false; const go = { dark: pal.dark, still, strength: +((inT ? au.strength : 1) * pal.da).toFixed(4), reach: au.reach, ambientIntensity: amb, spectrum: sp }; if (pal.dark && pal.da > 1.05) go.prism = 0.28; gl?.draw?.(aT, go); }
+          else { gZero = false; const go = { dark: pal.dark, still, strength: +((inT ? au.strength : 1) * pal.da).toFixed(4), reach: au.reach, ambientIntensity: amb, spectrum: sp }; const gx = resolveGlowOpts(pal.dark, sp); go.spectrum = gx.sp; if (gx.wp) { go.wpPalette = gx.wp; go.wpPaletteKey = gx.wk; go.prism = gx.prism; } else if (pal.dark && pal.da > 1.05) go.prism = 0.28; gl?.draw?.(aT, go); }
         }
         if (cv && hasFSz()) fl.draw(aT, pal, still);
         drawn = true;
@@ -468,7 +505,7 @@
     const onBlur = () => { wb = true; enterIdleSleep(); }, onFocus = () => { wb = false; onVis(); };
     const wRef = winOf(), wEv = (add) => { const m = add ? 'addEventListener' : 'removeEventListener'; d[m]('visibilitychange', onVis); wRef?.[m]?.('blur', onBlur); wRef?.[m]?.('focus', onFocus); };
     wEv(1);
-    const mos = [], unsubs = [], hA = [WB, PP_OPEN, PMA, 'data-ag-prism-wallpaper', 'data-ag-wp-live', 'data-ag-prism-wallpaper-hole', HA, DHA, 'data-ag-cs-motion'];
+    const mos = [], unsubs = [], hA = [WB, PP_OPEN, PMA, 'data-ag-prism-wallpaper', 'data-ag-wp-live', 'data-ag-prism-wallpaper-hole', HA, DHA, 'data-ag-cs-motion', 'data-ag-cs-home-glow-color'];
     const onAttr = () => { if (!isAB()) wb = false; onVis(); };
     const dBus = wRef && (wRef.__agDomBus || wRef.__agPrismDomBus);
     if (dBus?.subscribe) T(() => unsubs.push(dBus.subscribe('home-ripple-root', onAttr, { priority: 'high', observeBody: true, observeOptions: { childList: false, subtree: false, attributes: true, attributeFilter: hA } })));
@@ -487,7 +524,7 @@
       });
     }
     mountR(st, mode, tr); rm = st; layout();
-    st.refreshTheme = () => { pMode() !== lastPM && layout(); tok = sampleTok(cv || gc || host); f1 = true; invAll(); d.hidden ? reclaim() : wake(); };
+    st.refreshTheme = () => { accGK = ''; pMode() !== lastPM && layout(); tok = sampleTok(cv || gc || host); f1 = true; invAll(); d.hidden ? reclaim() : wake(); };
     wake();
   }
   const refreshTheme = () => !isWpOn() && rm?.refreshTheme?.(), trigR = (fn) => !isWpOn() && rm && !rm.parked && rm.mode === 'home' && fn();

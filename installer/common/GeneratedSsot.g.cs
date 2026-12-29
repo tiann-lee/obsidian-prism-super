@@ -104,6 +104,7 @@ namespace AgyClaudeStyle.Installer
         public static readonly string[] NotOffBoolKeys = new string[]
         {
             "telemetryPassiveQuotaOnly",
+            "homeUsagePanel",
             "homeGlow",
             "titlebarIconBlend",
             "smoothCaret",
@@ -119,6 +120,8 @@ namespace AgyClaudeStyle.Installer
             "effortMemory",
             "sidebarNavFold",
             "projectPartitions",
+            "hostAccent",
+            "convTextColor",
             "omniModule",
             "sidebarStudio",
             "autoUpdate",
@@ -160,10 +163,12 @@ namespace AgyClaudeStyle.Installer
             { "thoughtTrigger", "preload", "preload,expand" },
             { "homeLayout", "studio", "studio,classic,off" },
             { "homeMode", "studio", "studio,classic,off" },
+            { "homeGlowColor", "follow", "follow,prism,rainbow,cyber,sunset,aurora,plasma,mono" },
             { "convRipple", "off", "off,subtle,medium,full" },
             { "ripple", "on", "O" },
             { "composer", "on", "O" },
-            { "composerPrismRim", "on", "on,silver,off" },
+            { "composerRadius", "default", "default,sharp,medium,round,pill" },
+            { "composerPrismRim", "on", "on,accent,silver,off" },
             { "spinnerTone", "classic", "classic,camp" },
             { "placeholderStyle", "studio", "studio,host" },
             { "promptStyle", "studio", "studio,host" },
@@ -174,8 +179,10 @@ namespace AgyClaudeStyle.Installer
             { "projectPartitions", "off", "O" },
             { "scrollBottomMotion", "smooth", "smooth,instant" },
             { "accentTone", "follow", "follow,cobalt,iris,amber,mono" },
+            { "hostAccent", "off", "O" },
             { "userBubbleStyle", "classic", "classic,prism,aura" },
             { "permissionIconTone", "off", "off,duotone" },
+            { "convTextColor", "on", "O" },
             { "cornerStyle", "balanced", "sharp,balanced,soft" },
             { "chatFont", "default", "default,system-sans,noto-sans,inter,harmony,custom" },
             { "chatFontWeight", "standard", "standard,medium" },
@@ -214,6 +221,7 @@ namespace AgyClaudeStyle.Installer
 
         public static readonly string[] BoolSchemaDefaultTrueKeys = new string[]
         {
+            "homeUsagePanel",
             "homeRipple",
             "homeGlow",
             "composerRestyle",

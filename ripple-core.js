@@ -496,6 +496,53 @@
     const m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i.exec(s);
     return m ? [1, 2, 3].map((i) => M.round(+m[i])) : null;
   }
+  function getThemeAccentKey(doc, dark) {
+    const html = doc?.documentElement || null;
+    if (!html) return `${dark ? 1 : 0}`;
+    const attr = (name) => html.getAttribute?.(name) || '';
+    const readProp = (styleObj, prop) => styleObj?.getPropertyValue?.(prop)?.trim() || '';
+    const inlineStyle = html.style;
+    return [
+      dark ? 1 : 0,
+      attr('data-ag-cs-accent'),
+      attr('data-ag-cs-host-accent'),
+      attr('data-ag-cs-palette'),
+      attr('data-ag-cs-light-preset'),
+      attr('data-ag-theme-id'),
+      readProp(inlineStyle, '--ag-cs-accent'),
+      readProp(inlineStyle, '--primary'),
+    ].join('|');
+  }
+  function readThemeAccentRgb(doc, win) {
+    const html = doc?.documentElement || null;
+    if (!html) return null;
+    const readRgb = (styleObj) =>
+      parseCssColorToRgb(styleObj?.getPropertyValue?.('--ag-cs-accent')) ||
+      parseCssColorToRgb(styleObj?.getPropertyValue?.('--primary'));
+    const gcs = win?.getComputedStyle || (typeof getComputedStyle === 'function' ? getComputedStyle : null);
+    let computedRgb = null;
+    if (typeof gcs === 'function') {
+      try { computedRgb = readRgb(gcs(html)); } catch {}
+    }
+    return computedRgb || readRgb(html.style) || null;
+  }
+  function buildAccentRimStops(rgb, dark) {
+    const mix = (t, a) => `rgba(${rgb.map((v) => M.round(v + (255 - v) * t)).join(',')},${a})`;
+    return [
+      [0, mix(dark ? 0.72 : 0, dark ? 0.96 : 1)],
+      [0.26, mix(dark ? 0.18 : 0, dark ? 0.92 : 0.85)],
+      [0.58, mix(0, dark ? 0.56 : 0.48)],
+      [0.88, mix(0, dark ? 0.16 : 0.14)],
+      [1, mix(0, 0)],
+    ];
+  }
+  function computeRimVerticalMask(localY, height) {
+    const t = clamp(localY / M.max(1, height), 0, 1);
+    const topAlpha = clamp(3 - t * 4, 0, 1);
+    const botAlpha = clamp(t * 4 - 1, 0, 1);
+    if (topAlpha === 1 && botAlpha === 1) return '';
+    return `linear-gradient(rgba(0,0,0,${topAlpha.toFixed(2)}),rgba(0,0,0,${botAlpha.toFixed(2)}))`;
+  }
   const VERTEX_SHADER = `#version 300 es
 void main() {
 vec2 corner = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
@@ -2013,6 +2060,6 @@ outColor = clamp(vec4(premulRgb, outAlpha), 0., 1.);
     VERTEX_SHADER, FRAGMENT_SHADER, WORKER_SHADERS, getGlyphSpectrumStops, computeHorizonUniforms, packFieldDrawParams, detectHostSpectrumCode,
     DEFAULT_HORIZON_AURA, GLYPHS, TANH_LUT, fTanh, hash, valueNoise, fractalNoise, glyphIndex, cloudClear, patchClear,
     spectrumRgb, horizonPrismRgb, resolveHorizonSpectrumCode, resolveHorizonSemanticCode, resolveHorizonDpr,
-    computeNebulaLobes, createWaveField, parseCssColorToRgb, parseAmbientScale, createGlyphField, mountBrandHorizonGlow,
+    computeNebulaLobes, createWaveField, parseCssColorToRgb, getThemeAccentKey, readThemeAccentRgb, buildAccentRimStops, computeRimVerticalMask, parseAmbientScale, createGlyphField, mountBrandHorizonGlow,
   };
 });

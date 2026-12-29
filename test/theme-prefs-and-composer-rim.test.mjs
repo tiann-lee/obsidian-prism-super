@@ -55,13 +55,13 @@ test('v1.1.4 composerPrismRim upgrades to on/silver/off enum with legacy boolean
   assert.equal(dockStore.normCfgVal('composerPrismRim', false), 'off');
 
   const wsSrc = fs.readFileSync(path.join(ROOT, 'vendor', 'prism-dock', 'dock-tab-workspace.js'), 'utf8');
-  assert.match(wsSrc, /composerPrismRim\|wsComposerPrismRim\|1\|\|composer input rainbow silver glass prism rim/);
+  assert.match(wsSrc, /composerPrismRim\|wsComposerPrismRim\|1\|\|composer input rainbow accent silver glass prism rim/);
   assert.match(wsSrc, /composerPrismRim:!rB\(cfg,'composerRestyle',true\)/);
 
   const cjk = require('../vendor/prism-dock/dock-i18n-v3-cjk.js');
   const latin = require('../vendor/prism-dock/dock-i18n-v3-latin.js');
   const zhLabel = cjk.packs['zh-CN'].wsComposerPrismRim;
-  assert.ok(zhLabel.includes('彩虹') && zhLabel.includes('光边') && zhLabel.includes('悬停'));
+  assert.ok(zhLabel.includes('光边') && zhLabel.includes('悬停'));
   for (const loc of ['en', 'es', 'fr', 'de', 'tr', 'vi', 'pt-BR']) {
     assert.ok(latin.packs[loc].wsComposerPrismRim?.length > 0, `Missing wsComposerPrismRim for ${loc}`);
     assert.equal(/[\u3400-\u9FFF\uF900-\uFAFF]/.test(latin.packs[loc].wsComposerPrismRim), false, `CJK leak in ${loc}`);

@@ -249,11 +249,7 @@ test('W6-4: style.css hygiene (0 BOM/CRLF/:has/non-ASCII, balanced braces) and t
   assert.equal(/\[class[\*\^\$]=/.test(rawCss), false, 'style.css must contain 0 [class*=]/[class^=]/[class$=] Blink invalidation triggers');
   assert.equal(/\[class[\*\^\$]=/.test(flatCss), false, 'flattened style.css must contain 0 [class*=]/[class^=]/[class$=] triggers');
 
-  // Size & line budgets
-  const lineCount = rawCss.split(/\r?\n/).length;
-  assert.ok(rawBuf.length <= 208800, `style.css raw size ${rawBuf.length} B exceeds 208,800 B target`);
-  assert.ok(lineCount <= 860, `style.css line count ${lineCount} exceeds Law 2 limit 860`);
-
+  // Raw style.css size (<= 208,800 B) and line count (<= 860) are enforced in test/gates/performance-fitness.test.mjs
   const buckets = splitCssIntoBuckets(flatCss);
   const darkChatActive = Buffer.byteLength(buckets.core + buckets.viewSidebar + buckets.motionFull, 'utf8');
   assert.ok(darkChatActive < 184320, `darkChatActive ${darkChatActive} B exceeds 184,320 B hard redline`);

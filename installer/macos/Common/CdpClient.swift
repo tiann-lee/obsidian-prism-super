@@ -398,23 +398,23 @@ enum CdpHelper {
     private static let onOffValues = ["on","off"]
     private static let autoOnOffValues = ["auto","on","off"]
     private static let strictOnBoolKeys = ["ignoreReducedMotion","sidebarCompact","codeLigatures","autoArchiveOnExit","prismDockPinned","telemetrySpeedCard"]
-    private static let notOffBoolKeys = ["homeGlow","titlebarIconBlend","smoothCaret","contextMenu","showDownloadableContent","telemetryPassiveQuotaOnly","themeAutoUpdate"]
+    private static let notOffBoolKeys = ["homeUsagePanel","homeGlow","titlebarIconBlend","smoothCaret","contextMenu","showDownloadableContent","telemetryPassiveQuotaOnly","themeAutoUpdate"]
 
-    // Schema (83 keys)
+    // Schema
     private static let enumSchemaSpecs: [(String, String, String)] = [
         ("borealisHomePreset", "terracotta", "terracotta,porcelain,lilac_mint,deep_night"),
     ("language","auto","L"),("lang","auto","L"),("palette","obsidian","host,obsidian,warm,claude"),("preAstraPalette","",",obsidian,warm,claude"),("themeOverride","auto","auto,dark,light"),("lightPreset","crystal","crystal,alabaster"),("darkAuraStyle","prism","prism,neon"),
     ("motionLevel","ultra","off,subtle,standard,ultra"),("performanceMode","balanced","balanced,performance,quality,auto,eco"),("targetFps","180","60,120,180,native"),("telemetryModule","auto","A"),("telemetryQuotaMode","compact","compact,both"),("telemetryVialMode","vial","vial,bar"),
     ("effortSliderModule","auto","A"),("effortMemory","on","O"),("periodicModelPicker","standard","standard,keyboard3d,off"),("thoughtTranslate","off","off,machine,ai"),("thoughtTrigger","preload","preload,expand"),
-    ("homeLayout","studio","studio,classic,off"),("homeMode","studio","studio,classic,off"),("convRipple","off","off,subtle,medium,full"),("ripple","on","O"),("composer","on","O"),("composerPrismRim","on","on,silver,off"),("spinnerTone","classic","classic,camp"),("placeholderStyle","studio","studio,host"),("promptStyle","studio","studio,host"),
+    ("homeLayout","studio","studio,classic,off"),("homeMode","studio","studio,classic,off"),("homeGlowColor","follow","follow,prism,rainbow,cyber,sunset,aurora,plasma,mono"),("convRipple","off","off,subtle,medium,full"),("ripple","on","O"),("composer","on","O"),("composerRadius","default","default,sharp,medium,round,pill"),("composerPrismRim","on","on,accent,silver,off"),("spinnerTone","classic","classic,camp"),("placeholderStyle","studio","studio,host"),("promptStyle","studio","studio,host"),
     ("mascot","crab","crab,minis,quad,quad-minis,dual,off"),("logoInk","accent","accent,foreground"),("sidebar","on","O"),("sidebarNavFold","off","off,on"),("projectPartitions","off","O"),("scrollBottomMotion","smooth","smooth,instant"),
-    ("accentTone","follow","follow,cobalt,iris,amber,mono"),("userBubbleStyle","classic","classic,prism,aura"),("permissionIconTone","off","off,duotone"),("cornerStyle","balanced","sharp,balanced,soft"),
+    ("accentTone","follow","follow,cobalt,iris,amber,mono"),("hostAccent","off","O"),("userBubbleStyle","classic","classic,prism,aura"),("permissionIconTone","off","off,duotone"),("convTextColor","on","O"),("cornerStyle","balanced","sharp,balanced,soft"),
     ("chatFont","default","default,system-sans,noto-sans,inter,harmony,custom"),("chatFontWeight","standard","standard,medium"),("uiFontSize","default","default,12px,14px,16px,18px"),("codeFont","default","default,jetbrains,cascadia,sfmono,custom"),("ambientIntensity","100","0,35,70,100"),
     ("darkAura","subtle","subtle,balanced,vivid"),("thoughtView","immersive","immersive,bilingual"),("omniModule","on","O"),("linkTarget","builtin","builtin,external"),("sidebarStudio","off","O"),("hostLocalization","auto","A"),
     ("autoUpdate","off","O"),("updateChannel","stable","stable,beta"),("sidePanelVerticalTabs","off","O"),("customCss","off","O"),("uiFont","default","default,system-sans,noto-sans,inter,harmony,custom"),
     ("terminalFont","default","default,jetbrains,cascadia,sfmono,nerd-mono,custom"),("promptEnhancer","off","O"),("contextGuard","off","O"),("compactThreshold","80","off,75,80,85,90"),("storageGuard","on","O"),("hostPerf","on","O"),("composerDrafts","off","O"),("inlineDiff","on","O"),("strictInputFocus","on","O"),("batterySaver","off","O"),("codexFlow","on","O"),("sideStage","on","O"),("sideStageMiniPod","off","O"),("nativeSkin","on","O"),("convReorder","on","O"),
     ]
-    private static let boolSchemaDefaultTrueKeys = ["homeRipple","homeGlow","composerRestyle","titlebarIconBlend","sidebarRestyle","smoothCaret","contextMenu","showDownloadableContent","themeAutoUpdate"]
+    private static let boolSchemaDefaultTrueKeys = ["homeUsagePanel","homeRipple","homeGlow","composerRestyle","titlebarIconBlend","sidebarRestyle","smoothCaret","contextMenu","showDownloadableContent","themeAutoUpdate"]
     private static let boolSchemaDefaultFalseKeys = ["ignoreReducedMotion","sidebarCompact","codeLigatures","autoArchiveOnExit","prismDockPinned","telemetrySpeedCard","telemetryPassiveQuotaOnly"]
     private static let stringSchemaKeys = ["chatFontCustom","codeFontCustom","themeId","hiddenDockTabs","uiFontCustom","terminalFontCustom","telemetryMetrics","telemetryCardOrder"]
 
@@ -577,13 +577,14 @@ enum CdpHelper {
             if case .bool(let b) = pr { out["composerPrismRim"] = .string(b ? "on" : "off") }
             else if let s = pr.stringValue.map({ trim($0).lowercased() }) {
                 if s == "on" || s == "true" || s == "rainbow" { out["composerPrismRim"] = .string("on") }
+                else if s == "accent" || s == "theme" { out["composerPrismRim"] = .string("accent") }
                 else if s == "silver" { out["composerPrismRim"] = .string("silver") }
                 else if s == "off" || s == "false" { out["composerPrismRim"] = .string("off") }
             }
         }
         for k in strictOnBoolKeys { if let v = out[k], v.boolValue != nil || v.stringValue != nil { out[k] = .bool(toStrictOnBool(v)) } }
         for k in notOffBoolKeys { if let v = out[k], v.boolValue != nil || v.stringValue != nil { out[k] = .bool(toBoolOnOff(v)) } }
-        for k in ["telemetryModule","effortSliderModule","effortMemory","omniModule","sidebarStudio","autoUpdate","sidebarNavFold","projectPartitions","sidePanelVerticalTabs","customCss","promptEnhancer","contextGuard","storageGuard","hostPerf","composerDrafts","inlineDiff","strictInputFocus","batterySaver","codexFlow","sideStage","sideStageMiniPod","nativeSkin","convReorder"] {
+        for k in ["telemetryModule","effortSliderModule","effortMemory","omniModule","sidebarStudio","autoUpdate","sidebarNavFold","projectPartitions","sidePanelVerticalTabs","customCss","promptEnhancer","contextGuard","storageGuard","hostPerf","composerDrafts","inlineDiff","strictInputFocus","batterySaver","codexFlow","sideStage","sideStageMiniPod","nativeSkin","convReorder","convTextColor","hostAccent"] {
             if let v = out[k], case .bool(let b) = v { out[k] = .string(b ? "on" : "off") }
         }
         if out["palette"]?.stringValue == "claude" { out["palette"] = .string("warm") }

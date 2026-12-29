@@ -35,6 +35,8 @@
     "inject": "node inject.js",
     "watch": "node inject.js --watch",
     "daemon": "node --max-old-space-size=768 sidecars/daemon/main.mjs",
+    "daemon:reload": "node scripts/daemon-reload.mjs",
+    "cdp:inspect": "node scripts/cdp-inspect.mjs",
     "remove": "node remove.js",
     "install:plugin": "node tools/install-plugin.cjs --install",
     "archive:conversations": "node sidecars/daemon/conversation-archive.mjs",

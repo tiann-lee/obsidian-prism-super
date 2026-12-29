@@ -327,6 +327,14 @@ test('Law 2: Module size & monolith ratchet (new files <= 800 lines / 40 KB; leg
     }
   }
   assert.deepEqual(violations, [], `File size ratchet violations:\n${violations.join('\n')}`);
+  for (const f of ['prism-rim-canvas.js', 'home-ripple-host.js']) {
+    const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    const ratio = Buffer.byteLength(src, 'utf8') / NEW_FILE_MAX_BYTES;
+    if (ratio >= 0.98) {
+      console.warn(`[size-headroom] ${f} is at ${(ratio * 100).toFixed(1)}% of ${NEW_FILE_MAX_BYTES} B cap; prefer extracting shared helpers over compressing formatting.`);
+    }
+    assert.equal(/\bconst (?:addS|radG|boxOf|strokeRR|traceGhost)=\(/.test(src), false, `${f}: compressed whitespace helper violates ADR-008 readability`);
+  }
 });
 
 test('Law 6a: style.css anti-rot gate (0 :has(, 100% ASCII, balanced delimiters, non-growing --_* / short CSS vars)', () => {

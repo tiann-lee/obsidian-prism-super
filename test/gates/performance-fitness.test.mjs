@@ -1058,8 +1058,12 @@ test('Performance Fitness 8 (R2 Permanent Redlines): V8 .prop IC lock, 0 preserv
   };
   walkCode(ROOT);
 
-  // 8c) 暗色对话态激活 CSS < 180 KB 且 wallpaper-client.js 变量不写 html.style
-  const rawCss = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  // 8c) style.css 原文预算 (<= 208,800 B / 860 行)、暗色对话态激活 CSS < 180 KB 且 wallpaper-client.js 变量不写 html.style
+  const rawCssBuf = fs.readFileSync(path.join(ROOT, 'style.css'));
+  const rawCss = rawCssBuf.toString('utf8');
+  const rawCssLines = rawCss.split(/\r?\n/).length;
+  assert.ok(rawCssBuf.length <= 208800, `style.css raw size (${rawCssBuf.length} B) must stay <= 208,800 B`);
+  assert.ok(rawCssLines <= 860, `style.css line count (${rawCssLines}) must stay <= 860`);
   const flatMin = cssPack.minifyCss(cssFlatten.flattenNestedCss(cssPack.minifyCss(rawCss)));
   const buckets = cssPack.splitCssIntoBuckets(flatMin);
   const darkChatActiveBytes = ['core', 'viewSidebar', 'motionFull'].reduce((sum, k) => sum + Buffer.byteLength(buckets[k] || '', 'utf8'), 0);

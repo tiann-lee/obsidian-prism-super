@@ -30,11 +30,11 @@ test('step-plan checklist card and home-panel align with Obsidian Prism floating
   // PR #43 + v1.0.8 layered monochrome mirror optics & 5-state obsidian star-core icons on step-plan
   assert.ok(spLine.includes('& [data-testid="step-plan"]{'), 'must style step-plan card');
   assert.match(spLine, /border-radius:13px\s*!important;/, 'step-plan must match overview-shell 13px radius');
-  assert.ok(spLine.includes('var(--ag-cs-menu-bg,var(--ag-cs-panel-bg,rgba(14,16,22,.94)))'), 'step-plan must share overview-shell dark obsidian surface');
-  assert.match(spLine, /radial-gradient\(108% 52px at 50% 0%?,rgba\(168,200,255,\.048\)(?: 0%)?,transparent 74%\),var\(--ag-cs-menu-sheen\)/, 'step-plan must layer restrained cool-silver top diffusion over sheen');
-  assert.ok(spLine.includes('var(--ag-cs-menu-bd)'), 'step-plan must share overview-shell 1px stepped border');
-  assert.ok(spLine.includes('inset 0 1px 0 rgba(235,243,255,.14)'), 'step-plan must render crisp icy-silver top specular edge');
-  assert.ok(spLine.includes('&[data-ag-sp-running="1"]{') && spLine.includes('rgba(56,176,255,.15)'), 'running step-plan must render nebula cyan-violet top ambient glow');
+  assert.ok(spLine.includes('color-mix(in srgb,var(--foreground) 3%,transparent)'), 'step-plan must blend transparently over the host theme surface');
+  assert.ok(spLine.includes('background-image:none!important;'), 'step-plan must omit top radial wash');
+  assert.ok(spLine.includes('border:1px solid color-mix(in srgb,var(--foreground) 12%,transparent)!important;'), 'step-plan must use a subtle theme-matched hairline border');
+  assert.ok(spLine.includes('inset 0 1px 0 color-mix(in srgb,var(--foreground) 5%,transparent)'), 'step-plan must render a restrained theme-matched top specular edge');
+  assert.ok(spLine.includes('&[data-ag-sp-running="1"]{') && spLine.includes('&::after{display:none!important}'), 'running step-plan must stay clean without loud cyan-violet wash');
   assert.ok(spLine.includes('& [data-testid="step-plan-chip"]{'), 'must style step-plan-chip');
   assert.ok(spLine.includes('&[data-status="in_progress"]{--_sc:var(--warning);') && spLine.includes('&>svg{'), 'must differentiate paused in_progress svg with static amber obsidian core');
   assert.ok(spLine.includes('&[data-status="done"]{--_sc:var(--success);') && !spLine.includes('drop-shadow(') && spLine.includes('border:solid color-mix('), 'done state must render obsidian star-core emerald ring + zero-filter checkmark highlight');
@@ -81,8 +81,8 @@ test('step-plan checklist card and home-panel align with Obsidian Prism floating
     'step-plan and home-panel must mount inset:0 prism-rim canvas'
   );
 
-  // Light theme crystal floating surface alignment
-  assert.ok(lightSection.includes('& [data-testid="step-plan"]{background-color:var(--ag-cs-menu-bg-l,'), 'light theme must align step-plan with crystal overview-shell');
+  // Light theme translucent surface alignment
+  assert.ok(lightSection.includes('& [data-testid="step-plan"]{background-color:color-mix(in srgb,var(--foreground) 2.5%,transparent)!important;'), 'light theme must align step-plan with subtle translucent surface');
   assert.ok(lightSection.includes('& .ag-cs-home-panel{background-color:var(--ag-cs-menu-bg-l,'), 'light theme must align home-panel with crystal overview-shell');
 
   // CSS hygiene & brace balance & Channel 1 budget
@@ -965,8 +965,8 @@ test('composer horizontal inset and narrow footer 28px rail alignment contracts'
   );
   const spBase = css.split('\n').find((l) => l.includes('[data-testid="step-plan-item"]{')) || '';
   assert.equal(spBase.includes('0 16px 38px'), false, 'inline step-plan card must not cast oversized 38px dark drop shadow across neighboring rows');
-  const spLight = css.split('\n').find((l) => l.includes('& [data-testid="step-plan"]{background-color:var(--ag-cs-menu-bg-l,')) || '';
-  assert.ok(spLight.includes('--ag-prism-sps:') && spLight.includes('var(--ag-prism-sps)!important'), 'light-mode step-plan must use tight grounded shadow (--ag-prism-sps) instead of bare --_fs2');
+  const spLight = css.split('\n').find((l) => l.includes('& [data-testid="step-plan"]{background-color:color-mix(in srgb,var(--foreground) 2.5%,transparent)!important;')) || '';
+  assert.ok(spLight.includes('box-shadow:none!important'), 'light-mode step-plan must keep a clean flat translucent surface without dark drop shadow');
   assert.ok(
     css.includes('&[data-t~="2"] [data-testid="model-selector-trigger"]{gap:3px!important;padding:0 6px!important;&>svg:last-of-type{display:none!important}}') &&
       css.includes('&>svg,&>[data-testid="model-selector-icon"]{flex-shrink:0!important}'),

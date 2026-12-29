@@ -113,7 +113,9 @@ test('style.css defines rules for composerRadius, prism-rim accent, homeUsagePan
   assert.equal(css.includes('[data-testid="revert-button"]'), false, 'revert-button must share unified message action bar style with no special border/red hover');
   const cmCss = fs.readFileSync(path.join(ROOT, 'vendor/context-menu/context-menu-styles.js'), 'utf8');
   assert.match(cmCss, /\.ag-cs-turn-diff-btn,& \.ag-cs-turn-more-btn\{[^}]*height:24px;min-width:24px;[^}]*border-radius:var\(--ag-cs-r-sm,4px\)/);
-  assert.match(cmCss, /\.ag-cs-turn-more-btn\{width:24px;padding:0\}/);
+  assert.match(cmCss, /\.ag-cs-turn-more-btn\{display:inline-grid;place-items:center;width:24px;padding:0\}/);
+  const wpSecCss = fs.readFileSync(path.join(ROOT, 'vendor/wallpaper/optics-css-secondary.js'), 'utf8');
+  assert.match(wpSecCss, /MSG_TOOLBAR\}[^`]*background:var\(--ag-cs-hover-wash,#ffffff1a\)!important;color:var\(--foreground,#F2F6FC\)!important/);
 });
 
 test('prism-rim-canvas uses live theme accent color when data-ag-cs-prism-rim="accent"', () => {

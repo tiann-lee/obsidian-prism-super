@@ -5,6 +5,22 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 本项目遵循语义化版本（SemVer）规范，记录各正式版本的新增功能、架构变更、安全加固与缺陷修复。
 
+## [1.1.7-beta.2-superman.3] - 2026-12-29
+
+### English Summary
+- **Tinted User Bubble & Dock Reorganization**: Replaced frosted/liquid user bubbles with lightweight tinted chrome (`#00000033` + `#FFFFFF1A` dark, `#0000000F` + `#0000001A` light; zero `backdrop-filter`) and reorganized Prism Dock settings across 12 locales.
+- **Unified Message Actions & Toolbar Spacing**: Standardized hover/radius/sizing for copy, revert, edit, fork, like, and more buttons; narrowed selector scoping to stop clipping subagent count pills and restored `gap: 2px` on `cascade-system-message-toolbar`.
+- **Concentric Prism Rim Geometry**: Extracted `src/runtime/prism-rim-geo.js` with non-uniform border/corner support, aligned bitmap dimensions & concentric radii on bordered cards (`overview-panel`, `step-plan`, `home-panel`, `surface-composer-card`), and fixed fallback `::before` mirror rims to `12px`.
+- **Lightweight Read-Only Q&A Rows**: Simplified `ask-*-entry-readonly` to transparent rows reusing the host's `divide-y` divider line with zero opaque fill, border, radius, or shadow.
+- **Radius Preset Consistency & Tooling**: Aligned `new-conversation-button` and `system-message-row` to `var(--ag-cs-r-md)`, added repo-wide `>= 98%` module headroom warnings and `border-radius: inherit` rim guards, stabilized `Performance Fitness 4` timing, and extended `scripts/cdp-inspect.mjs` with `--selector` and `--clip-shot`.
+
+### 中文更新摘要
+- **用户气泡精简与设置重组**：移除毛玻璃/液态玻璃分支，新增轻量化「弹冲（tinted）」样式（0 `backdrop-filter`），并重组 Prism Dock 设置与 12 语种文案。
+- **消息操作按钮统一与间距修复**：统一复制/撤回/编辑/Fork/答得好/更多等按钮的悬停、圆角与 `24×24` 尺寸；修复 `2 个` 子智能体胶囊裁剪并恢复 `cascade-system-message-toolbar` 的 `2px` 间距。
+- **流光同心圆角修复与模块拆分**：抽离 `src/runtime/prism-rim-geo.js` 支持非均匀边框/圆角，消除转角双弧重影并同步修正 `::before` 降级层圆角为 `12px`。
+- **只读问答记录卡轻量化**：`ask-*-entry-readonly` 移除多余黑底、描边、圆角与阴影，改为复用宿主原生透明行与 `divide-y` 分割线。
+- **圆角预设与工程护栏**：统一 `new-conversation-button` / `system-message-row` 至 `var(--ag-cs-r-md)`，新增全仓 `>= 98%` 体积预警与流光 `border-radius: inherit` 门禁，稳定 `PF4` 定时测试并增强 `scripts/cdp-inspect.mjs`。
+
 ## [1.1.7-beta.2] - 2026-12-28
 
 > **Pre-release Beta Train**: **Obsidian Prism `v1.1.7-beta.2`** is the community soak-test pre-release carrying two waves of full-stack performance upgrades, Russian (`ru`) as the 12th canonical locale, windowless online lock-safe Windows archiving, the read-only `Ch26` conv-state bridge, sliding-window quota forecasts, Swiss v3 Mascot Codex, and 12 merged community PRs — **hardened with the P0 `Classic`-theme `Ch32 holidaySnow` `window.removeEventListener` crash fix (`#569`, `#571`), an identical latent `Ch14 effortSlider` Orchestrator fallback fix, a 534-file static tokenizer ratchet, and CI timing stabilization**. For zero-risk daily production use, stay on **Stable `v1.1.6` (`Latest`)**; switch to **Beta** in **Prism Dock → System → About & Updates** to help soak-test this train ahead of the upcoming Stable release.

@@ -14,7 +14,7 @@ Custom fork based on `v1.1.7-beta.2` (GPL-3.0, upstream attribution retained to 
 
 <p>
   <a href="https://github.com/tiann-lee/obsidian-prism-superman/releases"><img src="https://img.shields.io/github/v/release/tiann-lee/obsidian-prism-superman?include_prereleases&style=flat-square&color=3186ff&label=Release" alt="Latest Release" /></a>
-  <img src="https://img.shields.io/badge/Version-1.1.7--beta.2-0f172a?style=flat-square" alt="Version 1.1.7-beta.2" />
+  <img src="https://img.shields.io/badge/Version-1.1.7--beta.2--superman.3-0f172a?style=flat-square" alt="Version 1.1.7-beta.2-superman.3" />
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20Universal%20%7C%20Linux-1e293b?style=flat-square" alt="Platform" />
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-2563eb?style=flat-square" alt="License: GPL-3.0" /></a>
   <a href="./NOTICE"><img src="https://img.shields.io/badge/Attribution-Required%20(NOTICE)-8b5cf6?style=flat-square" alt="Attribution Required" /></a>
@@ -50,7 +50,7 @@ Custom fork based on `v1.1.7-beta.2` (GPL-3.0, upstream attribution retained to 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/hero-dark.webp" />
   <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/hero-light.webp" />
-  <img src="assets/screenshots/hero-dark.webp" width="100%" alt="Obsidian Prism v1.1.7-beta.2 showcase" />
+  <img src="assets/screenshots/hero-dark.webp" width="100%" alt="Obsidian Prism v1.1.7-beta.2-superman.3 showcase" />
 </picture>
 
 <sub>Footage is rendered frame by frame by an offline stage that runs this repository's front-end source directly. All workspaces and conversations shown are fictional.</sub>
@@ -149,7 +149,7 @@ Custom fork based on `v1.1.7-beta.2` (GPL-3.0, upstream attribution retained to 
 <details>
 <summary><strong>Technical details: architecture, performance, security & telemetry (click to expand)</strong></summary>
 
-**Obsidian Prism (`v1.1.7-beta.2`)** delivers Classic (4 palettes) & Borealis (4×2 ceramic theme DLC) with a multi-theme cover gallery, the unified right-hand Prism Dock, host workbench & inline diff enhancements, a built-in side-pane browser and streaming multi-format file viewer, live quota telemetry, chain-of-thought translation, static/video/scene wallpapers, and 3 official DLC extensions with signature or SHA-256 verification for the Antigravity desktop client through a modular on-demand local plugin architecture — without altering host business logic or conflicting with external plugins:
+**Obsidian Prism (`v1.1.7-beta.2-superman.3`)** delivers Classic (4 palettes) & Borealis (4×2 ceramic theme DLC) with a multi-theme cover gallery, the unified right-hand Prism Dock, host workbench & inline diff enhancements, a built-in side-pane browser and streaming multi-format file viewer, live quota telemetry, chain-of-thought translation, static/video/scene wallpapers, and 3 official DLC extensions with signature or SHA-256 verification for the Antigravity desktop client through a modular on-demand local plugin architecture — without altering host business logic or conflicting with external plugins:
 
 - **Classic (4 Palettes), Borealis (4×2 Ceramic DLC) & Multi-Theme Cover Gallery**: Includes Classic dark palettes (**Obsidian Dark** & **Warm Charcoal**) and porcelain daylight presets (**Daylight Crystal** & **Warm Alabaster**) with automatic host light/dark tracking and `external` host palette passthrough, unified Smoked Obsidian faceted surfaces, 5 accent tones (Follow Model, Cobalt, Iris, Amber, and Graphite Monochrome `mono`), optional `Ch22` `prism`/`aura` user bubbles & `duotone` permission icons, 3 corner radius scales, 4 code monospace font stacks with ligature toggle, and ambient glow intensity controls — plus the official Ed25519 V2-signed [**Borealis** (`theme-borealis`)](https://github.com/RMvdesi/prism-borealis-console) 4×2 ceramic theme DLC (`terracotta`, `porcelain`, `lilac_mint`, `deep_night` × dark/light + 3D aurora orb) loaded via `Ch30 themePack`, managed inside the **Prism Dock → Theme Gallery** with living covers, in-gallery README previews, standalone recognition, and the global **Theme Auto-Update** toggle (`themeAutoUpdate`, default on).
 - **300Hz Zero-Degradation Pipeline, 5-Step Ink Streaming & `0fps` Semantic Afterglow**: Achieves full `300.0 fps` mouse-sweep responsiveness without stripping frosted glass (`backdrop-filter`) or visual polish: eliminates interactive layout thrashing via scoped `WeakMap` visibility caching and `ResizeObserver`, expands top-level `:is()` selectors at load time (`230 → 0` `universal-via-:is` rules, `-85.93%` total universal rules), isolates `overview-panel` backdrop blur onto a static `::before` layer, uses linear-light `lmix()` + 3-channel TPDF shader dithering to eliminate 8-bit banding, renders streaming responses with `CSS.highlights` **5-step ink fade-in** (zero wrapper nodes, zero forced layout reflow across `34k+`-node sessions), caps steady-state background aurora to `~30fps` while allowing gentle low-frequency dual-harmonic `conv-aura` idle motion in foreground `balanced`/`quality`, and enters `0fps` deep sleep on blur or `performance` mode.
@@ -173,11 +173,11 @@ Obsidian Prism provides **standalone GUI/portable installers** (Windows / macOS 
 > Asking the IDE's own AI agent to run installers or kill/relaunch its host process mid-conversation can drop the active session or `--remote-debugging-port=0` bridge. Run the GUI installer or paste the Node CLI commands into your own terminal instead.
 
 ### Option A: Standalone Installers (Recommended for Most Users)
-Download the latest release installer directly below (or browse all versions & Beta pre-releases on [**GitHub Releases**](https://github.com/RMvdesi/obsidian-prism/releases)):
-1. **Windows (`x64`)**: Download [**`obsidian-prism-installer.exe`**](https://github.com/RMvdesi/obsidian-prism/releases/latest/download/obsidian-prism-installer.exe) and run it. With zero external runtime dependencies (no system Node.js required), it deploys the complete local plugin to `~/.gemini/config/plugins/obsidian-prism`, reuses the bundled Antigravity runtime headlessly to activate the background daemon immediately, and runs with zero resident background watcher processes — ready on demand whenever Antigravity launches (re-run the same `.exe` anytime for a one-click clean uninstall).
+Download the latest release installer directly below (or browse all versions & Beta pre-releases on [**GitHub Releases**](https://github.com/tiann-lee/obsidian-prism-superman/releases)):
+1. **Windows (`x64`)**: Download [**`obsidian-prism-installer.exe`**](https://github.com/tiann-lee/obsidian-prism-superman/releases/latest/download/obsidian-prism-installer.exe) and run it. With zero external runtime dependencies (no system Node.js required), it deploys the complete local plugin to `~/.gemini/config/plugins/obsidian-prism`, reuses the bundled Antigravity runtime headlessly to activate the background daemon immediately, and runs with zero resident background watcher processes — ready on demand whenever Antigravity launches (re-run the same `.exe` anytime for a one-click clean uninstall).
    - *Using Kaspersky or strict endpoint AV?* Unsigned C# installers may trigger heuristic false positives — skip the `.exe` and use **Option B (Node CLI, zero binaries)** below!
-2. **macOS (`Apple Silicon & Intel Universal`)**: Download [**`Obsidian-Prism-macOS-universal.dmg`**](https://github.com/RMvdesi/obsidian-prism/releases/latest/download/Obsidian-Prism-macOS-universal.dmg), mount the disk image, drag `Obsidian Prism.app` into `/Applications`, and **double-click `Obsidian Prism.app` once** to complete local plugin deployment and `LaunchAgent` setup (the same app also provides one-click clean uninstall).
-3. **Linux (`Portable Archive`)**: Download [**`obsidian-prism-linux-portable.tar.gz`**](https://github.com/RMvdesi/obsidian-prism/releases/latest/download/obsidian-prism-linux-portable.tar.gz), extract it, and run `./install.sh` to deploy the local plugin and start the background daemon (requires Node.js >= 22; includes `./uninstall.sh` for clean removal).
+2. **macOS (`Apple Silicon & Intel Universal`)**: Download [**`Obsidian-Prism-macOS-universal.dmg`**](https://github.com/tiann-lee/obsidian-prism-superman/releases/latest/download/Obsidian-Prism-macOS-universal.dmg), mount the disk image, drag `Obsidian Prism.app` into `/Applications`, and **double-click `Obsidian Prism.app` once** to complete local plugin deployment and `LaunchAgent` setup (the same app also provides one-click clean uninstall).
+3. **Linux (`Portable Archive`)**: Download [**`obsidian-prism-linux-portable.tar.gz`**](https://github.com/tiann-lee/obsidian-prism-superman/releases/latest/download/obsidian-prism-linux-portable.tar.gz), extract it, and run `./install.sh` to deploy the local plugin and start the background daemon (requires Node.js >= 22; includes `./uninstall.sh` for clean removal).
 
 > **First-Launch OS Security Prompt (Open-Source Build Note)**
 > - **Windows SmartScreen**: Because the installer is currently built without a commercial EV code-signing certificate, if Windows shows *"Windows protected your PC"*, click **More info → Run anyway**. Free open-source code signing for official Windows release binaries is planned via [SignPath.io](https://signpath.io/) / [SignPath Foundation](https://signpath.org/); the reproducible `@v3.2` two-step/three-step signing workflow is integrated in [`.github/workflows/release.yml`](./.github/workflows/release.yml) and planned to take effect once enabled on public release tags (see [**Code Signing Policy (`CODE_SIGNING_POLICY.md`)**](./docs/CODE_SIGNING_POLICY.md)).
@@ -189,8 +189,8 @@ Download the latest release installer directly below (or browse all versions & B
 ### Option B: Node CLI / Source Deployment (Zero `.exe`, Ideal for Developers & Strict Antivirus Environments)
 Requires **Node.js >= 22.0.0** (zero third-party `npm install` packages needed):
 ```bash
-git clone https://github.com/RMvdesi/obsidian-prism.git
-cd obsidian-prism
+git clone -b custom https://github.com/tiann-lee/obsidian-prism-superman.git
+cd obsidian-prism-superman
 
 # 1. Full local plugin deployment (syncs all modules and starts the persistent background daemon)
 npm run install:plugin
@@ -244,7 +244,7 @@ npm run build:macos            # Build standalone macOS Universal bundle (.dmg)
 #### Core Repository Layout
 ```text
 obsidian-prism/
-├── plugin.json                         # Antigravity native plugin manifest (obsidian-prism@1.1.7-beta.2)
+├── plugin.json                         # Antigravity native plugin manifest (obsidian-prism@1.1.7-beta.2-superman.3)
 ├── LICENSE / NOTICE / CITATION.cff     # GPL-3.0 license, attribution terms & citation metadata
 ├── THIRD_PARTY_NOTICES.md              # Preserved copyright & license notices for MIT upstreams
 ├── assets/                             # Vector plugin icon & documentation screenshots
@@ -299,7 +299,7 @@ Any fork, modification, port, or redistribution must comply with all three requi
   author       = {RMvdesi},
   title        = {{Obsidian Prism: Modular Optical UI, Workbench Enhancements, Omni File Viewer, Quota Telemetry & Thought Translator for Antigravity}},
   year         = {2026},
-  version      = {1.1.7-beta.2},
+  version      = {1.1.7-beta.2-superman.3},
   license      = {GPL-3.0-only},
   url          = {https://github.com/RMvdesi/obsidian-prism}
 }

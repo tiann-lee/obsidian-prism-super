@@ -1003,6 +1003,19 @@ test('L6 v2.37 default-tier style.css covers 6 native selectors across dark/ligh
     assert.ok(base.includes(sel), `style.css base block must include ${sel}`);
     assert.ok(light.includes(sel), `style.css light block must include ${sel}`);
   }
+  assert.ok(
+    base.includes('& [data-testid^="ask-"][data-testid$="-entry-readonly"]{border-color:var(--_kd)!important}'),
+    'base ask-*-entry-readonly must stay lightweight divider-only without opaque card fill/border/radius'
+  );
+  assert.equal(
+    base.includes(':is([data-testid^="ask-"][data-testid$="-entry-readonly"],.agy-sheet .rounded-xl.bg-card'),
+    false,
+    'ask-*-entry-readonly must not share heavy opaque .rounded-xl.bg-card styling'
+  );
+  assert.ok(
+    light.includes('& [data-testid^="ask-"][data-testid$="-entry-readonly"]{border-color:#0F172A18!important}'),
+    'light ask-*-entry-readonly must tint divider only without box-shadow'
+  );
 
   const matrixMd = fs.readFileSync(path.join(ROOT, 'docs', 'host-compat', 'matrix.md'), 'utf8');
   assert.ok(matrixMd.includes('AGY_CUSTOM_WINDOW_CONTROLS') && matrixMd.includes('已补齐'));

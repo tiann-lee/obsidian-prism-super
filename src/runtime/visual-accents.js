@@ -291,7 +291,7 @@ pushRoot(chipSel, `border:1px solid ${T};${TR}background-color ${PEASE},border-c
 pushRoot(`${chipSel}>svg circle:last-child`, `stroke:var(--primary)${I}`);
 pushRoot(`${chipSel}:is(:hover,[aria-expanded="true"],[data-state="open"])`, `${BC}${v('twbd')}${I};${BS}${IS}${v('rtop')},inset 0 0 0 1px ${cmP('20%')}${I}`);
 pushRoot(`${chipSel}:is([aria-expanded="true"],[data-state="open"])`, `background-color:${v('rhov')}${I}`);
-pushRoot(askRoSel, `${BC}${v('twbd')}${I};${BS}${IS}${v('rtop')},0 1px 2px ${cmP('8%')}${I};${TR}border-color ${PEASE},box-shadow ${PEASE}`);
+pushRoot(askRoSel, `${BG}${T}${I};${BC}${v('twbd')}${I};${BS}none${I};${TR}border-color ${PEASE}`);
 push(`${R} ${ovDecSel}`, `border-radius:8px;${TR}background-color ${PEASE},box-shadow ${PEASE}`);
 push(`${R} ${ovDecSel}:hover`, `background-color:${v('rhov')}${I};${BI}${LG}90deg,${cmP('9%')} 0%,${T} 72%)${I};${BS}${IS}${v('rtop')},inset 0 0 0 1px ${v('twbd')}${I}`);
 pushRoot('.agy-sheet .rounded-xl.bg-card:not([data-ag-cs-overview-shell="1"]):not(.animate-overview-panel)', `border-radius:12px${I};${BG}var(--_k0)${I};border:1px solid var(--_kb)${I}`);

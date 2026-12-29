@@ -812,10 +812,13 @@ test('Ch22 PR #246 running accent polish & 2.37 non-above-the-fold rules: ASCII,
     assert.ok(css.includes(snippet), `Ch22 CSS missing PR #246 / 2.37 rule or token: ${snippet}`);
   }
 
-  assert.match(
-    css,
-    /\[data-testid="ask-question-entry-readonly"\]\{background:transparent!important;border-color:var\(--ag-prism-va-twbd\)!important;box-shadow:none!important;/,
-    'Ch22 ask-question-entry-readonly must stay transparent and shadowless with divider-only tint'
+  const askRule = css.match(/\[data-testid="ask-question-entry-readonly"\]\{([^}]*)\}/)?.[1] || '';
+  assert.ok(
+    askRule.includes('background:transparent!important') &&
+      askRule.includes('border-color:var(--ag-prism-va-twbd)!important') &&
+      askRule.includes('box-shadow:none!important') &&
+      !askRule.includes('transition:'),
+    'Ch22 ask-question-entry-readonly must stay transparent, shadowless, and transition-free with divider-only tint'
   );
 
   // Verify 2.37 polish selectors are guarded under performance/motion="off" and prefers-reduced-motion:reduce

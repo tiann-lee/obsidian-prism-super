@@ -1003,8 +1003,12 @@ test('L6 v2.37 default-tier style.css covers 6 native selectors across dark/ligh
     assert.ok(base.includes(sel), `style.css base block must include ${sel}`);
     assert.ok(light.includes(sel), `style.css light block must include ${sel}`);
   }
+  const baseAskRule = base.match(/\[data-testid\^="ask-"\]\[data-testid\$="-entry-readonly"\]\{[^}]*\}/)?.[0] || '';
+  const lightAskRule = light.match(/\[data-testid\^="ask-"\]\[data-testid\$="-entry-readonly"\]\{[^}]*\}/)?.[0] || '';
   assert.ok(
-    base.includes('& [data-testid^="ask-"][data-testid$="-entry-readonly"]{border-color:var(--_kd)!important}'),
+    baseAskRule.includes('border-color:var(--ag-prism-va-twbd,var(--_kd))!important') &&
+      !baseAskRule.includes('background:') &&
+      !baseAskRule.includes('border-radius:'),
     'base ask-*-entry-readonly must stay lightweight divider-only without opaque card fill/border/radius'
   );
   assert.equal(
@@ -1013,8 +1017,9 @@ test('L6 v2.37 default-tier style.css covers 6 native selectors across dark/ligh
     'ask-*-entry-readonly must not share heavy opaque .rounded-xl.bg-card styling'
   );
   assert.ok(
-    light.includes('& [data-testid^="ask-"][data-testid$="-entry-readonly"]{border-color:#0F172A18!important}'),
-    'light ask-*-entry-readonly must tint divider only without box-shadow'
+    lightAskRule.includes('border-color:var(--ag-prism-va-twbd,var(--_kb))!important') &&
+      !lightAskRule.includes('box-shadow:'),
+    'light ask-*-entry-readonly must reuse token with Ch22 fallback and zero box-shadow'
   );
 
   const matrixMd = fs.readFileSync(path.join(ROOT, 'docs', 'host-compat', 'matrix.md'), 'utf8');

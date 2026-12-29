@@ -169,7 +169,7 @@ enum GeneratedSsot {
         ("scrollBottomMotion", "smooth", "smooth,instant"),
         ("accentTone", "follow", "follow,cobalt,iris,amber,mono"),
         ("hostAccent", "off", "O"),
-        ("userBubbleStyle", "classic", "classic,prism,aura"),
+        ("userBubbleStyle", "classic", "classic,frosted,liquid,prism,aura"),
         ("permissionIconTone", "off", "off,duotone"),
         ("convTextColor", "on", "O"),
         ("cornerStyle", "balanced", "sharp,balanced,soft"),

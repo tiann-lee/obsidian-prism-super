@@ -11,33 +11,33 @@ const { CHANNEL_MAIN_FRAME_HOST_GUARD } = require('./host-guard.cjs');
 const { tagChannelExpressionHash } = require('./channel-spec.cjs');
 
 function createVisualAccentsBuilder({ rootDir, readConfig, bundleCache }) {
+  const isBubbleActive = (b) => b === 'prism' || b === 'aura' || b === 'frosted' || b === 'liquid';
   function shouldEnableVisualAccents(config = null) {
     const cfg = config && typeof config === 'object' ? reconcileConfigAliases(config) : readConfig();
-    const b = cfg?.userBubbleStyle;
-    const p = cfg?.permissionIconTone;
-    return b === 'prism' || b === 'aura' || p === 'duotone';
+    return isBubbleActive(cfg?.userBubbleStyle) || cfg?.permissionIconTone === 'duotone';
   }
 
   function readCompiledVisualAccentsAssets(opts = null) {
-    const rel = 'src/runtime/visual-accents.js';
-    const absPath = path.join(rootDir, ...rel.split('/'));
-    if (!fs.existsSync(absPath)) return { sig: '', minRuntime: '', codeHash: '' };
-    const sig = getFileSig(absPath);
+    const rels = ['src/runtime/visual-accents-bubbles.js', 'src/runtime/visual-accents.js'];
+    const fileEntries = rels.map((rel) => ({ rel, fullPath: path.join(rootDir, ...rel.split('/')) }));
+    if (fileEntries.some((e) => !fs.existsSync(e.fullPath))) return { sig: '', minRuntime: '', codeHash: '' };
+    const sig = fileEntries.map((e) => getFileSig(e.fullPath)).join('|');
     const cachePath = resolveBundleCachePathOption(opts);
     const curMem = bundleCache.getChannelMemCache('visualAccents');
     if (!cachePath && curMem && curMem.sig === sig && curMem.codeHash) return curMem;
     return bundleCache.resolveChannelAssetsWithDiskCache({
       channelName: 'visualAccents',
       sig,
-      fileEntries: [{ rel, fullPath: absPath }],
+      fileEntries,
       opts,
       compileFn: () => {
-        const rawBody = fs.readFileSync(absPath, 'utf8');
-        const minBody = minifySingleSource(rawBody, { allowMemberProps: false });
+        const minBody = fileEntries
+          .map((e) => minifySingleSource(fs.readFileSync(e.fullPath, 'utf8'), { allowMemberProps: false }))
+          .join('\n');
         const wTpl = `(() => {try{${CHANNEL_MAIN_FRAME_HOST_GUARD}
 const D=document,W=window,T=(f)=>{try{return f();}catch{}},gP=(k)=>W[k]||globalThis[k],P='__agPrismVisualAccents',PK=P+'Pending';
-const isOn=(c)=>Boolean(c&&(c.userBubbleStyle==='prism'||c.userBubbleStyle==='aura'||c.permissionIconTone==='duotone'));
-const clr=()=>{T(()=>gP(PK)?.());T(()=>gP(P)?.destroy?.());T(()=>{const r=D.documentElement;r?.removeAttribute?.('data-ag-prism-bubble-style');r?.removeAttribute?.('data-ag-prism-perm-tone');});T(()=>D.getElementById?.('ag-prism-visual-accents-css')?.remove?.());T(()=>D.querySelectorAll?.('[data-ag-prism-va-icon]')?.forEach?.((n)=>n.remove?.()));T(()=>D.querySelectorAll?.('[data-ag-prism-va-orig-svg]')?.forEach?.((n)=>n.removeAttribute?.('data-ag-prism-va-orig-svg')));T(()=>D.querySelectorAll?.('[data-ag-prism-perm-preset],[data-ag-prism-va-selected]')?.forEach?.((n)=>{n.removeAttribute?.('data-ag-prism-perm-preset');n.removeAttribute?.('data-ag-prism-va-selected');}));for(const s of['','Factory','Pending']){const k=P+s;T(()=>{delete W[k];});T(()=>{delete globalThis[k];});}};
+const isOn=(c)=>Boolean(c&&(c.userBubbleStyle==='prism'||c.userBubbleStyle==='aura'||c.userBubbleStyle==='frosted'||c.userBubbleStyle==='liquid'||c.permissionIconTone==='duotone'));
+const clr=()=>{T(()=>gP(PK)?.());T(()=>gP(P)?.destroy?.());T(()=>{const r=D.documentElement;r?.removeAttribute?.('data-ag-prism-bubble-style');r?.removeAttribute?.('data-ag-prism-perm-tone');});T(()=>D.getElementById?.('ag-prism-visual-accents-css')?.remove?.());T(()=>D.querySelectorAll?.('[data-ag-prism-va-icon]')?.forEach?.((n)=>n.remove?.()));T(()=>D.querySelectorAll?.('[data-ag-prism-va-orig-svg]')?.forEach?.((n)=>n.removeAttribute?.('data-ag-prism-va-orig-svg')));T(()=>D.querySelectorAll?.('[data-ag-prism-perm-preset],[data-ag-prism-va-selected]')?.forEach?.((n)=>{n.removeAttribute?.('data-ag-prism-perm-preset');n.removeAttribute?.('data-ag-prism-va-selected');}));for(const s of['','Factory','Pending','Bubbles']){const k=P+s;T(()=>{delete W[k];});T(()=>{delete globalThis[k];});}};
 const bootCfg=__BC__,th=__TH__;
 const mnt=()=>{if(needDomMarkerOnReady&&!hasDomMarker()&&(isPlainHttpLocalhost||!/\\bantigravity\\b/i.test(String(D.title||''))))return{ok:false,status:'skipped-non-host'};const bx={liveCfg:null};T(()=>{const st=gP('__agPrism')?.getState?.()||gP('__agClaudeStyle')?.getState?.();if(st&&st.cfg&&typeof st.cfg==='object')bx.liveCfg=st.cfg;});const ec=bx.liveCfg?Object.assign({},bootCfg,bx.liveCfg):bootCfg;if(bx.liveCfg&&!isOn(ec)){clr();return{ok:true,status:'off',skippedByLiveCfg:true};}const ex=gP(P);if(ex&&ex.__prismCodeHash===th&&ex.getStatus?.()?.status!=='destroyed'){T(()=>ex.sync?.(ec));return{ok:true,reused:true,codeHash:th};}clr();
 __RAW_BODY__;

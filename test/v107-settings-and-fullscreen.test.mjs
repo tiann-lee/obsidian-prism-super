@@ -693,22 +693,23 @@ test('#6 Dock About update-status sends { version, channel } & #8a Dock Workspac
   sb.__agPrismDockSystemAbout.renderAbout(aboutHost, ctx);
   assert.ok(repoCalls.some((c) => c.action === 'update-status' && c.channel === 'beta' && c.version === '1.0.6'));
 
-  // #8a: Dock Workspace disables placeholderStyle/sidebarCompact/linkTarget when parents are off
+  // #8a: Dock Workspace/Appearance disable parent-child pairs properly
   st.config.composerRestyle = false;
   st.config.sidebarRestyle = false;
   st.config.omniModule = 'off';
   const wsHost = doc.createElement('div');
   sb.__agPrismDockModules.workspace.render(wsHost, ctx);
-  assert.equal(wsHost.querySelector('[data-prism-key="placeholderStyle"]')?.classList.contains('is-disabled'), true);
   assert.equal(wsHost.querySelector('[data-ws-subparams="sidebarRestyle"]')?.getAttribute('data-collapsed'), '1');
   assert.equal(wsHost.querySelector('[data-prism-key="sidebarNavFold"]')?.classList.contains('is-disabled'), true);
   assert.equal(wsHost.querySelector('[data-ws-subparams="omniModule"]')?.getAttribute('data-collapsed'), '1');
 
-  // Appearance renders 4-tier convRipple segmented control & override hints when homeLayout=off / motionLevel=off
+  // Appearance renders disabled placeholderStyle when composerRestyle=false, 4-tier convRipple segmented control & override hints
   st.config.homeLayout = 'off';
   st.config.motionLevel = 'off';
   const appHost = doc.createElement('div');
   sb.__agPrismDockModules.appearance.render(appHost, ctx);
+  assert.equal(appHost.querySelector('[data-prism-key="placeholderStyle"]')?.classList.contains('is-disabled'), true);
+  assert.equal(appHost.querySelector('[data-app-subparams="composerVisual"]')?.getAttribute('data-collapsed'), '1');
   const crRow = appHost.querySelector('[data-prism-control="convRipple"]');
   assert.ok(crRow);
   const crBtns = crRow.querySelectorAll('.seg-btn');

@@ -290,23 +290,30 @@ test('Issue #543 + #552 Dock controls, keyToTab/formatModVal, and 11-locale i18n
   assert.equal(ht.keyToTab('spinnerTone'), 'appearance');
   assert.equal(ht.keyToTab('titlebarIconBlend'), 'appearance');
   assert.equal(ht.keyToTab('chatFontWeight'), 'appearance');
-  assert.equal(ht.keyToTab('composerPrismRim'), 'workspace');
+  assert.equal(ht.keyToTab('composerPrismRim'), 'appearance');
+  assert.equal(ht.keyToTab('composerRadius'), 'appearance');
+  assert.equal(ht.keyToTab('composerRestyle'), 'appearance');
+  assert.equal(ht.keyToTab('placeholderStyle'), 'appearance');
+  assert.equal(ht.keyToTab('composerDrafts'), 'workspace');
   const fakeT = (k) => allPacks.en[k] || k;
   assert.equal(ht.formatModVal(fakeT, 'en', (x) => x, 'composerPrismRim', 'on'), 'Rainbow');
   assert.equal(ht.formatModVal(fakeT, 'en', (x) => x, 'composerPrismRim', 'silver'), 'Silver Glass');
   assert.equal(ht.formatModVal(fakeT, 'en', (x) => x, 'spinnerTone', 'camp'), 'Model Family');
   assert.equal(ht.formatModVal(fakeT, 'en', (x) => x, 'chatFontWeight', 'medium'), 'Medium');
 
-  // dock-tab-appearance search items: titlebarIconBlend & spinnerTone are NOT collapsed when Ch22 visualAccents is off
+  // dock-tab-appearance search items: bubble/permission/titlebar/spinner are directly visible (not collapsed)
   const appTab = require('../vendor/prism-dock/dock-tab-appearance.js');
   const items = appTab.getSearchItems({
     state: { config: { userBubbleStyle: 'classic', permissionIconTone: 'off', titlebarIconBlend: true, spinnerTone: 'classic' } },
     t: fakeT,
   });
   const byKey = Object.fromEntries(items.map((it) => [it.key, it]));
-  assert.equal(byKey.userBubbleStyle.collapsed, true);
-  assert.equal(byKey.permissionIconTone.collapsed, true);
-  assert.equal(byKey.titlebarIconBlend.collapsed, false, 'titlebarIconBlend must not be collapsed by Ch22 vaOff');
-  assert.equal(byKey.spinnerTone.collapsed, false, 'spinnerTone must not be collapsed by Ch22 vaOff');
+  assert.equal(byKey.userBubbleStyle.collapsed, false);
+  assert.equal(byKey.permissionIconTone.collapsed, false);
+  assert.equal(byKey.titlebarIconBlend.collapsed, false, 'titlebarIconBlend must not be collapsed');
+  assert.equal(byKey.spinnerTone.collapsed, false, 'spinnerTone must not be collapsed');
   assert.equal(byKey.chatFontWeight.collapsed, false);
+  assert.equal(ht.formatModVal(fakeT, 'en', (x) => x, 'userBubbleStyle', 'frosted'), 'Frosted');
+  assert.equal(ht.formatModVal(fakeT, 'en', (x) => x, 'userBubbleStyle', 'liquid'), 'Liquid Glass');
+  assert.equal(ht.formatModVal(fakeT, 'en', (x) => x, 'userBubbleStyle', 'prism'), 'ao.prism');
 });

@@ -383,11 +383,11 @@ test('5. All 18 segmented rows across workspace(9), wallpaper-optics(3), ai(4), 
     };
   };
 
-  // 1) Workspace: 9 segmented rows
+  // 1) Workspace: 7 segmented rows (composerRadius/composerPrismRim/placeholderStyle live in Appearance 02)
   const wsHost = doc.createElement('div');
   sandbox.__agPrismDockModules.workspace.render(wsHost, makeCtx());
   const wsSegs = wsHost.querySelectorAll('.prism-seg');
-  assert.equal(wsSegs.length, 9, 'workspace tab must render 9 segmented controls');
+  assert.equal(wsSegs.length, 7, 'workspace tab must render 7 segmented controls');
   for (const seg of wsSegs) {
     const row = seg.closest('.prism-row');
     assert.ok(row && row.classList.contains('is-stacked'), 'every workspace segmented row must carry .is-stacked');
@@ -430,7 +430,7 @@ test('5. All 18 segmented rows across workspace(9), wallpaper-optics(3), ai(4), 
     assert.ok(row && row.classList.contains('is-stacked'), 'every system segmented row must carry .is-stacked');
   }
 
-  assert.equal(wsSegs.length + wpSegs.length + aiSegs.length + sysSegs.length, 18, 'total stacked segmented rows must equal 18');
+  assert.equal(wsSegs.length + wpSegs.length + aiSegs.length + sysSegs.length, 16, 'total stacked segmented rows must equal 16');
 
   // 5) Appearance: themeOverride clicks & reset prefer __agPrismToggleTheme and preserve 'auto'
   const appHost = doc.createElement('div');
@@ -3813,13 +3813,15 @@ test('29. P0-B frontend broken-link regressions: allowInsecureHttp & HTTP errors
     assert.deepEqual(Array.from(themeSelect.querySelectorAll('option')).map((o) => o.value), ['classic', 'borealis']);
     assert.equal(sandbox.__agPrismDockModules.themes.getSearchItems(ctx).some((i) => i.key === 'themeId'), true);
 
+    const appHost2 = doc.createElement('div');
+    sandbox.__agPrismDockModules.appearance.render(appHost2, ctx);
+    const phRow = appHost2.querySelector('[data-prism-key="placeholderStyle"]');
     const wsHost = doc.createElement('div');
     sandbox.__agPrismDockModules.workspace.render(wsHost, ctx);
-    const phRow = wsHost.querySelector('[data-prism-key="placeholderStyle"]');
     const nfRow = wsHost.querySelector('[data-prism-key="sidebarNavFold"]');
     assert.equal(phRow.classList.contains('is-disabled'), true, 'placeholderStyle must grey out when composerRestyle is off');
     assert.equal(nfRow.classList.contains('is-disabled'), true, 'sidebarNavFold must grey out when sidebarRestyle is off');
-    wsHost.querySelector('[data-prism-key="composerRestyle"]').querySelector('[role="switch"]').click();
+    appHost2.querySelector('[data-prism-key="composerRestyle"]').querySelector('[role="switch"]').click();
     assert.equal(phRow.classList.contains('is-disabled'), false, 'Enabling composerRestyle must re-enable placeholderStyle');
 
     const aboutHost = doc.createElement('div');
@@ -4540,25 +4542,26 @@ test('35. Primary-rail System Modules IA slimming, Appearance customAssets/visua
   mainEl.querySelector('[data-testid="prism-sys-show-dlc-switch"]').click();
   await new Promise((r) => setTimeout(r, 20));
 
-  // 2) Appearance: visualAccents & customAssets master switches toggle, fold/unfold, remember, and zero-byte disable Ch19
+  // 2) Appearance: direct 5-option userBubbleStyle & customAssets master switch
   dock.switchTab('appearance');
   const getSw = (tid) => mainEl.querySelector(`[data-testid="${tid}"]`)?.querySelector('[role="switch"]');
-  const vaSw = getSw('prism-dock-ctrl-visualAccents');
-  const vaSub = mainEl.querySelector('[data-app-subparams="visualAccents"]');
-  assert.equal(vaSw.getAttribute('aria-checked'), 'false');
-  assert.equal(vaSub.getAttribute('data-collapsed'), '1');
-  vaSw.click();
-  assert.equal(dock.getState().config.userBubbleStyle, 'prism');
-  assert.equal(mainEl.querySelector('[data-app-subparams="visualAccents"]').getAttribute('data-collapsed'), '0');
+  assert.equal(mainEl.querySelector('[data-testid="prism-dock-ctrl-visualAccents"]'), null, 'visualAccents wrapper toggle removed; bubble styles render directly');
+  const bubBtns = ['classic', 'frosted', 'liquid', 'prism', 'aura'].map((v) => mainEl.querySelector(`[data-testid="prism-dock-userBubbleStyle-${v}"]`));
+  assert.ok(bubBtns.every(Boolean), 'All 5 userBubbleStyle buttons (classic, frosted, liquid, prism, aura) must render directly');
+  assert.equal(cdp.shouldEnableVisualAccents(dock.getState().config), false);
+  mainEl.querySelector('[data-testid="prism-dock-userBubbleStyle-frosted"]').click();
+  assert.equal(dock.getState().config.userBubbleStyle, 'frosted');
+  assert.equal(cdp.shouldEnableVisualAccents(dock.getState().config), true);
+  mainEl.querySelector('[data-testid="prism-dock-userBubbleStyle-liquid"]').click();
+  assert.equal(dock.getState().config.userBubbleStyle, 'liquid');
+  assert.equal(cdp.shouldEnableVisualAccents(dock.getState().config), true);
   mainEl.querySelector('[data-testid="prism-dock-userBubbleStyle-aura"]').click();
   mainEl.querySelector('[data-testid="prism-dock-permissionIconTone-duotone"]').click();
-  getSw('prism-dock-ctrl-visualAccents').click();
-  assert.equal(dock.getState().config.userBubbleStyle, 'classic');
-  assert.equal(dock.getState().config.permissionIconTone, 'off');
-  assert.equal(mainEl.querySelector('[data-app-subparams="visualAccents"]').getAttribute('data-collapsed'), '1');
-  getSw('prism-dock-ctrl-visualAccents').click();
-  assert.equal(dock.getState().config.userBubbleStyle, 'aura', 'Re-enabling visualAccents restores remembered bubble style');
-  assert.equal(dock.getState().config.permissionIconTone, 'duotone', 'Re-enabling visualAccents restores remembered permission tone');
+  assert.equal(dock.getState().config.userBubbleStyle, 'aura');
+  assert.equal(dock.getState().config.permissionIconTone, 'duotone');
+  mainEl.querySelector('[data-testid="prism-dock-userBubbleStyle-classic"]').click();
+  mainEl.querySelector('[data-testid="prism-dock-permissionIconTone-off"]').click();
+  assert.equal(cdp.shouldEnableVisualAccents(dock.getState().config), false, 'Selecting classic + off must zero-byte unload Ch22');
 
   const caSw = getSw('prism-dock-ctrl-customAssets');
   const caSub = mainEl.querySelector('[data-app-subparams="customAssets"]');
@@ -4622,7 +4625,7 @@ test('35. Primary-rail System Modules IA slimming, Appearance customAssets/visua
     ['周期表', 'workspace', 'models', 'periodicModelPicker'],
     ['滑块', 'workspace', 'models', 'effortSliderModule'],
     ['自定义字体', 'appearance', '', 'customAssets'],
-    ['视觉点缀', 'appearance', '', 'visualAccents'],
+    ['用户气泡', 'appearance', '', 'userBubbleStyle'],
     ['项目分栏', 'workspace', 'sidebar', 'projectPartitions'],
     ['竖向标签', 'workspace', 'sidebar', 'sidePanelVerticalTabs'],
   ];

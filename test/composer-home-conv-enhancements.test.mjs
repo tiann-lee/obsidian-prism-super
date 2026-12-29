@@ -23,6 +23,8 @@ const NEW_I18N_KEYS = [
   'appHomeGlowColor', 'ao.glowPrism', 'ao.glowRainbow', 'ao.glowCyber', 'ao.glowSunset', 'ao.glowAurora', 'ao.glowPlasma',
   'appConvTextColor', 'appConvTextColorDesc',
   'appHostAccent', 'appHostAccentDesc',
+  'ao.frosted', 'ao.liquid', 'appSecChatSurface', 'appSecHome',
+  'wsGrpModels', 'wsGrpInputAssist', 'wsGrpSidebarPreview',
 ];
 const ALL_12 = ['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'tr', 'vi', 'pt-BR', 'ru'];
 const NON_CJK = ['en', 'ko', 'es', 'fr', 'de', 'tr', 'vi', 'pt-BR', 'ru'];
@@ -486,7 +488,7 @@ test('home-studio-panel hides panel seat and skips rollup when getHomeUsagePanel
   }
 });
 
-test('Prism Dock v3 i18n covers all 20 new keys in all 12 locales with 0 CJK leaks in non-CJK locales', () => {
+test('Prism Dock v3 i18n covers all 27 new keys in all 12 locales with 0 CJK leaks in non-CJK locales', () => {
   const sandbox = { globalThis: null, window: null };
   sandbox.globalThis = sandbox;
   sandbox.window = sandbox;

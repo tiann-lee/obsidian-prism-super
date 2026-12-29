@@ -10,7 +10,8 @@ const SVG_NS = 'http://www.w3.org/2000/svg', STYLE_ID = 'ag-prism-visual-accents
 const TI = 'data-testid', DU = 'duotone', CL = 'classic', R = 'html[data-ag-cs-style]', TL = '[data-ag-cs-theme="light"]';
 const ATTR_BUBBLE = AP + 'bubble-style', ATTR_PERM_TONE = AP + 'perm-tone', ATTR_PRESET = AP + 'perm-preset';
 const ATTR_VA_SELECTED = AP + 'va-selected', ATTR_ORIG_SVG = AP + 'va-orig-svg', ATTR_OWNED_ICON = AP + 'va-icon';
-const VALID_BUBBLE_STYLES = Object.freeze([CL, 'prism', 'aura']);
+const bubbleHelper = (typeof globalThis !== 'undefined' && globalThis.__agPrismVisualAccentsBubbles) || (typeof window !== 'undefined' && window.__agPrismVisualAccentsBubbles) || (typeof require === 'function' ? (() => { try { return require('./visual-accents-bubbles.js'); } catch { return null; } })() : null);
+const VALID_BUBBLE_STYLES = bubbleHelper?.VALID_BUBBLE_STYLES || Object.freeze([CL, 'frosted', 'liquid', 'prism', 'aura']);
 const VALID_PERM_TONES = Object.freeze(['off', DU]);
 const PERM_PRESETS = Object.freeze(['request_review', 'default', 'auto', 'turbo', 'globe']);
 const DT = (s) => `[${TI}="${s}"]`;
@@ -71,7 +72,7 @@ const sa = (n, k, v) => { if (n && isFn(n.setAttribute)) try { n.setAttribute(k,
 const ra = (n, k) => { if (n && isFn(n.removeAttribute)) try { n.removeAttribute(k); } catch {} };
 const qs = (n, s) => { try { return n?.querySelector?.(s) || null; } catch { return null; } };
 const qsa = (n, s) => { try { return Array.from(n?.querySelectorAll?.(s) || []); } catch { return []; } };
-const normalizeBubbleStyle = (raw) => { const v = isStr(raw) ? raw.trim().toLowerCase() : ''; return v === 'prism' || v === 'aura' ? v : CL; };
+const normalizeBubbleStyle = (raw) => (bubbleHelper ? bubbleHelper.normalizeBubbleStyle(raw) : (isStr(raw) && /^(?:frosted|liquid|prism|aura)$/.test(raw.trim().toLowerCase()) ? raw.trim().toLowerCase() : CL));
 const normalizePermTone = (raw) => (isStr(raw) && raw.trim().toLowerCase() === DU ? DU : 'off');
 const normalizePresetId = (raw) => (isStr(raw) ? PRESET_MAP[raw.trim().replace(/\u0130/g, 'i').toLowerCase().replace(/[\s-]+/g, '_')] || '' : '');
 function detectPresetFromTestId(tid) {
@@ -217,24 +218,14 @@ light ? `#${hs[0]} 0%,${T} 52%,#${hs[1]} 100%` : `#${hs[0]} 0%,#${hs[1]} 28%,${T
 ).join(';'));
 }
 }
-const bub = `:is(${DT('user-message-bubble')},.agy-user-bubble)`, pBub = `${R}[${ATTR_BUBBLE}="prism"]:not(#_) ${bub}`, aBub = `${R}[${ATTR_BUBBLE}="aura"]:not(#_) ${bub}`;
+const bub = `:is(${DT('user-message-bubble')},.agy-user-bubble)`;
 const duo = `${R}[${ATTR_PERM_TONE}="${DU}"]`, dHi = `${duo}:not(#_)`, trig = `${SEL_TRIGGER}[${ATTR_PRESET}]`, opt = `${SEL_MENU} ${SEL_PRESET_OPT}[${ATTR_PRESET}]`;
 const selList = `[data-ag-perm-selected="1"],[${ATTR_VA_SELECTED}="1"],[aria-checked="true"],[aria-selected="true"],[data-selected="true"]`;
 const selM = `:is(${selList})`, uHov = `:is(:hover,[data-highlighted]):not(${selList.replace(/,/g, '):not(')})`;
 const tAwake = ':not(:disabled,[aria-disabled="true"],[data-disabled=""],[data-disabled="true"]):is(:hover,[aria-expanded="true"])';
 const relIso = `position:relative${I};isolation:isolate${I}`, absBase = 'content:"";position:absolute;border-radius:inherit;pointer-events:none;', absCov = `${absBase}inset:0;`;
-if (emitPrism) {
-const m0 = `${LG}#000 0 0)`;
-push(pBub, `${relIso};background-color:${T}${I};${BC}${T}${I};${BI}${v('prism-fill')},${v('prism-edge')}${I};background-origin:padding-box,border-box${I};background-clip:padding-box,border-box${I};${BS}${v('prism-sh')}${I}`);
-push(`${pBub}::before`, `${absBase}inset:-1px;padding:1px;z-index:2;${BG}${v('prism-hrim')};-webkit-mask:${m0} content-box,${m0};-webkit-mask-composite:xor;mask:${m0} content-box exclude,${m0};opacity:0;${TR}opacity ${EASE}`);
-push(`${pBub}::after`, `${absCov}z-index:1;${BG}${v('prism-hsheen')};${BS}${v('prism-hsh')};opacity:0;${TR}opacity ${EASE}`);
-push(`${pBub}:hover::before,${pBub}:hover::after`, 'opacity:1');
-}
-if (emitAura) {
-push(aBub, `${relIso};background-color:${T}${I};${BI}${v('aura-fill')}${I};${BC}${T}${I};${BS}none${I}`);
-push(`${aBub}::after`, `${absCov}z-index:1;${BG}${v('aura-hfill')};opacity:0;${TR}opacity ${EASE}`);
-push(`${aBub}:hover::after`, 'opacity:1');
-}
+const pRoot = `${R}:is([data-ag-cs-perf-mode="performance"],[data-ag-cs-motion="off"])`;
+if (bubbleHelper?.buildBubbleRules) bubbleHelper.buildBubbleRules({ active, R, TL, ATTR_BUBBLE, bub, push, v, EASE, pRoot });
 if (emitDuo) {
 const gHx = tRow ? tRow[5].split(' ').map(hx) : [], dOpt = `${dHi} ${opt}`;
 push(`${duo} [${ATTR_ORIG_SVG}="1"]`, `display:none${I}`);
@@ -304,8 +295,8 @@ pushRoot(askRoSel, `${BC}${v('twbd')}${I};${BS}${IS}${v('rtop')},0 1px 2px ${cmP
 push(`${R} ${ovDecSel}`, `border-radius:8px;${TR}background-color ${PEASE},box-shadow ${PEASE}`);
 push(`${R} ${ovDecSel}:hover`, `background-color:${v('rhov')}${I};${BI}${LG}90deg,${cmP('9%')} 0%,${T} 72%)${I};${BS}${IS}${v('rtop')},inset 0 0 0 1px ${v('twbd')}${I}`);
 pushRoot('.agy-sheet .rounded-xl.bg-card:not([data-ag-cs-overview-shell="1"]):not(.animate-overview-panel)', `border-radius:12px${I};${BG}var(--_k0)${I};border:1px solid var(--_kb)${I}`);
-const pRoot = `${R}:is([data-ag-cs-perf-mode="performance"],[data-ag-cs-motion="off"])`, rRoot = `${R}:not([data-ag-cs-ignore-rm="1"])`;
-const trSels = [...(emitBub ? [`${bub}::before`, `${bub}::after`] : []), ...(emitDuo ? [`${opt}::after`] : []), chipSel, askRoSel, ovDecSel];
+const rRoot = `${R}:not([data-ag-cs-ignore-rm="1"])`;
+const trSels = [...(!active || active.bubbleStyle !== CL ? [`${bub}::before`, `${bub}::after`] : []), ...(emitDuo ? [`${opt}::after`] : []), chipSel, askRoSel, ovDecSel];
 const trSel = (rt) => trSels.map((s) => `${rt} ${s}`).join(',');
 const mCss = (rt, prop, extra) => {
 const svg = emitDuo ? `${active ? '&' : rt} .ag-prism-va-svg{filter:none${I};${prop}${I}}` : '';

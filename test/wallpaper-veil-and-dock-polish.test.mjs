@@ -842,13 +842,13 @@ test('8. Phase C: dock-specimen CSS var wiring, dock-swiss host polarity pass-th
   const appOptFold = shadow.querySelector('details[data-dock-fold="appearance-optics"]');
   const appTypeFold = shadow.querySelector('details[data-dock-fold="appearance-type"]');
   assert.ok(appOptFold && appTypeFold, 'Appearance must expose appearance-optics and appearance-type folds');
-  appOptFold.open = true;
+  assert.equal(appOptFold.open, true, 'appearance-optics must be open by default');
   appTypeFold.open = true;
 
-  // Toggle visualAccents inside appearance-optics -> patchConfig redraws, both folds must remain open
-  const vaSw = findAll(appOptFold, (n) => n.getAttribute?.('data-testid') === 'prism-dock-ctrl-visualAccents')[0];
-  assert.ok(vaSw, 'visualAccents toggle must render inside appearance-optics');
-  vaSw.click();
+  // Toggle titlebarIconBlend inside appearance-optics -> patchConfig redraws, both folds must remain open
+  const tbSw = findAll(appOptFold, (n) => n.getAttribute?.('data-testid') === 'prism-dock-ctrl-titlebarIconBlend')[0];
+  assert.ok(tbSw, 'titlebarIconBlend toggle must render inside appearance-optics');
+  tbSw.click();
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(shadow.querySelector('details[data-dock-fold="appearance-optics"]')?.open, true, 'appearance-optics fold must stay open after patchConfig rerender');
   assert.equal(shadow.querySelector('details[data-dock-fold="appearance-type"]')?.open, true, 'appearance-type fold must stay open after patchConfig rerender');

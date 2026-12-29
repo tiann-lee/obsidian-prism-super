@@ -9,9 +9,13 @@ const SCENE_PRESETS=F({
 const gR=(x,ck,gk)=>x?.[ck]||G[gk]||(typeof window!=='undefined'?window[gk]:null)||null;
 const gK=(x)=>gR(x,'uiKit','__agPrismDockUiKit'),gB=(x)=>gR(x,'bridges','__agPrismDockBridges'),gS=(x)=>gR(x,'store','__agPrismDockStore'),gSp=(x)=>gR(x,'specimen','__agPrismDockSpecimen');
 const gW=(x)=>x?.win||(typeof window!=='undefined'?window:G),dEl=(x)=>(x?.doc||(typeof document!=='undefined'?document:null))?.documentElement;
-const DF=F({themeOverride:'auto',themeId:'classic',darkAura:'subtle',homeUsagePanel:!0,homeGlow:!0,homeGlowColor:'follow',homeRipple:!0,codeLigatures:!1,ignoreReducedMotion:!1,uiFont:'default',uiFontCustom:'',terminalFont:'default',terminalFontCustom:'',customCss:'off',chatFontWeight:'standard',convTextColor:'on',hostAccent:'off',spinnerTone:'classic',titlebarIconBlend:!0,...(G.__agPrismDockStore?.DEFAULT_CONFIG||null)});
+const DF=F({themeOverride:'auto',themeId:'classic',darkAura:'subtle',homeUsagePanel:!0,homeGlow:!0,homeGlowColor:'follow',homeRipple:!0,composerRestyle:!0,composerRadius:'default',composerPrismRim:'on',placeholderStyle:'studio',codeLigatures:!1,ignoreReducedMotion:!1,uiFont:'default',uiFontCustom:'',terminalFont:'default',terminalFontCustom:'',customCss:'off',chatFontWeight:'standard',convTextColor:'on',hostAccent:'off',spinnerTone:'classic',titlebarIconBlend:!0,...(G.__agPrismDockStore?.DEFAULT_CONFIG||null)});
 const dF=(x)=>{const s=gS(x)?.DEFAULT_CONFIG;return s?{...DF,...s}:DF;};
-const C={mt:'',m:null,mp:'',va:null,ca:null};
+const C={mt:'',m:null,mp:'',ca:null};
+const RAD_LBL=F({default:'wsRadDef',sharp:'wsRadSharp',medium:'wsRadMed',round:'wsRadRound',pill:'wsRadPill'});
+const nRad=(v)=>{const s=typeof v==='string'?v.trim().toLowerCase():'';return s==='sharp'||s==='medium'||s==='round'||s==='pill'?s:'default';};
+const nRim=(v)=>{const s=typeof v==='string'?v.trim().toLowerCase():'';return s==='silver'?'silver':s==='accent'||s==='theme'?'accent':(v===false||s==='false'||s==='off')?'off':'on';};
+const sDis=(r,off)=>{if(!r)return;const d=!!off;r.classList?.toggle?.('is-disabled',d);const sg=r.querySelector?.('.seg-group,.prism-seg');if(sg){sg.classList?.toggle?.('is-disabled',d);d?sg.setAttribute?.('aria-disabled','true'):sg.removeAttribute?.('aria-disabled');}for(const b of r.querySelectorAll?.('button,[role="switch"]')||[]){b.disabled=d;d?b.setAttribute?.('disabled',''):b.removeAttribute?.('disabled');d?b.setAttribute?.('aria-disabled','true'):b.removeAttribute?.('aria-disabled');}};
 const sCol=(el,h)=>{if(!el)return;h=!!h;el.setAttribute('data-collapsed',h?'1':'0');if(h){el.setAttribute('aria-hidden','true');el.setAttribute('inert','');}else{el.removeAttribute('aria-hidden');el.removeAttribute('inert');}};
 const subBox=(x,M,id,col,ks)=>{const w=M(x,'div',{class:'ws-subparams','data-app-subparams':id},[M(x,'div',{class:'ws-subparams-inner'},ks.filter(Boolean))]);sCol(w,col);return w;};
 const tx=(x,k,fb)=>gB(x)?.tx?gB(x).tx(x,k,fb):/* CH20_ELIDE_START */(typeof x?.t==='function'?x.t(k,fb):fb||k)/* CH20_ELIDE_END */;
@@ -48,8 +52,9 @@ const mFnt=(x,K,M,df,k,cur,l,ph)=>{
 function render(ct,x){
   const K=gK(x);if(!ct||!x||!K)return;K.clr(ct);
   const M=K.mk,cfg=gC(x),df=dF(x),t=(k)=>tx(x,k),o=(k)=>t('ao.'+k),wp=isW(x),rT=rTh(x,cfg),tid=vO(cfg,'themeId',df)||'classic',mf=gMf(x,tid);
-  const pf=vO(cfg,'performanceMode',df)==='performance',mo=vO(cfg,'motionLevel',df)==='off',ho=vO(cfg,'homeLayout',df)==='off',at=(k)=>({'data-testid':`prism-dock-ctrl-${k}`});
+  const pf=vO(cfg,'performanceMode',df)==='performance',mo=vO(cfg,'motionLevel',df)==='off',ho=vO(cfg,'homeLayout',df)==='off',at=(k)=>({'data-testid':`prism-dock-ctrl-${k}`,'data-prism-key':k});
   const sR=(k,lk,sp,dk,oh,sc)=>K.segmentRow(x,{key:k,title:t(lk),desc:dk?t(dk):'',overrideHint:oh||'',value:vO(cfg,k,df),defaultValue:df[k],...(sc?{segClass:sc}:null),attrs:at(k),options:sp.split(' ').map((p)=>{const[v,a]=p.split(':');return[v,a?a[0]==='@'?a.slice(1):o(a):o(v)];}),onChange:(v)=>void pt(x,{[k]:v})});
+  const sRT=(k,lk,ops,val,dk,sc)=>K.segmentRow(x,{key:k,title:t(lk),desc:dk?t(dk):'',value:val,defaultValue:df[k],...(sc?{segClass:sc}:null),attrs:at(k),options:ops.map(([v,tk])=>[v,t(tk)]),onChange:(v)=>void pt(x,{[k]:v})});
   const wR=(k,lk,oh,dk)=>K.toggleRow(x,{key:k,title:t(lk),desc:dk?t(dk):'',checked:!!vO(cfg,k,df),defaultValue:df[k],overrideHint:oh||'',attrs:at(k),onChange:(v)=>void pt(x,{[k]:v})});
   const sel=(k,lk,v,its,onP)=>K.selectRow(x,{key:k,title:t(lk),value:v,defaultValue:df[k],options:its,attrs:at(k),onChange:onP||((n)=>void pt(x,{[k]:n}))});
   const grp=(id,tk,ch)=>{const ks=ch.filter(Boolean);return ks.length?K.section(x,{id,title:t(tk),children:ks}):null;};
@@ -73,22 +78,23 @@ function render(ct,x){
     zR=M(x,'div',{class:'ctrl-row','data-prism-control':'hostZoom','data-testid':'prism-dock-ctrl-hostZoom'},[M(x,'div',{class:'ctrl-label-wrap'},[M(x,'div',{class:'ctrl-label-line'},[M(x,'span',{class:'ctrl-label',text:t('appZoom')})])]),M(x,'div',{class:'ctrl-action'},[M(x,'div',{class:'dock-zoom-bar',role:'group','aria-label':t('appZoom')},[zO,zV,zI])])]);
   }
   const sp=gSp(x);
-  const mkDrawer=(num,foldId,secId,title,sumTxt,ch,testId)=>{
+  const mkDrawer=(num,foldId,secId,title,sumTxt,ch,testId,defaultOpen)=>{
     const ks=ch.filter(Boolean);if(!ks.length)return null;
-    if(sp?.renderDrawer)return sp.renderDrawer(x,{num,foldId,sectionId:secId,title,summary:sumTxt,children:ks,testId});
+    if(sp?.renderDrawer)return sp.renderDrawer(x,{num,foldId,sectionId:secId,title,summary:sumTxt,children:ks,testId,open:!!defaultOpen});
     return(/* CH20_ELIDE_START */(()=>{
-      const atD={'data-dock-fold':foldId,'data-dock-section':secId,...(testId?{'data-testid':testId}:null)};
-      return M(x,'details',{class:'prism-fold swiss-drawer',attrs:atD},[
+      const atD={'data-dock-fold':foldId,'data-dock-section':secId,...(defaultOpen?{open:''}:null),...(testId?{'data-testid':testId}:null)};
+      const det=M(x,'details',{class:'prism-fold swiss-drawer',attrs:atD},[
         M(x,'summary',{class:'prism-fold-summary'},[
           M(x,'span',{class:'swiss-drawer-title'},[M(x,'span',{class:'swiss-idx-num',text:num}),M(x,'span',{text:`/ ${title}`})]),
           M(x,'span',{class:'swiss-drawer-right'},[sumTxt?M(x,'span',{class:'swiss-drawer-sum',text:sumTxt}):null,M(x,'span',{class:'prism-fold-chevron',text:'\u25be','aria-hidden':'true'})].filter(Boolean)),
         ]),
         M(x,'div',{class:'prism-fold-body'},ks),
       ]);
+      if(defaultOpen&&det)det.open=true;
+      return det;
     })()/* CH20_ELIDE_END */)||null;
   };
-  const bubV=vO(cfg,'userBubbleStyle',df),permV=vO(cfg,'permissionIconTone',df),vaOn=bubV!=='classic'||permV!=='off';
-  const curAmb=vO(cfg,'ambientIntensity',df);
+  const bubV=vO(cfg,'userBubbleStyle',df),radV=nRad(vO(cfg,'composerRadius',df)),rimV=nRim(vO(cfg,'composerPrismRim',df)),cOn=!!vO(cfg,'composerRestyle',df);
   const g1=K.section(x,{id:'appearance-theme',className:'dock-group is-spacious',title:`01 / ${t('swSecCoreApp')||t('appGrpTheme')}`,children:[
     K.segmentRow(x,{key:'themeOverride',title:t('appThemeMode'),value:vO(cfg,'themeOverride',df),defaultValue:df.themeOverride,attrs:at('themeOverride'),options:[['auto',t('appThemeAuto')],['dark',t('appThemeDark')],['light',t('appThemeLight')]],onChange:(v)=>void sTM(x,v),onReset:()=>void sTM(x,df.themeOverride)}),
     zR,
@@ -96,9 +102,28 @@ function render(ct,x){
     K.toggleRow(x,{key:'convTextColor',title:t('appConvTextColor'),desc:t('appConvTextColorDesc'),checked:vO(cfg,'convTextColor',df)!=='off',defaultValue:'on',attrs:at('convTextColor'),onChange:(v)=>void pt(x,{convTextColor:v?'on':'off'}),onReset:()=>void pt(x,{convTextColor:'on'})}),
     sR('ambientIntensity','appAmbient','0:@0% 35:@35% 70:@70% 100:@100%','','','seg-group is-row-4'),
   ].filter(Boolean)});
-  const vaSub=subBox(x,M,'visualAccents',!vaOn,[sR('userBubbleStyle','appUserBubbleStyle','classic prism aura','appUserBubbleStyleDesc'),sR('permissionIconTone','appPermissionIconTone','off duotone','appPermissionIconToneDesc')]);
-  const vaRow=K.toggleRow(x,{key:'visualAccents',fieldId:'visualAccents',title:t('modTitleVisualAccents'),desc:t('modDescVisualAccents'),checked:vaOn,reset:false,attrs:at('visualAccents'),onChange:(nx)=>{if(!nx){if(bubV!=='classic'||permV!=='off')C.va={userBubbleStyle:bubV,permissionIconTone:permV};sCol(vaSub,1);void pt(x,{userBubbleStyle:'classic',permissionIconTone:'off'});return;}const m=C.va&&(C.va.userBubbleStyle!=='classic'||C.va.permissionIconTone!=='off')?C.va:{userBubbleStyle:'prism'};sCol(vaSub,0);void pt(x,m);}});
-  const g2=mkDrawer('02','appearance-optics','appearance-atmosphere',t('modTitleVisualAccents'),vaOn?`${o(bubV)} · ${curAmb}%`:`${curAmb}%`,[vaRow,vaSub,wR('titlebarIconBlend','appTitlebarIconBlend','','appTitlebarIconBlendDesc'),sR('spinnerTone','appSpinnerTone','classic camp','appSpinnerToneDesc')]);
+  const cRadR=sRT('composerRadius','wsComposerRadius',[['default','wsRadDef'],['sharp','wsRadSharp'],['medium','wsRadMed'],['round','wsRadRound'],['pill','wsRadPill']],radV,'','seg-group is-row-5');
+  const prRimR=sRT('composerPrismRim','wsComposerPrismRim',[['on','wsPrismRimOn'],['accent','wsPrismRimAccent'],['silver','wsPrismRimSilver'],['off','ao.off']],rimV,'','seg-group is-row-4');
+  const phR=sRT('placeholderStyle','wsPlaceholderStyle',[['studio','wsStudio'],['host','wsHost']],vO(cfg,'placeholderStyle',df)==='host'?'host':'studio');
+  sDis(cRadR,!cOn);sDis(prRimR,!cOn);sDis(phR,!cOn);
+  const compSub=subBox(x,M,'composerVisual',!cOn,[cRadR,prRimR,phR]);
+  const compRow=K.toggleRow(x,{key:'composerRestyle',title:t('wsComposerRestyle'),checked:cOn,defaultValue:df.composerRestyle,attrs:at('composerRestyle'),onChange:(v)=>{sCol(compSub,!v);sDis(cRadR,!v);sDis(prRimR,!v);sDis(phR,!v);void pt(x,{composerRestyle:v});}});
+  const g2=mkDrawer('02','appearance-optics','appearance-atmosphere',t('appSecChatSurface')||t('modTitleVisualAccents'),`${o(bubV)} · ${t(RAD_LBL[radV])}`,[
+    sR('userBubbleStyle','appUserBubbleStyle','classic frosted liquid prism aura','appUserBubbleStyleDesc','','seg-group is-row-5'),
+    compRow,compSub,
+    sR('permissionIconTone','appPermissionIconTone','off duotone','appPermissionIconToneDesc'),
+    sR('spinnerTone','appSpinnerTone','classic camp','appSpinnerToneDesc'),
+    wR('titlebarIconBlend','appTitlebarIconBlend','','appTitlebarIconBlendDesc'),
+  ],null,true);
+  const glowOpts=[['follow',o('follow')],['prism',o('glowPrism')],['rainbow',o('glowRainbow')],['cyber',o('glowCyber')],['sunset',o('glowSunset')],['aurora',o('glowAurora')],['plasma',o('glowPlasma')],['mono',o('mono')]];
+  const hlV=vO(cfg,'homeLayout',df),glC=vO(cfg,'homeGlowColor',df),glLbl=glC==='prism'?o('glowPrism'):glC==='rainbow'?o('glowRainbow'):glC==='cyber'?o('glowCyber'):glC==='sunset'?o('glowSunset'):glC==='aurora'?o('glowAurora'):glC==='plasma'?o('glowPlasma'):glC==='mono'?o('mono'):o('follow');
+  const g3=mkDrawer('03','appearance-home','appearance-home',t('appSecHome')||t('appHomeLayout'),`${o(hlV)} · ${glLbl}`,[
+    sR('homeLayout','appHomeLayout','studio classic off'),
+    wR('homeUsagePanel','appHomeUsagePanel',ho?t('ovHomeOff'):'','appHomeUsagePanelDesc'),
+    wR('homeGlow','appHomeGlow',mOv(1)),
+    sel('homeGlowColor','appHomeGlowColor',glC,glowOpts),
+    wR('homeRipple','appHomeRipple',mOv(1)),
+  ]);
   const uf=vO(cfg,'uiFont',df),cf=vO(cfg,'chatFont',df),kf=vO(cfg,'codeFont',df),tf=vO(cfg,'terminalFont',df),fO=(ls)=>[['default',o('def')],...ls,['custom',o('custom')]],sfO=fO([['system-sans',o('sysSans')],['noto-sans','Noto Sans'],['inter','Inter'],['harmony','HarmonyOS Sans']]);
   const cF=(k,ph)=>mFnt(x,K,M,df,k,vO(cfg,k,df),t('app'+k[0].toUpperCase()+k.slice(1)),ph);
   const cAct=(act,tid0,lk,ok)=>{const b=M(x,'button',{type:'button',class:'btn-subtle dock-btn-sm',text:t(lk),'data-dock-action':act,'data-testid':tid0});b.addEventListener('click',()=>runD(b,act,(r,fail)=>{if(r&&r.ok!==false)x.toast?.(t(ok),'ok');else fail(r);},'host_bridge_unavailable'));return b;};
@@ -110,7 +135,7 @@ function render(ct,x){
   const curFs=vO(cfg,'uiFontSize',df),curFw=vO(cfg,'chatFontWeight',df),ligOn=!!vO(cfg,'codeLigatures',df);
   const typoSum=`${curFs==='default'?o('def'):curFs} \u00b7 ${ligOn?t('wsOn','On'):t('wsOff','Off')}`;
   const typePlate=sp?.renderTypeSpecimen?sp.renderTypeSpecimen(x,{uiFontSize:curFs,chatFontWeight:curFw,ligatures:ligOn}):null;
-  const g3=mkDrawer('03','appearance-type','appearance-typo',t('swSecType')||t('appGrpTypo'),typoSum,[sR('uiFontSize','appUiFontSize','default:def 12px:@12px 14px:@14px 16px:@16px 18px:@18px','','','seg-group is-row-5'),sR('chatFontWeight','appChatFontWeight','standard:std medium:fwMed','appChatFontWeightDesc'),sel('chatFont','appChatFont',cf,sfO),cf==='custom'?cF('chatFontCustom','"Inter", "Noto Sans"'):null,sel('codeFont','appCodeFont',kf,fO([['jetbrains','JetBrains Mono'],['cascadia','Cascadia Code'],['sfmono','SF Mono']])),kf==='custom'?cF('codeFontCustom','"JetBrains Mono", "Fira Code"'):null,caRow,caSub,typePlate]);
+  const g4=mkDrawer('04','appearance-type','appearance-typo',t('swSecType')||t('appGrpTypo'),typoSum,[sR('uiFontSize','appUiFontSize','default:def 12px:@12px 14px:@14px 16px:@16px 18px:@18px','','','seg-group is-row-5'),sR('chatFontWeight','appChatFontWeight','standard:std medium:fwMed','appChatFontWeightDesc'),sel('chatFont','appChatFont',cf,sfO),cf==='custom'?cF('chatFontCustom','"Inter", "Noto Sans"'):null,sel('codeFont','appCodeFont',kf,fO([['jetbrains','JetBrains Mono'],['cascadia','Cascadia Code'],['sfmono','SF Mono']])),kf==='custom'?cF('codeFontCustom','"JetBrains Mono", "Fira Code"'):null,wR('codeLigatures','appCodeLigatures'),caRow,caSub,typePlate]);
   const matchPreset=(spec)=>Object.entries(spec).every(([k,v])=>vO(cfg,k,df)===v);
   const actPreset=Object.keys(SCENE_PRESETS).find((id)=>matchPreset(SCENE_PRESETS[id]))||'';
   const presetRow=M(x,'div',{class:'ctrl-row is-stacked','data-prism-control':'scenePreset','data-field-id':'scenePreset','data-testid':'prism-dock-ctrl-scenePreset'},[
@@ -120,22 +145,21 @@ function render(ct,x){
   const bsRow=K.toggleRow(x,{key:'batterySaver',title:t('appBatterySaver'),desc:t('appBatterySaverDesc'),checked:vO(cfg,'batterySaver',df)==='on',defaultValue:'off',attrs:at('batterySaver'),onChange:(v)=>void pt(x,{batterySaver:v?'on':'off'}),onReset:()=>void pt(x,{batterySaver:'off'})});
   const curPerf=vO(cfg,'performanceMode',df),curFps=vO(cfg,'targetFps',df);
   const advSum=`${o(curPerf==='balanced'?'bal':(curPerf==='performance'?'perf':'qual'))} \u00b7 ${curFps==='native'?o('native'):curFps+'Hz'}`;
-  const glowOpts=[['follow',o('follow')],['prism',o('glowPrism')],['rainbow',o('glowRainbow')],['cyber',o('glowCyber')],['sunset',o('glowSunset')],['aurora',o('glowAurora')],['plasma',o('glowPlasma')],['mono',o('mono')]];
-  const adv=mkDrawer('04','appearance-advanced','appearance-advanced',t('appGrpMotion'),advSum,[presetRow,sR('homeLayout','appHomeLayout','studio classic off'),wR('homeUsagePanel','appHomeUsagePanel',ho?t('ovHomeOff'):'','appHomeUsagePanelDesc'),wR('homeGlow','appHomeGlow',mOv(1)),sel('homeGlowColor','appHomeGlowColor',vO(cfg,'homeGlowColor',df),glowOpts),wR('homeRipple','appHomeRipple',mOv(1)),sR('convRipple','appConvRipple','off subtle medium:med full','',mOv(0),'seg-group is-row-4'),sR('motionLevel','appMotionLevel','off subtle standard:std ultra','','','seg-group is-row-4'),sR('performanceMode','appPerfMode','balanced:bal performance:perf quality:qual'),sR('targetFps','appTargetFps','60:@60 120:@120 180:@180 native','',pf&&curFps!=='60'?t('ovPerfFps'):'','seg-group is-row-4'),bsRow,wR('codeLigatures','appCodeLigatures'),wR('ignoreReducedMotion','appIgnoreReducedMotion',mo?t('ovMotion'):'')], 'prism-dock-appearance-advanced');
-  for(const n of[g1,g2,g3,adv])if(n)ct.appendChild(n);
+  const g5=mkDrawer('05','appearance-advanced','appearance-advanced',t('appGrpMotion'),advSum,[presetRow,sR('motionLevel','appMotionLevel','off subtle standard:std ultra','','','seg-group is-row-4'),sR('convRipple','appConvRipple','off subtle medium:med full','',mOv(0),'seg-group is-row-4'),sR('performanceMode','appPerfMode','balanced:bal performance:perf quality:qual'),sR('targetFps','appTargetFps','60:@60 120:@120 180:@180 native','',pf&&curFps!=='60'?t('ovPerfFps'):'','seg-group is-row-4'),bsRow,wR('ignoreReducedMotion','appIgnoreReducedMotion',mo?t('ovMotion'):'')], 'prism-dock-appearance-advanced');
+  for(const n of[g1,g2,g3,g4,g5])if(n)ct.appendChild(n);
   const wEv=gW(x);
   if(typeof wEv?.addEventListener==='function'){
     const onMot=(ev)=>{const lv=String(ev?.detail?.motionLevel||'').trim().toLowerCase();if(!MV.has(lv)||vO(gC(x),'motionLevel',dF(x))===lv)return;if(x.state?.config&&typeof x.state.config==='object')x.state.config.motionLevel=lv;if(!x.state?.activeTab||x.state.activeTab==='appearance')x.refresh?.({preserveScroll:true});};
     try{wEv.addEventListener('ag-br:motion-change',onMot);x.onTabCleanup?.(()=>{try{wEv.removeEventListener('ag-br:motion-change',onMot);}catch{}});}catch{}
   }
 }
-const SIDS=['appearance-theme','appearance-atmosphere','appearance-typo','appearance-custom-assets','appearance-motion','appearance-advanced'];
-const SRCH='themeOverride|0|appThemeMode|dark light auto;hostZoom|0|appZoom|zoom scale;hostAccent|0|appHostAccent|host theme accent primary link color preserve eva green;ambientIntensity|0|appAmbient|glow ambient;visualAccents|1|modTitleVisualAccents|visual accents bubble permission;userBubbleStyle|1|appUserBubbleStyle|bubble prism aura;permissionIconTone|1|appPermissionIconTone|permission icon duotone;convTextColor|0|appConvTextColor|conversation text link foreground color override system host theme eva;titlebarIconBlend|1|appTitlebarIconBlend|titlebar extension icon blend monochrome hover muted;spinnerTone|1|appSpinnerTone|spinner loading ring cancel stop tone camp model color;uiFontSize|2|appUiFontSize|font size 12px 14px 16px 18px;chatFontWeight|2|appChatFontWeight|font weight medium bold thin 350 400 450;chatFont|2|appChatFont|font;chatFontCustom|2|appChatFontCustom|font custom;codeFont|2|appCodeFont|font mono;codeFontCustom|2|appCodeFontCustom|font custom;customAssets|3|modTitleCustomAssets|custom assets fonts css stylesheet;uiFont|3|appUiFont|ui font global sans;uiFontCustom|3|appUiFontCustom|ui font custom;terminalFont|3|appTerminalFont|terminal xterm font mono;terminalFontCustom|3|appTerminalFontCustom|terminal xterm font custom;customCss|3|appCustomCss|custom css stylesheet override;scenePreset|4|appScenePreset|scene preset ultra focus eco performance power;homeLayout|4|appHomeLayout|studio classic;homeUsagePanel|4|appHomeUsagePanel|home usage stats panel heatmap greeting wallpaper hide;homeGlow|4|appHomeGlow|glow;homeGlowColor|4|appHomeGlowColor|glow horizon color spectrum rainbow cyber sunset aurora plasma accent;homeRipple|4|appHomeRipple|ripple;convRipple|4|appConvRipple|ripple;motionLevel|4|appMotionLevel|animation;performanceMode|4|appPerfMode|balanced quality;targetFps|4|appTargetFps|fps 60 120 180;batterySaver|4|appBatterySaver|battery power unplugged ac eco performance saver;codeLigatures|5|appCodeLigatures|font;ignoreReducedMotion|5|appIgnoreReducedMotion|motion'.split(';');
+const SIDS=['appearance-theme','appearance-atmosphere','appearance-home','appearance-typo','appearance-custom-assets','appearance-advanced'];
+const SRCH='themeOverride|0|appThemeMode|dark light auto;hostZoom|0|appZoom|zoom scale;hostAccent|0|appHostAccent|host theme accent primary link color preserve eva green;ambientIntensity|0|appAmbient|glow ambient;convTextColor|0|appConvTextColor|conversation text link foreground color override system host theme eva;userBubbleStyle|1|appUserBubbleStyle|bubble frosted liquid glass prism aura;composerRestyle|1|wsComposerRestyle|composer input restyle;composerRadius|1|wsComposerRadius|composer input border radius corner sharp medium round pill;composerPrismRim|1|wsComposerPrismRim|composer input rainbow accent silver glass prism rim hover edge glow;placeholderStyle|1|wsPlaceholderStyle|placeholder prompt;permissionIconTone|1|appPermissionIconTone|permission icon duotone;spinnerTone|1|appSpinnerTone|spinner loading ring cancel stop tone camp model color;titlebarIconBlend|1|appTitlebarIconBlend|titlebar extension icon blend monochrome hover muted;homeLayout|2|appHomeLayout|studio classic;homeUsagePanel|2|appHomeUsagePanel|home usage stats panel heatmap greeting wallpaper hide;homeGlow|2|appHomeGlow|glow;homeGlowColor|2|appHomeGlowColor|glow horizon color spectrum rainbow cyber sunset aurora plasma accent;homeRipple|2|appHomeRipple|ripple;uiFontSize|3|appUiFontSize|font size 12px 14px 16px 18px;chatFontWeight|3|appChatFontWeight|font weight medium bold thin 350 400 450;chatFont|3|appChatFont|font;chatFontCustom|3|appChatFontCustom|font custom;codeFont|3|appCodeFont|font mono;codeFontCustom|3|appCodeFontCustom|font custom;codeLigatures|3|appCodeLigatures|font ligatures;customAssets|4|modTitleCustomAssets|custom assets fonts css stylesheet;uiFont|4|appUiFont|ui font global sans;uiFontCustom|4|appUiFontCustom|ui font custom;terminalFont|4|appTerminalFont|terminal xterm font mono;terminalFontCustom|4|appTerminalFontCustom|terminal xterm font custom;customCss|4|appCustomCss|custom css stylesheet override;scenePreset|5|appScenePreset|scene preset ultra focus eco performance power;motionLevel|5|appMotionLevel|animation;convRipple|5|appConvRipple|ripple;performanceMode|5|appPerfMode|balanced quality;targetFps|5|appTargetFps|fps 60 120 180;batterySaver|5|appBatterySaver|battery power unplugged ac eco performance saver;ignoreReducedMotion|5|appIgnoreReducedMotion|motion'.split(';');
 function getSearchItems(x){
-  const secs=['appGrpTheme','modTitleVisualAccents','appGrpTypo','modTitleCustomAssets','appGrpMotion','appAdvTitle'].map((k)=>tx(x,k)),cfg=gC(x),df=dF(x);
-  const vaOff=vO(cfg,'userBubbleStyle',df)==='classic'&&vO(cfg,'permissionIconTone',df)==='off';
+  const secs=['swSecCoreApp','appSecChatSurface','appSecHome','swSecType','modTitleCustomAssets','appGrpMotion'].map((k)=>tx(x,k)),cfg=gC(x),df=dF(x);
+  const compOff=!vO(cfg,'composerRestyle',df);
   const caOff=vO(cfg,'customCss',df)!=='on'&&vO(cfg,'uiFont',df)==='default'&&vO(cfg,'terminalFont',df)==='default';
-  const col={userBubbleStyle:vaOff,permissionIconTone:vaOff,uiFont:caOff,uiFontCustom:caOff,terminalFont:caOff,terminalFontCustom:caOff,customCss:caOff};
+  const col={composerRadius:compOff,composerPrismRim:compOff,placeholderStyle:compOff,uiFont:caOff,uiFontCustom:caOff,terminalFont:caOff,terminalFontCustom:caOff,customCss:caOff};
   const hd={hostZoom:!gEN(x),uiFontCustom:vO(cfg,'uiFont',df)!=='custom',chatFontCustom:vO(cfg,'chatFont',df)!=='custom',codeFontCustom:vO(cfg,'codeFont',df)!=='custom',terminalFontCustom:vO(cfg,'terminalFont',df)!=='custom'};
   return SRCH.map((r)=>r.split('|')).filter(([k])=>!hd[k]).map(([k,i,tk,kw])=>{const l=tx(x,tk);return{id:`appearance:${k}`,key:k,fieldId:k,tab:'appearance',sectionId:SIDS[+i],section:SIDS[+i],sectionLabel:secs[+i],title:l,label:l,collapsed:!!col[k],keywords:kw.split(' ')};});
 }

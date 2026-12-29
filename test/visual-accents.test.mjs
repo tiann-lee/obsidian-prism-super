@@ -165,13 +165,12 @@ test('Ch22 visualAccents: strict 0 B when classic + off, source & compiled paylo
   assert.equal(cdp.buildVisualAccentsExpression(defaultCfg, { noDiskCache: true }), '');
 
   for (const cfg of [
-    { ...defaultCfg, userBubbleStyle: 'frosted', permissionIconTone: 'off' },
-    { ...defaultCfg, userBubbleStyle: 'liquid', permissionIconTone: 'off' },
+    { ...defaultCfg, userBubbleStyle: 'tinted', permissionIconTone: 'off' },
     { ...defaultCfg, userBubbleStyle: 'prism', permissionIconTone: 'off' },
     { ...defaultCfg, userBubbleStyle: 'aura', permissionIconTone: 'off' },
     { ...defaultCfg, userBubbleStyle: 'classic', permissionIconTone: 'duotone' },
     { ...defaultCfg, userBubbleStyle: 'prism', permissionIconTone: 'duotone' },
-    { ...defaultCfg, userBubbleStyle: 'liquid', permissionIconTone: 'duotone' },
+    { ...defaultCfg, userBubbleStyle: 'tinted', permissionIconTone: 'duotone' },
   ]) {
     assert.equal(cdp.shouldEnableVisualAccents(cfg), true);
     const expr = cdp.buildVisualAccentsExpression(cfg, { noDiskCache: true });
@@ -180,36 +179,29 @@ test('Ch22 visualAccents: strict 0 B when classic + off, source & compiled paylo
     assert.doesNotThrow(() => new vm.Script(expr), 'Ch22 compiled expression must be valid JS');
     assert.equal(expr.includes('innerHTML'), false, 'Ch22 payload must contain 0 innerHTML');
   }
+  assert.equal(visualAccents.normalizeBubbleStyle('frosted'), 'classic');
+  assert.equal(visualAccents.normalizeBubbleStyle('liquid'), 'classic');
+  assert.equal(visualAccents.normalizeBubbleStyle('tinted'), 'tinted');
 });
 
-test('Ch22 visualAccents v7 CSS purity: 100% ASCII, 0 :has(, 0 backdrop-filter on prism/aura, frosted/liquid glass + perf guard', () => {
+test('Ch22 visualAccents v7 CSS purity: 100% ASCII, 0 :has(, 0 backdrop-filter / 0 blur() across all bubble styles, tinted dark+light colors', () => {
   const css = visualAccents.buildVisualAccentsCss();
   assert.equal(/[^\x00-\x7F]/.test(css), false, 'Ch22 CSS must be 100% pure ASCII');
   assert.equal(css.includes(':has('), false, 'Ch22 CSS must contain 0 :has(');
-  for (const b of ['prism', 'aura']) {
+  assert.equal(/backdrop-filter/i.test(css), false, 'Ch22 CSS must contain 0 backdrop-filter');
+  assert.equal(/\bblur\s*\(/i.test(css), false, 'Ch22 CSS must contain 0 blur()');
+  for (const b of ['tinted', 'prism', 'aura']) {
     const activeCss = visualAccents.buildVisualAccentsCss({ bubbleStyle: b, permTone: 'duotone' });
     assert.equal(/backdrop-filter/i.test(activeCss), false, `${b} CSS must contain 0 backdrop-filter`);
     assert.equal(/\bblur\s*\(/i.test(activeCss), false, `${b} CSS must contain 0 blur()`);
   }
-  const frostedCss = visualAccents.buildVisualAccentsCss({ bubbleStyle: 'frosted', permTone: 'off', bubbleBlur: 24, bubbleOpacity: 50 });
-  assert.match(frostedCss, /\[data-ag-prism-bubble-style="frosted"\]/);
-  assert.match(frostedCss, /--ag-prism-va-glass-blur:24px;--ag-prism-va-glass-op:0\.5/);
-  assert.match(frostedCss, /backdrop-filter:blur\(var\(--ag-prism-va-glass-blur,24px\)\) saturate\(140%\)!important/);
-  assert.match(frostedCss, /-webkit-backdrop-filter:blur\(var\(--ag-prism-va-glass-blur,24px\)\) saturate\(140%\)!important/);
-  assert.equal(/var\(--primary|var\(--ag-cs-accent/.test(frostedCss.split('html[data-ag-cs-style][data-ag-prism-bubble-style="frosted"]')[1] || ''), false, 'frosted bubble must stay pure neutral with zero theme color tint');
-  assert.match(frostedCss, /\[data-ag-cs-perf-mode="performance"\],\[data-ag-cs-motion="off"\].*backdrop-filter:none!important/);
-  const liquidDark = visualAccents.buildVisualAccentsCss({ theme: 'dark', bubbleStyle: 'liquid', permTone: 'off', bubbleBlur: -5, bubbleOpacity: 150 });
-  const liquidLight = visualAccents.buildVisualAccentsCss({ theme: 'light', bubbleStyle: 'liquid', permTone: 'off', bubbleBlur: 99, bubbleOpacity: 20 });
-  assert.match(liquidDark, /\[data-ag-prism-bubble-style="liquid"\]/);
-  assert.match(liquidDark, /--ag-prism-va-glass-blur:0px;--ag-prism-va-glass-op:1/);
-  assert.match(liquidDark, /inset:0;padding:1px/);
-  assert.equal(/inset:-1px/.test(liquidDark), false, 'liquid ::before must use inset:0;padding:1px to avoid overflow-hidden clipping');
-  assert.match(liquidDark, /backdrop-filter:blur\(var\(--ag-prism-va-glass-blur,0px\)\) saturate\(185%\) brightness\(1\.07\)!important/);
-  assert.match(liquidLight, /--ag-prism-va-glass-blur:32px;--ag-prism-va-glass-op:0\.2/);
-  assert.match(liquidLight, /backdrop-filter:blur\(var\(--ag-prism-va-glass-blur,32px\)\) saturate\(175%\) brightness\(1\.03\)!important/);
-  assert.match(liquidLight, /inset:0;padding:1px/);
-  const liquidRules = (liquidDark.match(/html\[data-ag-cs-style\]\[data-ag-prism-bubble-style="liquid"\][^}]*\}/g) || []).join('\n');
-  assert.equal(/var\(--primary|var\(--ag-cs-accent/.test(liquidRules), false, 'liquid bubble must stay pure neutral with zero theme color tint');
+  const tintedDark = visualAccents.buildVisualAccentsCss({ theme: 'dark', bubbleStyle: 'tinted', permTone: 'off' });
+  const tintedLight = visualAccents.buildVisualAccentsCss({ theme: 'light', bubbleStyle: 'tinted', permTone: 'off' });
+  assert.match(tintedDark, /\[data-ag-prism-bubble-style="tinted"\]/);
+  assert.match(tintedDark, /background-color:#00000033!important;background-image:none!important;border:1px solid #FFFFFF1A!important;box-shadow:none!important/);
+  assert.match(tintedLight, /\[data-ag-cs-theme="light"\]\[data-ag-prism-bubble-style="tinted"\]/);
+  assert.match(tintedLight, /background-color:#0000000F!important;background-image:none!important;border:1px solid #0000001A!important;box-shadow:none!important/);
+  assert.equal(/frosted|liquid/.test(css), false, 'Ch22 CSS must not contain removed frosted/liquid rules');
   assert.equal(/feGaussianBlur/i.test(css), false, 'Ch22 CSS must contain 0 feGaussianBlur');
   assert.equal(/overflow\s*:\s*hidden/i.test(css), false, 'Ch22 must not force overflow:hidden on bubbles/triggers');
 
@@ -450,15 +442,10 @@ test('Ch22 non-invasive mount, DOM bus sync, hot-switch, and zero-residue teardo
   handle.scanNow();
   assert.equal(optIconSlot.querySelector('svg[data-ag-prism-va-icon="1"]'), firstIconRef, 'Rescan must be idempotent');
 
-  // Hot-switch: prism -> frosted -> liquid (with custom blur/opacity) -> aura, duotone -> off
-  handle.sync({ userBubbleStyle: 'frosted', userBubbleBlur: 12, userBubbleOpacity: 44, permissionIconTone: 'off' });
-  assert.equal(html.getAttribute('data-ag-prism-bubble-style'), 'frosted');
-  assert.equal(handle.getStatus().bubbleBlur, 12);
-  assert.equal(handle.getStatus().bubbleOpacity, 44);
-  assert.match(doc.getElementById(visualAccents.STYLE_ID).textContent, /--ag-prism-va-glass-blur:12px;--ag-prism-va-glass-op:0\.44/);
-  handle.sync({ userBubbleStyle: 'liquid', userBubbleBlur: 8, userBubbleOpacity: 20, permissionIconTone: 'off' });
-  assert.equal(html.getAttribute('data-ag-prism-bubble-style'), 'liquid');
-  assert.match(doc.getElementById(visualAccents.STYLE_ID).textContent, /--ag-prism-va-glass-blur:8px;--ag-prism-va-glass-op:0\.2/);
+  // Hot-switch: prism -> tinted -> aura, duotone -> off
+  handle.sync({ userBubbleStyle: 'tinted', permissionIconTone: 'off' });
+  assert.equal(html.getAttribute('data-ag-prism-bubble-style'), 'tinted');
+  assert.match(doc.getElementById(visualAccents.STYLE_ID).textContent, /background-color:#00000033!important;background-image:none!important;border:1px solid #FFFFFF1A!important;box-shadow:none!important/);
   handle.sync({ userBubbleStyle: 'aura', permissionIconTone: 'off' });
   assert.equal(html.getAttribute('data-ag-prism-bubble-style'), 'aura');
   assert.equal(html.getAttribute('data-ag-prism-perm-tone'), null);

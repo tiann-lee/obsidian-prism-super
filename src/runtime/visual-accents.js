@@ -11,7 +11,7 @@ const TI = 'data-testid', DU = 'duotone', CL = 'classic', R = 'html[data-ag-cs-s
 const ATTR_BUBBLE = AP + 'bubble-style', ATTR_PERM_TONE = AP + 'perm-tone', ATTR_PRESET = AP + 'perm-preset';
 const ATTR_VA_SELECTED = AP + 'va-selected', ATTR_ORIG_SVG = AP + 'va-orig-svg', ATTR_OWNED_ICON = AP + 'va-icon';
 const bubbleHelper = (typeof globalThis !== 'undefined' && globalThis.__agPrismVisualAccentsBubbles) || (typeof window !== 'undefined' && window.__agPrismVisualAccentsBubbles) || (typeof require === 'function' ? (() => { try { return require('./visual-accents-bubbles.js'); } catch { return null; } })() : null);
-const VALID_BUBBLE_STYLES = bubbleHelper?.VALID_BUBBLE_STYLES || Object.freeze([CL, 'frosted', 'liquid', 'prism', 'aura']);
+const VALID_BUBBLE_STYLES = bubbleHelper?.VALID_BUBBLE_STYLES || Object.freeze([CL, 'tinted', 'prism', 'aura']);
 const VALID_PERM_TONES = Object.freeze(['off', DU]);
 const PERM_PRESETS = Object.freeze(['request_review', 'default', 'auto', 'turbo', 'globe']);
 const DT = (s) => `[${TI}="${s}"]`;
@@ -72,9 +72,7 @@ const sa = (n, k, v) => { if (n && isFn(n.setAttribute)) try { n.setAttribute(k,
 const ra = (n, k) => { if (n && isFn(n.removeAttribute)) try { n.removeAttribute(k); } catch {} };
 const qs = (n, s) => { try { return n?.querySelector?.(s) || null; } catch { return null; } };
 const qsa = (n, s) => { try { return Array.from(n?.querySelectorAll?.(s) || []); } catch { return []; } };
-const normalizeBubbleStyle = (raw) => (bubbleHelper ? bubbleHelper.normalizeBubbleStyle(raw) : (isStr(raw) && /^(?:frosted|liquid|prism|aura)$/.test(raw.trim().toLowerCase()) ? raw.trim().toLowerCase() : CL));
-const normalizeBubbleBlur = (raw) => (bubbleHelper?.normalizeBubbleBlur ? bubbleHelper.normalizeBubbleBlur(raw) : (Number.isFinite(+raw) ? Math.max(0, Math.min(32, Math.round(+raw))) : 16));
-const normalizeBubbleOpacity = (raw) => (bubbleHelper?.normalizeBubbleOpacity ? bubbleHelper.normalizeBubbleOpacity(raw) : (Number.isFinite(+raw) ? Math.max(0, Math.min(100, Math.round(+raw))) : 36));
+const normalizeBubbleStyle = (raw) => (bubbleHelper ? bubbleHelper.normalizeBubbleStyle(raw) : (isStr(raw) && /^(?:tinted|prism|aura)$/.test(raw.trim().toLowerCase()) ? raw.trim().toLowerCase() : CL));
 const normalizePermTone = (raw) => (isStr(raw) && raw.trim().toLowerCase() === DU ? DU : 'off');
 const normalizePresetId = (raw) => (isStr(raw) ? PRESET_MAP[raw.trim().replace(/\u0130/g, 'i').toLowerCase().replace(/[\s-]+/g, '_')] || '' : '');
 function detectPresetFromTestId(tid) {
@@ -173,7 +171,7 @@ const isLight = lowStr(opts.theme) === 'light', pal = lowStr(opts.palette) || 'o
 const isWarm = pal === 'warm' || pal === 'claude' || (isLight && pal !== 'host' && lowStr(opts.lightPreset) === 'alabaster');
 const acRaw = lowStr(opts.accent), accent = /^(?:cobalt|iris|amber|mono)$/.test(acRaw) ? acRaw : 'follow';
 const baseIdx=isLight?(isWarm?3:2):(isWarm?1:0);
-active={isLight,isWarmL:isLight&&isWarm,accent,baseIdx,themeIdx:accent==='mono'?(isLight?5:4):baseIdx,bubbleStyle:opts.bubbleStyle==null?CL:normalizeBubbleStyle(opts.bubbleStyle),bubbleBlur:normalizeBubbleBlur(opts.bubbleBlur),bubbleOpacity:normalizeBubbleOpacity(opts.bubbleOpacity),permTone:opts.permTone==null?'off':normalizePermTone(opts.permTone)};
+active={isLight,isWarmL:isLight&&isWarm,accent,baseIdx,themeIdx:accent==='mono'?(isLight?5:4):baseIdx,bubbleStyle:opts.bubbleStyle==null?CL:normalizeBubbleStyle(opts.bubbleStyle),permTone:opts.permTone==null?'off':normalizePermTone(opts.permTone)};
 }
 const P = '--ag-prism-va-', I = '!important', T = 'transparent', CB = 'cubic-bezier(.22,1,.36,1)', EASE = `240ms ${CB}`, PEASE = `220ms ${CB}`, CSA = 'var(--ag-cs-accent)';
 const BS = 'box-shadow:', BG = 'background:', BI = 'background-image:', BC = 'border-color:', TR = 'transition:', IS = 'inset 0 1px 0 ', LG = 'linear-gradient(', RG = 'radial-gradient(';
@@ -332,12 +330,12 @@ const rmNode = (n) => { try { n?.remove?.(); } catch {} };
 
 function mountVisualAccents(opts) {
 const o = opts && typeof opts === 'object' ? opts : {}, doc = o.doc || (typeof document !== 'undefined' ? document : null), win = o.root || (typeof window !== 'undefined' ? window : globalThis);
-const st = { status: 'active', bubbleStyle: CL, bubbleBlur: 16, bubbleOpacity: 36, permTone: 'off', mountedIcons: 0 }, A_IC = ATTR_OWNED_ICON, A_OG = ATTR_ORIG_SVG, A_PR = ATTR_PRESET, A_VS = ATTR_VA_SELECTED;
+const st = { status: 'active', bubbleStyle: CL, permTone: 'off', mountedIcons: 0 }, A_IC = ATTR_OWNED_ICON, A_OG = ATTR_ORIG_SVG, A_PR = ATTR_PRESET, A_VS = ATTR_VA_SELECTED;
 let unsub = null, rootObs = null, scanT = 0, selfMut = !1, popBound = !1, lastCssSig = '', lastCfg = o.config && typeof o.config === 'object' ? o.config : {};
 function rOpt(){
 const h=doc?.documentElement||null,g=(a,k,f)=>lowStr(ga(h,`data-ag-cs-${a}`)||lastCfg?.[k]||f),tA=lowStr(ga(h,ROOT_ATTR_FILTER[0]));
 const theme=tA==='light'||tA==='dark'?tA:(/(?:^|\s)(?:theme-light|light-theme|light)(?:\s|$)/.test(isStr(doc?.body?.className)?doc.body.className:'')||lowStr(lastCfg?.themeOverride)==='light'?'light':'dark');
-return{theme,palette:g('palette','palette','obsidian'),lightPreset:g('light-preset','lightPreset','crystal'),accent:g('accent','accentTone','follow'),bubbleStyle:st.bubbleStyle,bubbleBlur:st.bubbleBlur,bubbleOpacity:st.bubbleOpacity,permTone:st.permTone};
+return{theme,palette:g('palette','palette','obsidian'),lightPreset:g('light-preset','lightPreset','crystal'),accent:g('accent','accentTone','follow'),bubbleStyle:st.bubbleStyle,permTone:st.permTone};
 }
 function eSty(){
 if(!doc||!isFn(doc.getElementById))return null;
@@ -443,20 +441,20 @@ const cfg=nextCfg&&typeof nextCfg==='object'?nextCfg:{};
 lastCfg=cfg;
 const nb=normalizeBubbleStyle(cfg.userBubbleStyle),np=normalizePermTone(cfg.permissionIconTone);
 if((nb===CL&&np==='off')||isExt()){destroy();return getStatus();}
-st.status='active';st.bubbleStyle=nb;st.bubbleBlur=normalizeBubbleBlur(cfg.userBubbleBlur);st.bubbleOpacity=normalizeBubbleOpacity(cfg.userBubbleOpacity);st.permTone=np;eSty();aRO();
+st.status='active';st.bubbleStyle=nb;st.permTone=np;eSty();aRO();
 const html=doc?.documentElement;
 if(nb===CL)ra(html,ATTR_BUBBLE);else saDiff(html,ATTR_BUBBLE,nb);
 if(np==='off')ra(html,ATTR_PERM_TONE);else saDiff(html,ATTR_PERM_TONE,np);
 if(np===DU){aBus();scanNow();}else{dBus();clearIcons();}
 return getStatus();
 }
-const getStatus = () => ({ status: st.status, bubbleStyle: st.bubbleStyle, bubbleBlur: st.bubbleBlur, bubbleOpacity: st.bubbleOpacity, permTone: st.permTone, mountedIcons: st.mountedIcons });
+const getStatus = () => ({ status: st.status, bubbleStyle: st.bubbleStyle, permTone: st.permTone, mountedIcons: st.mountedIcons });
 sync(o.config || {});
 return { sync, destroy, getStatus, scanNow };
 }
 return {
 STYLE_ID, VALID_BUBBLE_STYLES, VALID_PERM_TONES, PERM_PRESETS,
-normalizeBubbleStyle, normalizeBubbleBlur, normalizeBubbleOpacity, normalizePermTone, normalizePresetId,
+normalizeBubbleStyle, normalizePermTone, normalizePresetId,
 detectPresetFromTestId, detectPresetFromText, detectPresetFromElement,
 createDuotonePermSvg, buildVisualAccentsCss, mountVisualAccents,
 };

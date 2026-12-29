@@ -313,7 +313,6 @@ test('Issue #543 + #552 Dock controls, keyToTab/formatModVal, and 11-locale i18n
   assert.equal(byKey.titlebarIconBlend.collapsed, false, 'titlebarIconBlend must not be collapsed');
   assert.equal(byKey.spinnerTone.collapsed, false, 'spinnerTone must not be collapsed');
   assert.equal(byKey.chatFontWeight.collapsed, false);
-  assert.equal(ht.formatModVal(fakeT, 'en', (x) => x, 'userBubbleStyle', 'frosted'), 'Frosted');
-  assert.equal(ht.formatModVal(fakeT, 'en', (x) => x, 'userBubbleStyle', 'liquid'), 'Liquid Glass');
+  assert.equal(ht.formatModVal(fakeT, 'en', (x) => x, 'userBubbleStyle', 'tinted'), 'Tinted');
   assert.equal(ht.formatModVal((k) => (k === 'ao.prism' ? 'Prism' : fakeT(k)), 'en', (x) => x, 'userBubbleStyle', 'prism'), 'Prism');
 });

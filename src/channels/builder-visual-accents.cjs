@@ -11,7 +11,7 @@ const { CHANNEL_MAIN_FRAME_HOST_GUARD } = require('./host-guard.cjs');
 const { tagChannelExpressionHash } = require('./channel-spec.cjs');
 
 function createVisualAccentsBuilder({ rootDir, readConfig, bundleCache }) {
-  const isBubbleActive = (b) => b === 'prism' || b === 'aura' || b === 'frosted' || b === 'liquid';
+  const isBubbleActive = (b) => b === 'prism' || b === 'aura' || b === 'tinted';
   function shouldEnableVisualAccents(config = null) {
     const cfg = config && typeof config === 'object' ? reconcileConfigAliases(config) : readConfig();
     return isBubbleActive(cfg?.userBubbleStyle) || cfg?.permissionIconTone === 'duotone';
@@ -36,7 +36,7 @@ function createVisualAccentsBuilder({ rootDir, readConfig, bundleCache }) {
           .join('\n');
         const wTpl = `(() => {try{${CHANNEL_MAIN_FRAME_HOST_GUARD}
 const D=document,W=window,T=(f)=>{try{return f();}catch{}},gP=(k)=>W[k]||globalThis[k],P='__agPrismVisualAccents',PK=P+'Pending';
-const isOn=(c)=>Boolean(c&&(c.userBubbleStyle==='prism'||c.userBubbleStyle==='aura'||c.userBubbleStyle==='frosted'||c.userBubbleStyle==='liquid'||c.permissionIconTone==='duotone'));
+const isOn=(c)=>Boolean(c&&(c.userBubbleStyle==='prism'||c.userBubbleStyle==='aura'||c.userBubbleStyle==='tinted'||c.permissionIconTone==='duotone'));
 const clr=()=>{T(()=>gP(PK)?.());T(()=>gP(P)?.destroy?.());T(()=>{const r=D.documentElement;r?.removeAttribute?.('data-ag-prism-bubble-style');r?.removeAttribute?.('data-ag-prism-perm-tone');});T(()=>D.getElementById?.('ag-prism-visual-accents-css')?.remove?.());T(()=>D.querySelectorAll?.('[data-ag-prism-va-icon]')?.forEach?.((n)=>n.remove?.()));T(()=>D.querySelectorAll?.('[data-ag-prism-va-orig-svg]')?.forEach?.((n)=>n.removeAttribute?.('data-ag-prism-va-orig-svg')));T(()=>D.querySelectorAll?.('[data-ag-prism-perm-preset],[data-ag-prism-va-selected]')?.forEach?.((n)=>{n.removeAttribute?.('data-ag-prism-perm-preset');n.removeAttribute?.('data-ag-prism-va-selected');}));for(const s of['','Factory','Pending','Bubbles']){const k=P+s;T(()=>{delete W[k];});T(()=>{delete globalThis[k];});}};
 const bootCfg=__BC__,th=__TH__;
 const mnt=()=>{if(needDomMarkerOnReady&&!hasDomMarker()&&(isPlainHttpLocalhost||!/\\bantigravity\\b/i.test(String(D.title||''))))return{ok:false,status:'skipped-non-host'};const bx={liveCfg:null};T(()=>{const st=gP('__agPrism')?.getState?.()||gP('__agClaudeStyle')?.getState?.();if(st&&st.cfg&&typeof st.cfg==='object')bx.liveCfg=st.cfg;});const ec=bx.liveCfg?Object.assign({},bootCfg,bx.liveCfg):bootCfg;if(bx.liveCfg&&!isOn(ec)){clr();return{ok:true,status:'off',skippedByLiveCfg:true};}const ex=gP(P);if(ex&&ex.__prismCodeHash===th&&ex.getStatus?.()?.status!=='destroyed'){T(()=>ex.sync?.(ec));return{ok:true,reused:true,codeHash:th};}clr();
@@ -72,8 +72,6 @@ if((needDomMarkerOnReady||!D.documentElement)&&typeof D.addEventListener==='func
 
     const bootCfgJson = serializeJsonForEval({
       userBubbleStyle: cfg.userBubbleStyle || 'classic',
-      userBubbleBlur: Number.isInteger(cfg.userBubbleBlur) ? cfg.userBubbleBlur : 16,
-      userBubbleOpacity: Number.isInteger(cfg.userBubbleOpacity) ? cfg.userBubbleOpacity : 36,
       permissionIconTone: cfg.permissionIconTone || 'off',
       themeOverride: cfg.themeOverride || 'auto',
       palette: cfg.palette || 'obsidian',

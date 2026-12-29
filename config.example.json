@@ -47,8 +47,6 @@
   "accentTone": "follow",
   "hostAccent": "off",
   "userBubbleStyle": "classic",
-  "userBubbleBlur": 16,
-  "userBubbleOpacity": 36,
   "permissionIconTone": "off",
   "convTextColor": "on",
   "cornerStyle": "balanced",

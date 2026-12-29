@@ -23,9 +23,8 @@ const NEW_I18N_KEYS = [
   'appHomeGlowColor', 'ao.glowPrism', 'ao.glowRainbow', 'ao.glowCyber', 'ao.glowSunset', 'ao.glowAurora', 'ao.glowPlasma',
   'appConvTextColor', 'appConvTextColorDesc',
   'appHostAccent', 'appHostAccentDesc',
-  'ao.frosted', 'ao.liquid', 'appSecChatSurface', 'appSecHome',
+  'ao.tinted', 'appSecChatSurface', 'appSecHome',
   'wsGrpModels', 'wsGrpInputAssist', 'wsGrpSidebarPreview',
-  'appUserBubbleBlur', 'appUserBubbleOpacity',
 ];
 const ALL_12 = ['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'tr', 'vi', 'pt-BR', 'ru'];
 const NON_CJK = ['en', 'ko', 'es', 'fr', 'de', 'tr', 'vi', 'pt-BR', 'ru'];
@@ -34,18 +33,15 @@ const CJK_RE = /[\u3400-\u9FFF\uF900-\uFAFF]/;
 test('Schema, example config, dock store, and teardown cover all 5 enhancements', () => {
   const example = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.example.json'), 'utf8'));
 
-  assert.equal(schema.DEFAULT_CONFIG.userBubbleBlur, 16);
-  assert.equal(example.userBubbleBlur, 16);
-  assert.equal(schema.validateConfigEntry('userBubbleBlur', 0), true);
-  assert.equal(schema.validateConfigEntry('userBubbleBlur', 32), true);
-  assert.equal(schema.validateConfigEntry('userBubbleBlur', 33), false);
-  assert.equal(schema.validateConfigEntry('userBubbleBlur', -1), false);
-  assert.equal(schema.DEFAULT_CONFIG.userBubbleOpacity, 36);
-  assert.equal(example.userBubbleOpacity, 36);
-  assert.equal(schema.validateConfigEntry('userBubbleOpacity', 0), true);
-  assert.equal(schema.validateConfigEntry('userBubbleOpacity', 100), true);
-  assert.equal(schema.validateConfigEntry('userBubbleOpacity', 101), false);
-  assert.equal(schema.validateConfigEntry('userBubbleOpacity', -1), false);
+  assert.equal(schema.DEFAULT_CONFIG.userBubbleStyle, 'classic');
+  assert.equal(example.userBubbleStyle, 'classic');
+  assert.equal(schema.validateConfigEntry('userBubbleStyle', 'tinted'), true);
+  assert.equal(schema.validateConfigEntry('userBubbleStyle', 'frosted'), false);
+  assert.equal(schema.validateConfigEntry('userBubbleStyle', 'liquid'), false);
+  assert.equal('userBubbleBlur' in schema.DEFAULT_CONFIG, false);
+  assert.equal('userBubbleOpacity' in schema.DEFAULT_CONFIG, false);
+  assert.equal('userBubbleBlur' in example, false);
+  assert.equal('userBubbleOpacity' in example, false);
 
   assert.equal(schema.DEFAULT_CONFIG.composerRadius, 'default');
   assert.equal(example.composerRadius, 'default');
@@ -113,6 +109,11 @@ test('style.css defines rules for composerRadius, prism-rim accent, homeUsagePan
   assert.match(cfCss, /\[data-ag-cs-codex-flow="on"\]\[data-ag-cs-conv-text-color="on"\]/);
   const idCss = fs.readFileSync(path.join(ROOT, 'vendor/inline-diff/inline-diff-styles.js'), 'utf8');
   assert.match(idCss, /\[data-ag-cs-conv-text-color="on"\] \[data-ag-diff-chip="1"\]/);
+  assert.match(css, /:is\(\[data-testid="user-message-actions"\],\[data-testid="cascade-system-message-toolbar"\]\)\{gap:2px;& button:not\(\.ag-cs-turn-diff-btn\)\{[^}]*width:24px!important;height:24px!important;padding:0!important;border:0!important;[^}]*border-radius:var\(--ag-cs-r-sm\)!important/);
+  assert.equal(css.includes('[data-testid="revert-button"]'), false, 'revert-button must share unified message action bar style with no special border/red hover');
+  const cmCss = fs.readFileSync(path.join(ROOT, 'vendor/context-menu/context-menu-styles.js'), 'utf8');
+  assert.match(cmCss, /\.ag-cs-turn-diff-btn,& \.ag-cs-turn-more-btn\{[^}]*height:24px;min-width:24px;[^}]*border-radius:var\(--ag-cs-r-sm,4px\)/);
+  assert.match(cmCss, /\.ag-cs-turn-more-btn\{width:24px;padding:0\}/);
 });
 
 test('prism-rim-canvas uses live theme accent color when data-ag-cs-prism-rim="accent"', () => {
@@ -502,7 +503,7 @@ test('home-studio-panel hides panel seat and skips rollup when getHomeUsagePanel
   }
 });
 
-test('Prism Dock v3 i18n covers all 29 new keys in all 12 locales with 0 CJK leaks in non-CJK locales', () => {
+test('Prism Dock v3 i18n covers all 26 new keys in all 12 locales with 0 CJK leaks in non-CJK locales', () => {
   const sandbox = { globalThis: null, window: null };
   sandbox.globalThis = sandbox;
   sandbox.window = sandbox;

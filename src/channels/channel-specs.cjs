@@ -454,7 +454,7 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
   defineSpec({
     id: 'visualAccents', channelNumber: 22, order: 220, tier: 'addon', topLevelPack: true,
     label: 'Visual Accents (Bubble Material & Duotone Permission Icons)',
-    configKeys: ['userBubbleStyle', 'userBubbleBlur', 'userBubbleOpacity', 'permissionIconTone', 'themeOverride', 'palette', 'lightPreset', 'accentTone', 'performanceMode', 'motionLevel'],
+    configKeys: ['userBubbleStyle', 'permissionIconTone', 'themeOverride', 'palette', 'lightPreset', 'accentTone', 'performanceMode', 'motionLevel'],
     files: ['src/runtime/visual-accents-bubbles.js', 'src/runtime/visual-accents.js'],
     mountGlobal: '__agPrismVisualAccents', respectSkippedByLiveCfg: true, tracksSkippedNonHost: true, budgetBytes: 40 * 1024,
     probeLines: stdProbe('hasVisualAccents', 'visualAccentsCodeHash', '__agPrismVisualAccents', "$g.getStatus?.()?.status !== 'destroyed'"),
@@ -466,11 +466,11 @@ const CHANNEL_STATIC_SPECS = Object.freeze([
     },
     defaultShouldEnable: (cfg) => {
       const b = cfg?.userBubbleStyle;
-      return b === 'prism' || b === 'aura' || b === 'frosted' || b === 'liquid' || cfg?.permissionIconTone === 'duotone';
+      return b === 'prism' || b === 'aura' || b === 'tinted' || cfg?.permissionIconTone === 'duotone';
     },
     cfgSig: (cfg) => {
       const r = cfg?.userBubbleStyle;
-      const b = r === 'prism' || r === 'aura' || r === 'frosted' || r === 'liquid' ? r : 'classic';
+      const b = r === 'prism' || r === 'aura' || r === 'tinted' ? r : 'classic';
       const p = cfg?.permissionIconTone === 'duotone' ? 'duotone' : 'off';
       return b === 'classic' && p === 'off' ? 'off' : `${b}:${p}`;
     },

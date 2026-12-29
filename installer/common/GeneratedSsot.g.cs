@@ -180,7 +180,7 @@ namespace AgyClaudeStyle.Installer
             { "scrollBottomMotion", "smooth", "smooth,instant" },
             { "accentTone", "follow", "follow,cobalt,iris,amber,mono" },
             { "hostAccent", "off", "O" },
-            { "userBubbleStyle", "classic", "classic,frosted,liquid,prism,aura" },
+            { "userBubbleStyle", "classic", "classic,tinted,prism,aura" },
             { "permissionIconTone", "off", "off,duotone" },
             { "convTextColor", "on", "O" },
             { "cornerStyle", "balanced", "sharp,balanced,soft" },

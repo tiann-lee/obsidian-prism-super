@@ -4542,26 +4542,22 @@ test('35. Primary-rail System Modules IA slimming, Appearance customAssets/visua
   mainEl.querySelector('[data-testid="prism-sys-show-dlc-switch"]').click();
   await new Promise((r) => setTimeout(r, 20));
 
-  // 2) Appearance: direct 5-option userBubbleStyle & customAssets master switch
+  // 2) Appearance: direct 4-option userBubbleStyle & customAssets master switch
   dock.switchTab('appearance');
   const getSw = (tid) => mainEl.querySelector(`[data-testid="${tid}"]`)?.querySelector('[role="switch"]');
   assert.equal(mainEl.querySelector('[data-testid="prism-dock-ctrl-visualAccents"]'), null, 'visualAccents wrapper toggle removed; bubble styles render directly');
-  const bubBtns = ['classic', 'frosted', 'liquid', 'prism', 'aura'].map((v) => mainEl.querySelector(`[data-testid="prism-dock-userBubbleStyle-${v}"]`));
-  assert.ok(bubBtns.every(Boolean), 'All 5 userBubbleStyle buttons (classic, frosted, liquid, prism, aura) must render directly');
+  const bubBtns = ['classic', 'tinted', 'prism', 'aura'].map((v) => mainEl.querySelector(`[data-testid="prism-dock-userBubbleStyle-${v}"]`));
+  assert.ok(bubBtns.every(Boolean), 'All 4 userBubbleStyle buttons (classic, tinted, prism, aura) must render directly');
+  assert.equal(mainEl.querySelector('[data-testid="prism-dock-userBubbleStyle-frosted"]'), null, 'frosted button must be removed');
+  assert.equal(mainEl.querySelector('[data-testid="prism-dock-userBubbleStyle-liquid"]'), null, 'liquid button must be removed');
+  assert.equal(mainEl.querySelector('[data-app-subparams="bubbleGlass"]'), null, 'bubbleGlass subparams must be removed');
+  assert.equal(mainEl.querySelector('[data-testid="prism-dock-ctrl-userBubbleBlur"]'), null, 'userBubbleBlur control must be removed');
+  assert.equal(mainEl.querySelector('[data-testid="prism-dock-ctrl-userBubbleOpacity"]'), null, 'userBubbleOpacity control must be removed');
   assert.equal(cdp.shouldEnableVisualAccents(dock.getState().config), false);
-  assert.equal(mainEl.querySelector('[data-app-subparams="bubbleGlass"]').getAttribute('data-collapsed'), '1');
-  mainEl.querySelector('[data-testid="prism-dock-userBubbleStyle-frosted"]').click();
-  assert.equal(dock.getState().config.userBubbleStyle, 'frosted');
-  assert.equal(mainEl.querySelector('[data-app-subparams="bubbleGlass"]').getAttribute('data-collapsed'), '0');
-  assert.ok(mainEl.querySelector('[data-testid="prism-dock-ctrl-userBubbleBlur"]'));
-  assert.ok(mainEl.querySelector('[data-testid="prism-dock-ctrl-userBubbleOpacity"]'));
-  assert.equal(cdp.shouldEnableVisualAccents(dock.getState().config), true);
-  mainEl.querySelector('[data-testid="prism-dock-userBubbleStyle-liquid"]').click();
-  assert.equal(dock.getState().config.userBubbleStyle, 'liquid');
-  assert.equal(mainEl.querySelector('[data-app-subparams="bubbleGlass"]').getAttribute('data-collapsed'), '0');
+  mainEl.querySelector('[data-testid="prism-dock-userBubbleStyle-tinted"]').click();
+  assert.equal(dock.getState().config.userBubbleStyle, 'tinted');
   assert.equal(cdp.shouldEnableVisualAccents(dock.getState().config), true);
   mainEl.querySelector('[data-testid="prism-dock-userBubbleStyle-aura"]').click();
-  assert.equal(mainEl.querySelector('[data-app-subparams="bubbleGlass"]').getAttribute('data-collapsed'), '1');
   mainEl.querySelector('[data-testid="prism-dock-permissionIconTone-duotone"]').click();
   assert.equal(dock.getState().config.userBubbleStyle, 'aura');
   assert.equal(dock.getState().config.permissionIconTone, 'duotone');

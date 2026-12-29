@@ -2,24 +2,50 @@
 
 <img src="assets/logo.svg" width="96" height="96" alt="Obsidian Prism Logo" />
 
-# Obsidian Prism
+# Obsidian Prism · 超人特调版 / Prism Superman Edition
 
-**The complete optical & workflow upgrade for Google Antigravity**
+**Best enjoyed with [tiann-lee/superman-themes](https://github.com/tiann-lee/superman-themes) · Tuned optical & workflow fork of [RMvdesi/obsidian-prism](https://github.com/RMvdesi/obsidian-prism)**
 
 **English (Current)** | [简体中文](./docs/README.zh-CN.md)
 
-Multi-theme cover gallery · Classic & Borealis flagship themes · Codex-grade clean conversation flow · Dual-window quota vial · Instant thought translation · `0 B` when a module is off
+Custom fork based on `v1.1.7-beta.2` (GPL-3.0, upstream attribution retained to `RMvdesi/obsidian-prism` & `RMvdesi/prism-periodic-console`).
 
-[**Roadmap & Channel Registry**](./docs/ROADMAP.md) · [**Host Compatibility Matrix**](./docs/host-compat/matrix.md) · [**Changelog**](./CHANGELOG.md) · [**Releases**](https://github.com/RMvdesi/obsidian-prism/releases) · [**Discussions**](https://github.com/RMvdesi/obsidian-prism/discussions) · [**Issues**](https://github.com/RMvdesi/obsidian-prism/issues)
+[**Roadmap & Channel Registry**](./docs/ROADMAP.md) · [**Host Compatibility Matrix**](./docs/host-compat/matrix.md) · [**Changelog**](./CHANGELOG.md) · [**Releases**](https://github.com/tiann-lee/obsidian-prism-superman/releases) · [**Superman Themes**](https://github.com/tiann-lee/superman-themes) · [**Upstream**](https://github.com/RMvdesi/obsidian-prism)
 
 <p>
-  <a href="https://github.com/RMvdesi/obsidian-prism/releases"><img src="https://img.shields.io/github/v/release/RMvdesi/obsidian-prism?style=flat-square&color=3186ff&label=Release" alt="Latest Release" /></a>
+  <a href="https://github.com/tiann-lee/obsidian-prism-superman/releases"><img src="https://img.shields.io/github/v/release/tiann-lee/obsidian-prism-superman?include_prereleases&style=flat-square&color=3186ff&label=Release" alt="Latest Release" /></a>
   <img src="https://img.shields.io/badge/Version-1.1.7--beta.2-0f172a?style=flat-square" alt="Version 1.1.7-beta.2" />
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20Universal%20%7C%20Linux-1e293b?style=flat-square" alt="Platform" />
-  <a href="https://github.com/RMvdesi/obsidian-prism/actions"><img src="https://img.shields.io/github/actions/workflow/status/RMvdesi/obsidian-prism/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-2563eb?style=flat-square" alt="License: GPL-3.0" /></a>
   <a href="./NOTICE"><img src="https://img.shields.io/badge/Attribution-Required%20(NOTICE)-8b5cf6?style=flat-square" alt="Attribution Required" /></a>
 </p>
+
+> [!TIP]
+> **Pair with [tiann-lee/superman-themes](https://github.com/tiann-lee/superman-themes)**: Enable **`hostAccent: on`** and turn **`convTextColor: off`** in *Prism Dock → Appearance → 01 / Core* so the Superman theme owns `--primary`, `--link`, inline code, and text colors while Prism handles smooth optical polish.
+
+![Prism Superman Edition live workbench](assets/screenshots/superman/superman-hero.jpg)
+
+<sub>Real live capture paired with `superman-themes` (`composerRadius: pill`, `composerPrismRim: accent`, `hostAccent: on`, `convTextColor: off`).</sub>
+
+## What's Changed vs. Upstream (`RMvdesi/obsidian-prism` `v1.1.7-beta.2`)
+
+| Area | Change in Prism Superman Edition |
+| --- | --- |
+| **Composer & Queued Card** | Configurable `composerRadius` (`default` / `sharp` 6px / `medium` 12px / `round` 18px / `pill` 24px), stepped optical radius `--ag-cs-top-r` (`6 / 10 / 12 / 14px`) for queued/takeover cards (also synced in `sidebar-studio` chat mode), focus-within border ring removed, hover send/cancel scales up (`1.07`) without vertical shift. |
+| **Hover Prism Rim** | New `composerPrismRim: accent` mode following live theme color (`--ag-cs-accent` / `--primary`); fixed cache so inline host theme switches repaint immediately; added GPU `mask-image` vertical isolation so hovering the top edge never lights up the bottom edge (center stays 100% unmasked). |
+| **Theme Color Ownership** | New `hostAccent` toggle to keep the host theme's `--primary` / `--link` and derive spinner/cancel rings from `--primary`; `convTextColor` moved to `01 / Core` and flipped so `off` hands all text, link, inline code, and pill colors back to the host theme (including `codex-flow` & `inline-diff`). |
+| **New-Chat Home Page** | New `homeUsagePanel` toggle to hide usage stats and lower the greeting above the composer; new `homeGlowColor` presets (`follow`, `prism`, `rainbow`, `cyber`, `sunset`, `aurora`, `plasma`, `mono`) sharing a single `ripple-core.js` accent helper; unified frosted-glass `999px` capsules for all 3 home toolbar triggers (overriding `hover:!bg-transparent` on Local Checkout). |
+| **Visual Polish & Fixes** | Borderless unified `999px` capsule hover for composer footer buttons & telemetry chips; translucent `step-plan` card replacing the opaque black slab and blue-violet glare; fixed Tailwind v4 `.divide-y` double lines in `overview-panel`; restored main panel top-left rounded corner; switched conversation-switch sweep to subtle `1px` hairline glint with zero text shift; un-emphasized `new-conversation-button`; equal `8px` question navigator trigger margins & neutral foreground dots. |
+| **Tooling & Gates** | Added `npm run cdp:inspect` (read-only CDP helper), `npm run daemon:reload`, `docs/host-compat/gotchas.md`, `docs/CODING_STANDARDS.md`, local `pre-commit` gate hook, and promoted `style.css <= 208,800 B` into `test:gates`. |
+
+| Translucent `step-plan` Card | Pill Composer & Theme Cancel Ring | Clean Single-Hairline Overview |
+| :---: | :---: | :---: |
+| ![Translucent step-plan](assets/screenshots/superman/superman-step-plan.jpg) | ![Pill composer](assets/screenshots/superman/superman-composer.jpg) | ![Overview panel](assets/screenshots/superman/superman-overview.jpg) |
+
+---
+
+<details>
+<summary>Original Upstream Showcase (`RMvdesi/obsidian-prism`)</summary>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/hero-dark.webp" />
@@ -28,6 +54,8 @@ Multi-theme cover gallery · Classic & Borealis flagship themes · Codex-grade c
 </picture>
 
 <sub>Footage is rendered frame by frame by an offline stage that runs this repository's front-end source directly. All workspaces and conversations shown are fictional.</sub>
+
+</details>
 
 </div>
 

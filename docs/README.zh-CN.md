@@ -2,24 +2,50 @@
 
 <img src="../assets/logo.svg" width="96" height="96" alt="Obsidian Prism Logo" />
 
-# Obsidian Prism · 黑曜棱镜
+# Obsidian Prism · 超人特调版（Prism Superman Edition）
 
-**更好看、更顺手的完全体 Antigravity**
+**推荐配合 [tiann-lee/superman-themes](https://github.com/tiann-lee/superman-themes)（超人主题）食用！**
 
 [English](../README.md) | **简体中文 (当前)**
 
-原生光学多主题画廊 × 对标 Codex / Claude 桌面端的清爽工作流与实用增强套件 · 按需启停，不用即 `0` 负担
+基于上游 [RMvdesi/obsidian-prism](https://github.com/RMvdesi/obsidian-prism) `v1.1.7-beta.2` 的定制分支（GPL-3.0，完整保留 `RMvdesi/obsidian-prism` 与 `RMvdesi/prism-periodic-console` 原作者归属）。
 
-[**路线图与通道预约 (Roadmap)**](./ROADMAP.md) · [**宿主兼容矩阵 (Host Matrix)**](./host-compat/matrix.md) · [**更新日志 (CHANGELOG)**](../CHANGELOG.md) · [**下载安装包 (Releases)**](https://github.com/RMvdesi/obsidian-prism/releases) · [**社区讨论 (Discussions)**](https://github.com/RMvdesi/obsidian-prism/discussions) · [**问题反馈 (Issues)**](https://github.com/RMvdesi/obsidian-prism/issues)
+[**路线图与通道预约**](./ROADMAP.md) · [**宿主兼容矩阵**](./host-compat/matrix.md) · [**更新日志**](../CHANGELOG.md) · [**版本发布 (Releases)**](https://github.com/tiann-lee/obsidian-prism-superman/releases) · [**配套超人主题**](https://github.com/tiann-lee/superman-themes) · [**原版仓库**](https://github.com/RMvdesi/obsidian-prism)
 
 <p>
-  <a href="https://github.com/RMvdesi/obsidian-prism/releases"><img src="https://img.shields.io/github/v/release/RMvdesi/obsidian-prism?style=flat-square&color=3186ff&label=Release" alt="Latest Release" /></a>
+  <a href="https://github.com/tiann-lee/obsidian-prism-superman/releases"><img src="https://img.shields.io/github/v/release/tiann-lee/obsidian-prism-superman?include_prereleases&style=flat-square&color=3186ff&label=Release" alt="Latest Release" /></a>
   <img src="https://img.shields.io/badge/Version-1.1.7--beta.2-0f172a?style=flat-square" alt="Version 1.1.7-beta.2" />
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20Universal%20%7C%20Linux-1e293b?style=flat-square" alt="Platform" />
-  <a href="https://github.com/RMvdesi/obsidian-prism/actions"><img src="https://img.shields.io/github/actions/workflow/status/RMvdesi/obsidian-prism/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" /></a>
   <a href="../LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-2563eb?style=flat-square" alt="License: GPL-3.0" /></a>
   <a href="../NOTICE"><img src="https://img.shields.io/badge/Attribution-Required%20(NOTICE)-8b5cf6?style=flat-square" alt="Attribution Required" /></a>
 </p>
+
+> [!TIP]
+> **搭配 [tiann-lee/superman-themes](https://github.com/tiann-lee/superman-themes) 食用最佳**：在 *Prism 控制坞 → 外观 → 01 / 核心外观* 中开启 **`保留原主题强调色`（`hostAccent: on`）**、关闭 **`接管对话文字颜色`（`convTextColor: off`）**，即可让超人主题接管主色、链接与文字配色，同时享受顺滑的棱镜与毛玻璃细节。
+
+![Prism Superman Edition 实机工作台](../assets/screenshots/superman/superman-hero.jpg)
+
+<sub>以上为当前实机截图（配合 `superman-themes` 主题，`composerRadius: pill`、`composerPrismRim: accent`、`hostAccent: on`、`convTextColor: off`）。</sub>
+
+## 相比原版 Obsidian Prism 改了什么
+
+| 模块 | 改动说明 |
+| --- | --- |
+| **输入框与待发送卡片** | 新增圆角档位 `composerRadius`（`default` / `sharp` 6px / `medium` 12px / `round` 18px / `pill` 24px），顶部待发送/接管卡片改用阶梯圆角 `--ag-cs-top-r`（`6 / 10 / 12 / 14px`）并与 `sidebar-studio` 对话模式联动；去掉输入聚焦态描边环；发送/停止按钮悬停改为原地微放大（`1.07`）不再位移。 |
+| **悬停流光光边** | 新增 `composerPrismRim: accent`（跟随当前主题色）；修复宿主内联切换 `--primary` 时光边颜色不刷新的缓存 bug；通过 GPU `mask-image` 垂直渐隐解决移到上边时下边跟着亮的问题（正中保持 100% 亮度不压暗）。 |
+| **主题色接管** | 新增 `hostAccent` 开关，开启后保留宿主 `--primary` / `--link` 并让侧边栏与停止环跟随主题色；`convTextColor` 移至默认展开的 `01 / 核心外观` 并修正语义——关闭后彻底停止覆盖正文、链接、行内代码与文件胶囊颜色（含 `codex-flow` 与 `inline-diff`）。 |
+| **新建对话首页** | 新增 `homeUsagePanel` 开关，隐藏统计面板并把问候语下移至输入框上方不遮壁纸；底部流光新增 `homeGlowColor` 配色（`follow` / `prism` / `rainbow` / `cyber` / `sunset` / `aurora` / `plasma` / `mono`），并与光边共用 `ripple-core.js` 的强调色解析；统一「此计算机 / 项目 / 本地检出」三颗按钮的毛玻璃 `999px` 胶囊与悬停效果（覆盖 `hover:!bg-transparent`）。 |
+| **细节打磨与 Bug 修复** | 输入框底栏按钮与状态栏胶囊统一为无描边 `999px` 悬停胶囊；步骤清单卡片 `step-plan` 去掉死黑底与蓝紫顶光，改为融入主题背景的透明微 tint 卡片；修复概览面板「后台任务」处因 Tailwind v4 `.divide-y` 导致的双横线；恢复主面板左上圆角；切对话扫光改为极简 `1px` 顶线微光且文字零位移；弱化「新建对话」按钮；提问导航大纲按钮左右边距对齐为 `8px` 并改用前景色/半透明前景色圆点。 |
+| **工程与工具** | 新增只读 `npm run cdp:inspect`、一键 `npm run daemon:reload`、`docs/host-compat/gotchas.md`、`docs/CODING_STANDARDS.md`、本地 `pre-commit` 钩子，并将 `style.css <= 208,800 B` 收口进 `test:gates`。 |
+
+| 透明步骤卡片（融入壁纸） | 胶囊输入框与主题色停止环 | 单细线清爽概览面板 |
+| :---: | :---: | :---: |
+| ![透明步骤卡片](../assets/screenshots/superman/superman-step-plan.jpg) | ![胶囊输入框](../assets/screenshots/superman/superman-composer.jpg) | ![清爽概览面板](../assets/screenshots/superman/superman-overview.jpg) |
+
+---
+
+<details>
+<summary>原版 Obsidian Prism 演示图（RMvdesi/obsidian-prism）</summary>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../assets/screenshots/hero-dark.webp" />
@@ -28,6 +54,8 @@
 </picture>
 
 <sub>以上画面由离线渲染舞台直接运行本仓库前端源码逐帧录制，示例工作区与对话内容均为虚构。</sub>
+
+</details>
 
 </div>
 

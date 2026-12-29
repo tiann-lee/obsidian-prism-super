@@ -142,6 +142,7 @@ function makeSilverCanvasSandbox(htmlAttrs = {}) {
   };
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src', 'runtime', 'prism-rim-geo.js'), 'utf8'), sandbox, { filename: 'src/runtime/prism-rim-geo.js' });
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'prism-rim-canvas.js'), 'utf8'), sandbox, { filename: 'prism-rim-canvas.js' });
   return { sandbox, html, gradients, strokes, flushRaf: () => { const f = rafCb; rafCb = null; if (f) f(120); } };
 }

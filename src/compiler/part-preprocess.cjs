@@ -64,6 +64,7 @@ const RUNTIME_PARTS = [
   'home-ripple-host.js',
   'model-glyph-crystal.js',
   'stream-choreography.js',
+  'src/runtime/prism-rim-geo.js',
   'prism-rim-canvas.js',
   'ui-runtime.js',
 ];

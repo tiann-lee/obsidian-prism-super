@@ -65,7 +65,7 @@ ${Object.values(channelTeardowns.CHANNEL_TEARDOWN_MAP).map((expr) => `  try { ${
     '__agPrismThoughtBridge', '__agPrismThoughtOnChunk', '__agPrismThoughtResolve',
     '__agPrismUsageBridge', '__agPrismUsageResolve', '__agPrismBrandLogoSvg',
     '__agPrismHomeRippleHost', '__agPrismModelGlyphCrystal', '__agPrismStreamChoreography',
-    '__agPrismRimCanvas', '__agPrismConvAura', '__agPrismSmoothCaret', '__agPrismSvgUtil', '__agPrismRipple', '__agRippleForce2D',
+    '__agPrismRimCanvas', '__agPrismRimGeo', '__agPrismConvAura', '__agPrismSmoothCaret', '__agPrismSvgUtil', '__agPrismRipple', '__agRippleForce2D',
     '__agMotionEngine', '__agAnimatedIcons', '__agCsRippleCore', '__agCsUsageCore', '__agCsI18nCore',
     '__agPrismDomBus', '__agPrismPerfCaps', '__agPrismReducedMotion', '__agPrismApplyIgnoreReducedMotion',
     '__agPrismReducedMotionGuard', '__agPrismBatteryPowerGuard', '__agPrismFontCustomizer', '__agPrismStrictInputFocus', '__agPrismThirdPartyGuard', '__agPrismCompatSeededDone', '__agPrismI18nExtBeta4', '__agPrismT2OwnIg',

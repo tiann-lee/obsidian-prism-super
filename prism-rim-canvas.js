@@ -3,21 +3,10 @@
 'use strict';
 const G = root || (typeof globalThis < 'u' ? globalThis : window); if (!G) return;
 const W = '255,255,255', rW = (a) => `rgba(${W},${a})`, W98 = rW('.98'), NP = '218,226,240', LB = '59,130,246', LV = '124,58,237', rz = (c) => `rgba(${c},0)`, W0 = rW(0), pNow = () => performance.now();
-const RIM_PALETTES = Object.fromEntries((
-'default|0=rgba(255,255,255,.96)/.24=#4285F4/.5=#9B72CB/.74=#EA4335/.92=#FBBC04/1=rgba(251,188,4,0)|0=#0EA5E9/.24=#2563EB/.5=#7C3AED/.76=#E11D48/.92=#D97706/1=;' +
-'warm|0=rgba(255,246,238,.95)/.26=#F6BD60/.54=#F0A37E/.82=#D97757/1=rgba(217,119,87,0)|0=#F59E0B/.26=#D97706/.56=#EA580C/.84=#C25934/1=;' +
-'cobalt|0=rgba(240,249,255,.96)/.26=#7CE2FF/.56=#4285F4/.86=#1B49B2/1=rgba(27,73,178,0)|0=#0EA5E9/.26=#0284C7/.56=#2563EB/.86=#4F46E5/1=;' +
-'iris|0=rgba(245,243,255,.95)/.26=#DDD6FE/.56=#A58AF8/.86=#6D28D9/1=rgba(109,40,217,0)|0=#8B5CF6/.26=#7C3AED/.56=#9333EA/.86=#DB2777/1=;' +
-'amber|0=rgba(255,251,235,.95)/.26=#FDE68A/.56=#F2B84B/.86=#D97706/1=rgba(217,119,6,0)|0=#F59E0B/.26=#D97706/.56=#EA580C/.86=#B45309/1=;' +
-'mono|0=rgba(248,250,252,.92)/.28=#E2E8F0/.6=#94A3B8/.88=#64748B/1=rgba(100,116,139,0)|0=#334155/.28=#475569/.6=#64748B/.88=#94A3B8/1=;' +
-'silver|0=rgba(255,255,255,.98)/.26=#F1F5F9/.58=#CBD5E1/.88=rgba(203,213,225,.28)/1=rgba(203,213,225,0)|0=rgba(255,255,255,.98)/.24=#E2E8F0/.54=#94A3B8/.84=#64748B/1='
-).split(';').map((b) => {
-const [k, d, l] = b.split('|');
-const p = (x) => { let q = ''; return x.split('/').map((t) => { const [u, v] = t.split('='); return [+u, v ? (q = v) : q + '00']; }); };
-return [k, { dark: p(d), light: p(l) }];
-}));
-const { min: mn, max: mx, ceil: cl, round: rn, abs: ab } = Math;
 const isFn = (v) => typeof v === 'function', T = (f) => { try { return f(); } catch {} };
+const rimGeo = G.__agPrismRimGeo || (typeof require === 'function' ? T(() => require('./src/runtime/prism-rim-geo.js')) : null);
+const RIM_PALETTES = rimGeo.RIM_PALETTES;
+const { min: mn, max: mx, ceil: cl, round: rn, abs: ab } = Math;
 const ga = (e, k) => e?.getAttribute?.(k), ra = (e, k) => e?.removeAttribute?.(k);
 const dis = (e) => !e || e.isConnected === false, gbr = (e) => e?.getBoundingClientRect?.();
 const addS = (g, a) => { for (let i = 0; i < a.length; i += 2) g.addColorStop(a[i], a[i + 1]); return g; };
@@ -39,7 +28,7 @@ const CS = 'data-ag-cs-', PB = CS + 'prism-box', PM = CS + 'prism-mirror', RF = 
 const isP = (b) => ga(b, PB) === '1', CAP = { capture: true, passive: true };
 const isSC = (b) => !!b && (b.scrollTop > 0 || (b.clientHeight > 0 && b.scrollHeight > b.clientHeight + 2 && (/(?:^|\s)overflow-(?:y-)?(?:auto|scroll)(?:\s|$)/.test(b.className || ga(b, 'class') || '') || /^(?:auto|scroll|overlay)$/.test(T(() => getComputedStyle(b).overflowY) || ''))));
 const okP = (b) => isP(b) && !isSC(b);
-const parseAmbientScale = (r) => getCore()?.parseAmbientScale ? getCore().parseAmbientScale(r) : r == null || r === '' ? 1 : mx(0, mn(1, +r > 1 ? +r / 100 : Number.isFinite(+r) ? +r : 1));
+const parseAmbientScale = (r) => G.__agPrismRipple?.parseAmbientScale ? G.__agPrismRipple.parseAmbientScale(r) : r == null || r === '' ? 1 : mx(0, mn(1, +r > 1 ? +r / 100 : Number.isFinite(+r) ? +r : 1));
 function createPrismRimCanvasController({
 isDestroyed: dead, isAllowed: ok, isDarkTheme: isDk, motionReduced: mRed, getMinFrameGapMs: gGap, getAmbientIntensity: gAmb, getAccentTone: gAcc,
 canMountRealCanvas: canCv, setAttrIfChanged: sA, runGuardedMut: gM, getActiveCrystalTrack: gTrk, setCrystalPointerClient: sCrys,
@@ -129,10 +118,20 @@ const ptrIn = () => ptr.x >= -1000, hasLitRim = () => pB.some((e) => !e.cl) || !
 const dragOff = () => gh(CS + 'resizing') === '1' || gh(CS + 'mascot-drag') === '1', canDraw = () => !isWB() && !dragOff() && isRimOn() && ptrIn();
 const wake = () => { if (canDraw()) { drawAt = 0; schedRaf(); } };
 const clrT = (id) => (id ? (isFn(G.clearTimeout) && clearTimeout(id), 0) : 0), clrIdle = () => { idleT = clrT(idleT); };
-const clrVis = (s, d = '') => { if (s) { s.display = d; s.visibility = ''; s.opacity = ''; } };
-const zCv = (c) => { if (c) { if (c.width || c.height) c.width = c.height = 0; clrVis(c.style, 'none'); if (c.style) c.style.maskImage = ''; } };
+const clearElementVisibility = (style, display = '') => {
+  if (!style) return;
+  style.display = display;
+  style.visibility = '';
+  style.opacity = '';
+};
+const zCv = (c) => {
+  if (!c) return;
+  if (c.width || c.height) c.width = c.height = 0;
+  clearElementVisibility(c.style, 'none');
+  if (c.style) c.style.maskImage = '';
+};
 const zEnt = (e, all) => { if (e && (all || e.cl)) { e._s = ''; e._mk = ''; e._gc = null; e.cl = true; zCv(e.cv); } };
-const rstBr = () => { for (const e of pB) e.br = -1; }, offRim = () => { clrRaf(); clrAll(1); }, hidRim = () => { clrRaf(); shrinkRims(1); };
+const rstBr = () => { for (const e of pB) e.geo = null; }, offRim = () => { clrRaf(); clrAll(1); }, hidRim = () => { clrRaf(); shrinkRims(1); };
 const cGrad = (e, slot, key, build) => { const c = e._gc || (e._gc = Object.create(null)), h = c[slot]; return h && h.k === key ? h.g : (c[slot] = { k: key, g: build() }).g; };
 const shrinkRims = (all) => {
   clrIdle(); rstP();
@@ -220,7 +219,7 @@ const ensureCv = (h) => {
   sA(h, CV_A, '1'); return { cv, ctx };
 };
 
-const strokeRR = (c, x, y, w, h, r) => { c.beginPath(); if (isFn(c.roundRect)) { c.roundRect(x, y, w, h, r); return; } const cr = mx(0, mn(r, w * .5, h * .5)); c.moveTo(x + cr, y); c.arcTo(x + w, y, x + w, y + h, cr); c.arcTo(x + w, y + h, x, y + h, cr); c.arcTo(x, y + h, x, y, cr); c.arcTo(x, y, x + w, y, cr); c.closePath(); };
+const strokeRR = (c, x, y, w, h, r) => rimGeo.traceRoundedRect(c, x, y, w, h, r);
 const traceGhost = (c, s) => { c.beginPath(); const p = [0, 0, 0, 13.8, 3.6, 10.5, 6.1, 15.6, 8, 14.7, 5.5, 9.6, 10.1, 9.6]; c.moveTo(0, 0); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i] * s, p[i + 1] * s); c.closePath(); };
 
 const drawRefl = (e, ctx, gx, gy, w, h, dpr, dark, effA, rW, rH, lx, ly) => {
@@ -269,25 +268,30 @@ const paintRim = (e, active, lx, ly, radius, dark, toneKey = 'default', amb = 1)
   }
   const dprCap = busOf()?.getAdaptiveDprCap?.(1.5) || 1.5;
   const dpr = mn(winOf()?.devicePixelRatio || G.devicePixelRatio || 1, dprCap);
-  const off = (e.bw || 0) - ip * 0.5;
-  const w = mx(4, rn((e.rect.width - off * 2) * dpr));
-  const h = mx(4, rn((e.rect.height - off * 2) * dpr));
-  const cssR = e.br >= 0 ? e.br : 10, dk = dark ? 1 : 0;
+  const layout = rimGeo.computeRimLayout(e.rect.width, e.rect.height, e.geo, ip, dpr);
+  const w = layout.canvasWidth;
+  const h = layout.canvasHeight;
+  const dk = dark ? 1 : 0;
   const wpFb = dark && !actWp && wpA && !isSilver && !isAcc;
   const tkK = `${dk}|${toneKey}|${isAcc ? acc.join(',') : actWp ? wpSig : (wpFb ? 1 : '')}`;
-  const sig = `${w}|${h}|${radius}|${isM ? `${dk}|m|${isSilver ? 's' : ''}` : tkK}|${isRB ? 'b' : isRT ? 't' : ''}|${effA.toFixed(3)}|${cssR}|${off}`;
+  const sig = `${w}|${h}|${radius}|${isM ? `${dk}|m|${isSilver ? 's' : ''}` : tkK}|${isRB ? 'b' : isRT ? 't' : ''}|${effA.toFixed(3)}|${layout.sig}`;
   const stC = e.cv.style, hCv = stC?.display === 'none' || stC?.visibility === 'hidden' || stC?.opacity === '0';
   if (!e.cl && !hCv && e.cv.width === w && e.cv.height === h && e._s === sig && ab(lx - e._x) < 0.5 && ab(ly - e._y) < 0.5) return true;
-  if (hCv) clrVis(stC);
+  if (hCv) clearElementVisibility(stC);
   if (e.cv.width !== w || e.cv.height !== h) { e.cv.width = w; e.cv.height = h; }
   e.cl = false; e._s = sig; e._x = lx; e._y = ly;
   const ctx = e.ctx;
   ctx.clearRect(0, 0, w, h);
-  const gx = (lx - off) * dpr, gy = (ly - off) * dpr, gr = radius * dpr;
-  const inC = off < 0 ? -off : 0.5, inset = inC * dpr, rw = mx(2, w - inset * 2), rh = mx(2, h - inset * 2), rr = mn(rw * 0.5, rh * 0.5, mx(0, cssR - off - inC) * dpr);
+  const gx = (lx - layout.offsetX) * dpr;
+  const gy = (ly - layout.offsetY) * dpr;
+  const gr = radius * dpr;
+  const inset = layout.strokeInset;
+  const rw = layout.strokeWidth;
+  const rh = layout.strokeHeight;
+  const rr = layout.strokeRadius;
   const prevA = ctx.globalAlpha, resA = () => { ctx.globalAlpha = prevA ?? 1; return true; };
   const canS = isFn(ctx.save), canClip = canS && isFn(ctx.clip), canTr = canS && isFn(ctx.translate) && isFn(ctx.restore);
-const clipBox = (x, y, cw, ch, cr, drawFn) => { ctx.save(); strokeRR(ctx, x, y, cw, ch, cr); ctx.clip(); drawFn(); ctx.restore(); };
+  const clipBox = (x, y, cw, ch, cr, drawFn) => { ctx.save(); strokeRR(ctx, x, y, cw, ch, cr); ctx.clip(); drawFn(); ctx.restore(); };
   const strokeRad = (slot, key, tx, ty, rad, lw, al, mk, ex) => {
     const g = canTr ? cGrad(e, slot, key, () => mk(0, 0, rad)) : mk(tx, ty, rad), dx = canTr ? tx : 0, dy = canTr ? ty : 0;
     canTr && (ctx.save(), ctx.translate(tx, ty));
@@ -297,29 +301,41 @@ const clipBox = (x, y, cw, ch, cr, drawFn) => { ctx.save(); strokeRR(ctx, x, y, 
   };
 
   if (isM) {
-    const cvR = mn(w * .5, h * .5, mx(0, cssR - off) * dpr);
-    const drawM = () => {
-      const mSt = dark ? [0, rW('.95'), .24, 'rgba(232,240,252,0.56)', .54, rg('186,202,228', .18), .85, rg('148,168,198', .03), 1, rz('148,168,198')] : (isSilver ? [0, '#FFFFFF', .26, '#CBD5E1', .56, '#94A3B8', .84, rg('100,116,139', .38), 1, '#64748B00'] : [0, '#0EA5E9', .26, '#2563EB', .56, '#7C3AED', .84, rg('2,132,199', .38), 1, '#0284C700']);
+    const drawMirrorStroke = () => {
+      const mSt = dark
+        ? [0, rW('.95'), .24, 'rgba(232,240,252,0.56)', .54, 'rgba(186,202,228,.18)', .85, 'rgba(148,168,198,.03)', 1, rz('148,168,198')]
+        : isSilver
+          ? [0, '#FFFFFF', .26, '#CBD5E1', .56, '#94A3B8', .84, 'rgba(100,116,139,.38)', 1, '#64748B00']
+          : [0, '#0EA5E9', .26, '#2563EB', .56, '#7C3AED', .84, 'rgba(2,132,199,.38)', 1, '#0284C700'];
       strokeRad('ms', `${gr}|${dk}|${isSilver ? 's' : ''}`, gx, gy, gr, (dark ? 1.35 : 1.45) * dpr, dark ? effA : mn(.88, effA * .84), (x, y, rad) => radG(ctx, x, y, rad, mSt));
     };
     if (canClip && isFn(ctx.fillRect)) {
-      clipBox(0, 0, w, h, cvR, () => {
+      clipBox(0, 0, w, h, layout.clipRadius, () => {
         const mr = (dark ? 210 : 200) * dpr, [x0, y0, x1, y1] = boxOf(gx, gy, mr, w, h);
         if (x1 > x0 && y1 > y0) {
           const mF = dark
             ? [0, rg('238,245,255', .068), .42, rg('206,224,250', .026), .8, rg('180,202,238', .006), 1, rz('180,202,238')]
             : [0, rg(LB, .062), .46, rg(LV, .035), 1, rz(LB)];
-          const dx = canTr ? gx : 0, dy = canTr ? gy : 0;
-          canTr && (ctx.save(), ctx.translate(gx, gy));
-          ctx.globalAlpha = (prevA ?? 1) * effA;
-          ctx.fillStyle = canTr ? cGrad(e, 'mf', `${mr}|${dk}`, () => radG(ctx, 0, 0, mr, mF)) : radG(ctx, gx, gy, mr, mF);
-          ctx.fillRect(x0 - dx, y0 - dy, x1 - x0, y1 - y0);
-          canTr ? ctx.restore() : (ctx.globalAlpha = prevA ?? 1);
+          if (canTr) {
+            ctx.save();
+            ctx.globalAlpha = (prevA ?? 1) * effA;
+            ctx.translate(gx, gy);
+            ctx.fillStyle = cGrad(e, 'mf', `${mr}|${dk}`, () => radG(ctx, 0, 0, mr, mF));
+            ctx.fillRect(x0 - gx, y0 - gy, x1 - x0, y1 - y0);
+            ctx.restore();
+          } else {
+            ctx.globalAlpha = (prevA ?? 1) * effA;
+            ctx.fillStyle = radG(ctx, gx, gy, mr, mF);
+            ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+            ctx.globalAlpha = prevA ?? 1;
+          }
         }
         if (isFn(ctx.translate) && isFn(ctx.createLinearGradient)) drawRefl(e, ctx, gx, gy, w, h, dpr, dark, effA, e.rect.width, e.rect.height, lx, ly);
-        drawM();
+        drawMirrorStroke();
       });
-    } else drawM();
+    } else {
+      drawMirrorStroke();
+    }
     setRimMask(e, '');
     return resA();
   }
@@ -393,13 +409,11 @@ const onResize = alive((arg) => {
   const es = Array.isArray(arg) && arg.length ? arg : arg?.entry?.target ? [arg.entry] : null;
   if (es) {
     const ts = new Set(es.map((x) => x?.target).filter(Boolean));
-    if (ts.size) { for (const e of pB) if (ts.has(e.box)) e.br = -1; } else rstBr();
+    if (ts.size) { for (const e of pB) if (ts.has(e.box)) e.geo = null; } else rstBr();
   } else rstBr();
   if (!raf && isFn(G.requestAnimationFrame) && (hasLitRim() || ptrIn())) wake();
 });
 const ensureRo = () => (busOf()?.observeSize || boxRo || !isFn(G.ResizeObserver) ? boxRo : (boxRo = new ResizeObserver(onResize)));
-const pf = (v, fb) => { const n = parseFloat(v || ''); return n >= 0 && Number.isFinite(n) ? n : fb; };
-const readGeo = (el, fb) => (el && isFn(G.getComputedStyle) && T(() => { const cs = getComputedStyle(el); return [pf(cs?.borderTopLeftRadius, fb), pf(cs?.borderTopWidth, 0)]; })) || [fb, 0];
 const spOk = (e) => !dis(e) && !isSk(e) && !e.hidden && ga(e, 'aria-hidden') !== 'true' && ga(e, 'data-state') !== 'closed' && ga(e, 'aria-expanded') !== 'false' && e.style?.display !== 'none' && e.style?.visibility !== 'hidden' && !/(?:^|\s)(?:hidden|sr-only|grid-rows-\[0fr\]|h-0|max-h-0)(?:\s|$)/.test(e.className || '');
 const inVp = (r) => !!(r && r.width >= 4 && r.height >= 4 && r.bottom > 0 && r.right > 0 && r.top < (G.innerHeight || 900) && r.left < (G.innerWidth || 1440));
 const isVis = (on, br) => on && (!br || (br.width >= 4 && br.height >= 4)) ? 1 : 0;
@@ -444,8 +458,8 @@ const applySp = (ps, des) => {
   for (const s of [...spOn]) if (!des.has(s)) { spOn.delete(s); T(() => { ra(s, PB); ra(s, PM); s.style?.removeProperty?.('--ag-px'); s.style?.removeProperty?.('--ag-py'); }); }
   for (const s of des) { sA(s, PB, '1'); sA(s, PM, '1'); spOn.add(s); }
 };
-const hasSp = (ps) => ps.length || spOn.size || spObs.size || visOffs.size;
-const syncSp = (rd) => { if (dead()) return; const { ps, des } = scanSp(rd); if (hasSp(ps)) gM(() => { applySp(ps, des); prOrp(0); }); };
+const hasStepPlanState = (ps) => ps.length || spOn.size || spObs.size || visOffs.size;
+const syncSp = (rd) => { if (dead()) return; const { ps, des } = scanSp(rd); if (hasStepPlanState(ps)) gM(() => { applySp(ps, des); prOrp(0); }); };
 
 const rfBox = (now, aRd) => {
   const bus = busOf(), bSig = curBrSig();
@@ -457,24 +471,27 @@ const rfBox = (now, aRd) => {
   const trk = getTrk();
   let nextO = null;
   const pre = bList.map((box) => {
-    const prev = prevM.get(box), [br, bw] = prev && prev.br >= 0 ? [prev.br, prev.bw || 0] : (aRd ? readGeo(box, 10) : [-1, 0]);
-    return [box, prev, br, bw, isSk(box, bus) ? null : (sp.rcs.get(box) || (aRd && gbr(box) || null))];
+    const prev = prevM.get(box);
+    const geo = prev?.geo || (aRd ? rimGeo.readBoxGeometry(box, 10) : null);
+    const rect = isSk(box, bus) ? null : (sp.rcs.get(box) || (aRd && gbr(box) || null));
+    return { box, prev, geo, rect };
   });
   const oRect = trk && aRd && !isSk(trk, bus) && gbr(trk) || null;
-  const mkEntry = (box, rect, prev, ip, br, bw, mm, rb, rt) => {
+  const mkEntry = (box, rect, prev, ip, geo, mm, rb, rt) => {
     nextObs.add(box); addObs(box, szOffs, obsSet, bus, ro, onResize);
     const reuse = !!(prev?.cv?.isConnected), rim = reuse ? prev : ensureCv(box);
-    return { box, rect, cv: rim?.cv || null, ctx: rim?.ctx || null, ip, mm, rb, rt, br, bw, sh: box.scrollHeight || 0, cl: prev ? !!prev.cl : !(rim?.cv?.width > 0 && rim?.cv?.height > 0), _s: prev?._s || '', _x: prev?._x ?? -9999, _y: prev?._y ?? -9999, _gc: (reuse && prev._gc) || null, px: prev?.px || '', py: prev?.py || '' };
+    return { box, rect, cv: rim?.cv || null, ctx: rim?.ctx || null, ip, mm, rb, rt, geo, sh: box.scrollHeight || 0, cl: prev ? !!prev.cl : !(rim?.cv?.width > 0 && rim?.cv?.height > 0), _s: prev?._s || '', _x: prev?._x ?? -9999, _y: prev?._y ?? -9999, _gc: (reuse && prev._gc) || null, px: prev?.px || '', py: prev?.py || '' };
   };
   gM(() => {
-    if (hasSp(sp.ps)) applySp(sp.ps, sp.des);
-    for (const [box, prev, br, bw, rect] of pre) {
+    if (hasStepPlanState(sp.ps)) applySp(sp.ps, sp.des);
+    for (const item of pre) {
+      const { box, prev, geo, rect } = item;
       const isHp = !!box.classList?.contains?.('ag-cs-home-panel');
       if (isHp && ga(box, PM) !== '1') sA(box, PM, '1');
       const mM = isHp || ga(box, PM) === '1', rf = mM ? '' : ga(box, RF), isSb = !!box.classList?.contains?.('agy-scroll-bottom');
-      next.push(mkEntry(box, rect, prev, mM || isHp || isSb || ga(box, 'data-testid') === 'step-plan' ? 0 : 2, br, bw, mM, rf === 'bottom', rf === 'top'));
+      next.push(mkEntry(box, rect, prev, mM || isHp || isSb || ga(box, 'data-testid') === 'step-plan' ? 0 : 2, geo, mM, rf === 'bottom', rf === 'top'));
     }
-    if (trk) nextO = mkEntry(trk, oRect, oE?.box === trk ? oE : null, 0, 999, 0);
+    if (trk) nextO = mkEntry(trk, oRect, oE?.box === trk ? oE : null, 0, rimGeo.createFallbackGeometry(999));
     pruneObs(szOffs, obsSet, ro, (el) => nextObs.has(el));
     const layNext = new Set(), addLay = (c) => { if (c && !dis(c) && !nextObs.has(c)) layNext.add(c); };
     for (const c of T(() => qsa(LAY_SEL)) || []) addLay(c);
@@ -496,7 +513,7 @@ const flushPtr = (rafNow) => {
   if (minGap > 0 && drawAt > 0 && ptrIn() && now - drawAt < minGap - 1.2) return schedRaf();
   drawAt = now;
   const { x, y } = ptr, aRd = ptrIn(), bus = busOf(), hasRo = !!(boxRo || szOffs.size), trk = getTrk();
-  if (pD || !pB.length || (!hasRo && now - cacheAt > 2500) || trk !== (oE?.box || null) || pB.some((e) => { const rf = e.mm ? '' : ga(e.box, RF), sh = e.box.scrollHeight || 0; return dis(e.box) || !isP(e.box) || (e.box.scrollTop || 0) > 0 || (e.sh !== sh && (e.sh = sh, isSC(e.box))) || e.rb !== (rf === 'bottom') || e.rt !== (rf === 'top') || e.cv?.isConnected === false || (aRd && (e.br < 0 || (!e.rect && !isSk(e.box, bus)))); })) rfBox(now, aRd), (rectAt = aRd ? now : 0);
+  if (pD || !pB.length || (!hasRo && now - cacheAt > 2500) || trk !== (oE?.box || null) || pB.some((e) => { const rf = e.mm ? '' : ga(e.box, RF), sh = e.box.scrollHeight || 0; return dis(e.box) || !isP(e.box) || (e.box.scrollTop || 0) > 0 || (e.sh !== sh && (e.sh = sh, isSC(e.box))) || e.rb !== (rf === 'bottom') || e.rt !== (rf === 'top') || e.cv?.isConnected === false || (aRd && (!e.geo || (!e.rect && !isSk(e.box, bus)))); })) rfBox(now, aRd), (rectAt = aRd ? now : 0);
   else aRd && (!rectAt || now - rectAt >= (hasRo ? 500 : 64)) && rdRec(now);
   const dark = isDk(), tk = toneKeyOf(dark); let compRim = null;
   const drawEntry = (e, maxR, gradR, vx, vy, minW) => {
@@ -557,7 +574,7 @@ const onAnimEnd = (ev) => {
   const hit = (b) => b && (b === t || ancOf(t, b)), inB = (b) => b && b !== t && ancOf(b, t), anyL = (it) => { for (const c of it) if (!dis(c) && (c === t || ancOf(t, c) || ancOf(c, t))) return true; return false; };
   let layHit = false;
   if (!pB.some((e) => hit(e?.box)) && !hit(oE?.box) && (pB.some((e) => inB(e?.box)) || inB(oE?.box) || !(layHit = anyL(laySzOffs.keys()) || anyL(layObsSet)))) return;
-  /border.*(?:radius|width)/i.test(pName) && (pB.forEach((e) => hit(e?.box) && (e.br = -1)), (pD = true));
+  /border.*(?:radius|width)/i.test(pName) && (pB.forEach((e) => hit(e?.box) && (e.geo = null)), (pD = true));
   const wakeOk = hasLitRim() || (ptrIn() && (layHit || /transform|translate|scale/i.test(pName) || !farAll()) && canDraw());
   rstD(); wakeOk && wake();
 };

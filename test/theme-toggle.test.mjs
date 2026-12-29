@@ -198,7 +198,7 @@ test('3. style.css removes blue dot pseudo-element and aligns #ag-prism-theme-to
   assert.match(
     styleCss,
     /#ag-prism-theme-toggle\{[^\n]*width:28px;height:28px;[^\n]*border-radius:var\(--ag-cs-r-sm,4px\)!important;[^\n]*color:var\(--secondary-foreground,var\(--muted-foreground\)\)/,
-    'style.css must style #ag-prism-theme-toggle with 28x28, 6px radius and secondary-foreground color'
+    'style.css must style #ag-prism-theme-toggle with 28x28, var(--ag-cs-r-sm,4px) radius and secondary-foreground color'
   );
   assert.match(
     styleCss,
@@ -208,7 +208,7 @@ test('3. style.css removes blue dot pseudo-element and aligns #ag-prism-theme-to
   assert.match(
     shellSrc,
     /ag-prism-dock-trigger-css[\s\S]*\.ag-prism-dock-trigger\[data-testid="ag-prism-dock-trigger"\][\s\S]*width:28px;height:28px;[\s\S]*border-radius:var\(--ag-cs-r-sm,4px\)!important;[\s\S]*width:18px;height:18px;[\s\S]*stroke-width:1\.8/,
-    'dock-shell.js must inject unified 28x28, 6px radius, 18x18 SVG styles for ag-prism-dock-trigger'
+    'dock-shell.js must inject unified 28x28, var(--ag-cs-r-sm,4px) radius, 18x18 SVG styles for ag-prism-dock-trigger'
   );
   assert.ok(uiRuntimeSrc.includes('syncTitleBarOv(false)'), 'ui-runtime.js must invoke syncTitleBarOv(false) via unified titlebar-overlay SSOT');
   assert.ok(uiRuntimeSrc.includes("'ag-prism-wp-vars-updated'"), 'ui-runtime.js must bind ag-prism-wp-vars-updated listener');

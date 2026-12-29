@@ -1932,4 +1932,37 @@ test('prism-rim-canvas aligns bitmap dimensions and concentric corner radii for 
   const mirrorCvLine = css.split('\n').find((l) => l.includes(':is([data-ag-cs-prism-mirror="1"],[data-testid="step-plan"],.ag-cs-home-panel)>.ag-cs-prism-rim-cv{')) || '';
   assert.ok(mirrorCvLine.length > 0, 'style.css must define mirror/step-plan/home-panel rim canvas rule');
   assert.equal(mirrorCvLine.includes('border-radius:inherit'), false, 'inset:0 padding-box rim canvas must not clip corners with outer border-radius:inherit');
+  const mirrorFallbackLine = css.split('\n').find((l) => l.includes('[data-ag-cs-prism-mirror="1"]:not([data-ag-cs-prism-cv="1"]')) || '';
+  assert.ok(mirrorFallbackLine.includes('border-radius:12px'), 'CSS fallback ::before mirror rim must use concentric 12px inner radius');
+});
+
+test('prism-rim-geo supports non-uniform border widths and per-corner radii accurately', () => {
+  const geo = require(path.join(ROOT, 'src', 'runtime', 'prism-rim-geo.js'));
+  const prevGcs = globalThis.getComputedStyle;
+  try {
+    globalThis.getComputedStyle = () => ({
+      borderTopLeftRadius: '16px',
+      borderTopRightRadius: '12px',
+      borderBottomRightRadius: '8px',
+      borderBottomLeftRadius: '4px',
+      borderTopWidth: '2px',
+      borderRightWidth: '1px',
+      borderBottomWidth: '0px',
+      borderLeftWidth: '1px',
+    });
+    const parsed = geo.readBoxGeometry({}, 10);
+    assert.deepEqual(parsed.radii, [16, 12, 8, 4]);
+    assert.equal(parsed.uniformBorder, false);
+    const layout = geo.computeRimLayout(200, 100, parsed, 0, 1);
+    assert.equal(layout.canvasWidth, 198, 'width subtracts left(1) + right(1)');
+    assert.equal(layout.canvasHeight, 98, 'height subtracts top(2) + bottom(0)');
+    assert.equal(layout.offsetX, 1);
+    assert.equal(layout.offsetY, 2);
+    assert.ok(Array.isArray(layout.strokeRadius), 'non-uniform corners yield 4-tuple strokeRadius');
+    assert.ok(Array.isArray(layout.clipRadius), 'non-uniform corners yield 4-tuple clipRadius');
+    assert.equal(layout.clipRadius[0], 14, 'TL clip radius shrinks by max(offsetLeft=1, offsetTop=2) = 2');
+    assert.equal(layout.clipRadius[2], 7, 'BR clip radius shrinks by max(offsetRight=1, offsetBottom=0) = 1');
+  } finally {
+    globalThis.getComputedStyle = prevGcs;
+  }
 });

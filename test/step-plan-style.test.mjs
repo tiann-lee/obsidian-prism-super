@@ -247,6 +247,7 @@ test('prism-rim-canvas caps step-plan rims to newest 2 visible expanded cards, m
   };
   sb.window = sb;
   sb.globalThis = sb;
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src', 'runtime', 'prism-rim-geo.js'), 'utf8'), sb);
   vm.runInNewContext(rimSrc, sb);
 
   const ctl = sb.__agPrismRimCanvas.createPrismRimCanvasController({

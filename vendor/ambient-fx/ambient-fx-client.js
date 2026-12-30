@@ -11,7 +11,7 @@
 
   const M = Math, cl = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
   const HOST_ID = 'ag-prism-ambient-fx', STYLE_ID = 'ag-prism-ambient-fx-css', GLOW_ATTR = 'data-ag-cs-glow-style';
-  const OVERRIDE_KEYS = ['ambientGlowStyle', 'ambientGlowColor', 'ambientGlowCustomHex', 'ambientGlowHeight', 'ambientGlowCellSize', 'ambientGlowDensity', 'ambientGlowSpeed', 'ambientIntensity', 'motionLevel', 'performanceMode'];
+  const OVERRIDE_KEYS = ['ambientGlowStyle', 'ambientGlowColor', 'ambientGlowCustomHex', 'ambientGlowHeight', 'ambientGlowCellSize', 'ambientGlowDensity', 'ambientGlowSpeed', 'ambientGlowClickBurst', 'ambientIntensity', 'motionLevel', 'performanceMode'];
   const DEFAULT_RISE_H = 0.2, BURST_DUR_S = 2.15;
   const safeCall = (fn) => { try { return fn(); } catch { return undefined; } };
   const clampNum = (v, lo, hi, fb) => { const n = Number(v); return Number.isFinite(n) ? cl(n, lo, hi) : fb; };
@@ -37,7 +37,7 @@
     const cfg = {
       ambientGlowStyle: 'ascii', ambientGlowColor: 'auto', ambientGlowCustomHex: '#7c3aed',
       ambientGlowHeight: '0.2', ambientGlowCellSize: '9', ambientGlowDensity: '0.65',
-      ambientGlowSpeed: '0.5', ambientIntensity: '100', motionLevel: 'ultra',
+      ambientGlowSpeed: '0.5', ambientGlowClickBurst: 'on', ambientIntensity: '100', motionLevel: 'ultra',
     };
     const liveOverrides = {};
     const nowMs = () => (win.performance?.now ? win.performance.now() : Date.now());
@@ -52,6 +52,7 @@
       if (mqReduced) return mqMatches;
       return Boolean(safeCall(() => win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches));
     };
+    const isBurstOn = (c) => c.ambientGlowClickBurst !== 'off' && c.ambientGlowClickBurst !== false;
     const isOffCfg = (c) => c.ambientGlowStyle !== 'ascii' || clampNum(c.ambientIntensity, 0, 100, 100) <= 0 || c.motionLevel === 'off';
     const shouldPause = (c) => {
       if (blurred && doc?.hasFocus?.() === true) blurred = false;
@@ -83,7 +84,7 @@
       return pk === cachedPalKey && cachedPal ? cachedPal : (cachedPalKey = pk, cachedPal = SH.resolvePalette('ascii', c.ambientGlowColor, c.ambientGlowCustomHex, doc, win));
     };
     const computeBurst = (now, c) => {
-      const red = isReduced(c), bAge = red ? -1 : (now - burstAtMs) / 1000;
+      const red = isReduced(c), bAge = (red || !isBurstOn(c)) ? -1 : (now - burstAtMs) / 1000;
       if (red || bAge < 0 || bAge >= BURST_DUR_S) return { active: false, bx: 0, by: 0, br: 0, bb: 0, ba: 0 };
       const rw = cachedW || targetEl?.clientWidth || 1280, rh = cachedH || targetEl?.clientHeight || 720;
       const cx = burstPt[0], cy = burstPt[1];
@@ -419,7 +420,7 @@
       rafId = 0;
       const n = typeof ms === 'number' ? ms : nowMs(), c = readLiveCfg();
       if (shouldPause(c)) { hideBurst(); return; }
-      const hasB = (n - burstAtMs) < BURST_DUR_S * 1000;
+      const hasB = isBurstOn(c) && (n - burstAtMs) < BURST_DUR_S * 1000;
       if (clampNum(c.ambientGlowSpeed, 0, 2, 0.5) <= 0 && !hasB) { hideBurst(); return; }
       if (!hasB && isTransitionGuarded()) { if (win.requestAnimationFrame) rafId = win.requestAnimationFrame(tick); return; }
       const gap = c.performanceMode === 'performance' ? 16.67 : 0;
@@ -431,7 +432,7 @@
     function ensureLoop() {
       const c = readLiveCfg();
       if (shouldPause(c)) { stopLoop(); hideBurst(); return; }
-      if (clampNum(c.ambientGlowSpeed, 0, 2, 0.5) <= 0 && (nowMs() - burstAtMs) >= BURST_DUR_S * 1000) { stopLoop(); hideBurst(); return; }
+      if (clampNum(c.ambientGlowSpeed, 0, 2, 0.5) <= 0 && (!isBurstOn(c) || (nowMs() - burstAtMs) >= BURST_DUR_S * 1000)) { stopLoop(); hideBurst(); return; }
       if (!rafId && win.requestAnimationFrame) rafId = win.requestAnimationFrame(tick);
     }
     function updateState(force) {
@@ -455,7 +456,8 @@
       if (!rafId && clampNum(readLiveCfg().ambientGlowSpeed, 0, 2, 0.5) <= 0) drawFrame(nowMs());
     };
     const onPtrDown = (ev) => {
-      if (!targetEl || isReduced(readLiveCfg())) return;
+      const c = readLiveCfg();
+      if (!targetEl || isReduced(c) || !isBurstOn(c)) return;
       if (ev?.target?.closest?.('aside,[data-testid="conversation-list-sidebar"],[data-testid="conversation-row-sidebar"]')) return;
       const r = readCachedRect();
       if (!r || r.width <= 0 || r.height <= 0) return;
@@ -500,6 +502,7 @@
       }
       const c = readLiveCfg();
       if (isOffCfg(c)) { unmountHost(); return { ok: true, status: 'off' }; }
+      if (!isBurstOn(c)) { burstAtMs = -99999; hideBurst(); }
       bindListeners();
       ensureMounted();
       setCropCss(resolveRiseH(c));

@@ -73,7 +73,7 @@
   --dock-blur: blur(18px) saturate(1.10);
   --dock-width: clamp(380px, var(--ag-dock-user-width, 420px), 560px);
   --dock-pin-width: clamp(340px, min(var(--ag-dock-user-width, 400px), max(340px, 44vw)), 560px);
-  --rail-width: 48px;
+  --rail-width: 64px;
   --radius-group: 13px;
   --radius-control: 9px;
   --radius-pill: 999px;

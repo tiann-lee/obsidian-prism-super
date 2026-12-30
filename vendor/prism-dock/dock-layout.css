@@ -209,7 +209,7 @@
   color: var(--btn-primary-ink);
 }
 
-/* Right outer edge 48px icon rail (1px hairline divider in both themes, 6% neutral active glass, crisp neutral blade) */
+/* Right outer edge navigation rail (1px hairline divider in both themes, 6% neutral active glass, crisp neutral blade) */
 .dock-rail {
   grid-area: rail;
   position: relative;

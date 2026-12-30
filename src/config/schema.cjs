@@ -257,6 +257,7 @@ const CONFIG_SCHEMA = {
   ambientGlowCellSize: Object.freeze({ type: 'enum', values: Object.freeze(['6', '8', '9', '12', '15']), default: '9', dockOnly: true }),
   ambientGlowDensity: Object.freeze({ type: 'enum', values: Object.freeze(['0.4', '0.65', '0.85', '1']), default: '0.65', dockOnly: true }),
   ambientGlowSpeed: Object.freeze({ type: 'enum', values: Object.freeze(['0', '0.25', '0.5', '1', '1.5']), default: '0.5', dockOnly: true }),
+  ambientGlowClickBurst: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'on', coerceBoolToOnOff: true, dockOnly: true }),
   darkAura: Object.freeze({ type: 'enum', values: Object.freeze(['subtle', 'balanced', 'vivid']), default: 'subtle' }),
   thoughtView: Object.freeze({ type: 'enum', values: Object.freeze(['immersive', 'bilingual']), default: 'immersive' }),
   omniModule: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'on', coerceBoolToOnOff: true }),

@@ -2,7 +2,7 @@
 if (typeof module === 'object' && module.exports) module.exports = factory;
 else root.__agCsUiMain = factory;
 })(typeof globalThis !== 'undefined' ? globalThis : window, function (initialConfig) {
-const VERSION = '1.1.7-beta.3-superman.2';
+const VERSION = '1.1.7-beta.3-superman.3';
 const D = document, W = window, GT = globalThis, ST = setTimeout, CT = clearTimeout, O = Object, AF = Array.from, isA = Array.isArray, M = Math, mx = M.max, mn = M.min, rd = M.round, SJ = JSON.stringify, LS = typeof localStorage !== 'undefined' ? localStorage : null;
 const cT = (t) => { if (t) CT(t); return 0; }, dNow = () => Date.now(), pNow = () => performance.now();
 const isFn = (v) => typeof v === 'function', isS = (v) => typeof v === 'string', isO = (v) => !!(v && typeof v === 'object'), strNe = (v) => (isS(v) && v ? v : '');
@@ -78,7 +78,7 @@ const normPrismRim = (v) => { const s = isS(v) ? lcw(v.trim()) : ''; return s ==
 
 const normPerfMode = (v) => (v === 'eco' || v === 'performance' ? 'performance' : v === 'quality' ? 'quality' : 'balanced');
 
-const isOn = (v) => v === true || v === 'on', isOff = (v) => v === false || v === 'off', toOnOff = (v) => (v ? 'on' : 'off');
+const isOn = (v) => v === true || v === 'on', isOff = (v) => v === false || v === 'off', isOffVal = (v) => v === false || v === 0 || (isS(v) && /^(?:off|false|0)$/i.test(v.trim())), toOnOff = (v) => (v ? 'on' : 'off');
 const normCfg = (rawCfg) => {
 const out = { ...rawCfg };
 out.palette === 'claude' && (out.palette = 'warm');
@@ -98,7 +98,7 @@ BT_KEYS.forEach((k) => { out[k] = !isOff(out[k]); });
 [...ONOFF_STR_KEYS.slice(2, 4), K_SIF].forEach((k) => { out[k] = toOnOff(!isOff(out[k])); });
 out[K_PP] = normPeriodicPicker(out[K_PP]);
 out.composerPrismRim = normPrismRim(out.composerPrismRim);
-out.convTextColor = toOnOff(!isOff(out.convTextColor));
+out.convTextColor = toOnOff(!isOffVal(out.convTextColor));
 out.hostAccent = toOnOff(isOn(out.hostAccent));
 for (const s of spB('lightPreset:alabaster:crystal;darkAuraStyle:neon:prism;chatFontWeight:medium:standard;spinnerTone:camp:classic;thoughtTrigger:expand:preload;scrollBottomMotion:instant:smooth;thoughtView:bilingual:immersive;linkTarget:external:builtin;updateChannel:beta:stable;telemetryQuotaMode:both:compact;telemetryVialMode:bar:vial', ';')) { const [k, a, b] = spB(s, ':'); out[k] = out[k] === a ? a : b; }
 const rl = (x) => { const t = x !== 'auto' && isS(x) ? x.trim() : ''; return t && /^yue|cantonese/i.test(t) ? 'zh-CN' : t; }, rawLang = rl(out.language) || rl(out.lang);
@@ -118,7 +118,8 @@ K_PP in patch && (patch[K_PP] = normPeriodicPicker(patch[K_PP]));
 'composerPrismRim' in patch && (patch.composerPrismRim = normPrismRim(patch.composerPrismRim));
 BF_KEYS.forEach((k) => isS(patch[k]) && (patch[k] = patch[k] === 'on' || patch[k] === 'true'));
 BT_KEYS.forEach((k) => isS(patch[k]) && (patch[k] = patch[k] !== 'off' && patch[k] !== 'false'));
-[...ONOFF_STR_KEYS, K_SIF, 'convTextColor', 'hostAccent'].forEach((k) => typeof patch[k] === 'boolean' && (patch[k] = toOnOff(patch[k])));
+'convTextColor' in patch && (patch.convTextColor = toOnOff(!isOffVal(patch.convTextColor)));
+[...ONOFF_STR_KEYS, K_SIF, 'hostAccent'].forEach((k) => typeof patch[k] === 'boolean' && (patch[k] = toOnOff(patch[k])));
 return patch;
 };
 

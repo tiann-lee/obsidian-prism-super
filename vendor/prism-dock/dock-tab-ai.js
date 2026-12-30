@@ -225,7 +225,8 @@ function render(ct,x){
     }});
     thDiagEl=E('div','dock-slot','',{'data-dock-section':'ai-thought-diagnose',hidden:!thDiag});
     if(thDiag)paintDiag();
-    const maintBar=E('div','dock-row is-stacked','',{'data-dock-section':'ai-thought-cache','data-field-id':'thoughtCache'},[thCacheEl,E('div','dock-btn-row',[clrThBtn,diagBtn]),thDiagEl]);
+    const maintTitle=t('aiMaint')==='aiMaint'?t('aiClearCache'):t('aiMaint');
+    const maintBar=E('details','dock-fold','',{'data-dock-fold':'ai-thought-maint','data-dock-section':'ai-thought-cache','data-field-id':'thoughtCache'},[E('summary','dock-fold-summary',[E('span','',maintTitle),E('span','prism-fold-chevron','\u25be',{'aria-hidden':'true'})]),E('div','dock-fold-body',[thCacheEl,E('div','dock-btn-row',[clrThBtn,diagBtn]),thDiagEl])]);
     const ttB=E('div','dock-subblock','',{'data-dock-feature':'thought'},[
       seg('thoughtTranslate','dock.ai.thoughtTranslator','dock-row-title','off:dock.common.off machine:dock.ai.machine ai:dock.ai.aiMode',m,(nx)=>{
         deg.thought=0;if(nx==='ai'&&!avail().length){openBind('thought');return rFeat();}
@@ -275,8 +276,7 @@ function render(ct,x){
       },(e)=>{if(!stale()){clrSgBtn.disabled=false;sErr(x,e||{code:'bridge_offline'});}});
     }});
     const sgExtras=[
-      E('div','dock-row is-stacked','',{'data-field-id':'ttlMinutes','data-prism-control':'ttlMinutes'},[E('span','dock-row-label',t('aiSugTtl')),sgTtlSel]),
-      E('div','dock-ai-meta-bar',[sgCacheEl,clrSgBtn]),
+      E('details','dock-fold','',{'data-dock-fold':'ai-sug-maint','data-dock-section':'ai-sug-maint','data-field-id':'ttlMinutes'},[E('summary','dock-fold-summary',[E('span','',t('aiSugTtl')),E('span','prism-fold-chevron','\u25be',{'aria-hidden':'true'})]),E('div','dock-fold-body',[E('div','dock-row is-stacked','',{'data-field-id':'ttlMinutes','data-prism-control':'ttlMinutes'},[E('span','dock-row-label',t('aiSugTtl')),sgTtlSel]),E('div','dock-ai-meta-bar',[sgCacheEl,clrSgBtn])])]),
     ];
     const cfgPe=cfg.promptEnhancer,bdPe=st.bindings.promptEnhancer||{enabled:false,profileId:'',modelOverride:''};
     const peOn=(cfgPe==='on'||cfgPe===true||(cfgPe==null&&Boolean(bdPe.enabled)))&&bdPe.status!=='PAUSED_NEEDS_PROFILE';

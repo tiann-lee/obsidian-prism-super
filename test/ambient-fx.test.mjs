@@ -116,10 +116,17 @@ test('Ch33 ambientFx schema & SSOT: default is ascii, explicit aura is 0 B, dith
   assert.deepEqual([...CONFIG_SCHEMA.ambientGlowStyle.values], ['aura', 'ascii']);
   assert.equal(CONFIG_SCHEMA.ambientGlowStyle.default, 'ascii');
   assert.equal(CONFIG_SCHEMA.ambientGlowHeight.default, '0.2');
+  assert.equal(CONFIG_SCHEMA.ambientGlowClickBurst.default, 'on');
+  assert.deepEqual([...CONFIG_SCHEMA.ambientGlowClickBurst.values], ['on', 'off']);
   assert.equal('ambientGlowShape' in CONFIG_SCHEMA, false, 'dead ambientGlowShape key must be removed');
 
   const spec = ADDON_CHANNEL_SPECS.find((s) => s.id === 'ambientFx');
   assert.ok(spec);
+  assert.ok(spec.configKeys.includes('ambientGlowClickBurst'));
+  assert.notEqual(
+    spec.cfgSig({ ambientGlowStyle: 'ascii', ambientGlowClickBurst: 'on' }),
+    spec.cfgSig({ ambientGlowStyle: 'ascii', ambientGlowClickBurst: 'off' }),
+  );
   assert.equal(spec.files.length, 2);
   for (const rel of spec.files) {
     const abs = path.join(ROOT, rel);
@@ -278,14 +285,44 @@ test('Ch33 ambientFx ignores out-of-bounds / sidebar clicks and yields during ro
   ctrl.destroy();
 });
 
+test('Ch33 ambientFx respects ambientGlowClickBurst=off by suppressing clicks and clearing active burst', () => {
+  const { doc, win } = makeFakeDoc();
+  const shaderSrc = fs.readFileSync(path.join(ROOT, 'vendor/ambient-fx/ambient-fx-shader.js'), 'utf8');
+  const clientSrc = fs.readFileSync(path.join(ROOT, 'vendor/ambient-fx/ambient-fx-client.js'), 'utf8');
+  vm.runInNewContext(shaderSrc, win);
+  vm.runInNewContext(clientSrc, win);
+  win.requestAnimationFrame = () => 1;
+
+  const ctrl = win.__agPrismAmbientFxFactory.createAmbientFxController({ window: win, document: doc, disableWorker: true });
+  ctrl.sync({ ambientGlowStyle: 'ascii', ambientGlowClickBurst: 'on', ambientIntensity: '100', motionLevel: 'ultra' });
+
+  doc.emit('pointerdown', { clientX: 640, clientY: 120 });
+  win.performance.now = () => 1100;
+  ctrl.sync({ ambientGlowHeight: '0.2' });
+  assert.equal(ctrl.getDebugState().burstVisible, true, 'active burst should show when ambientGlowClickBurst=on');
+
+  ctrl.sync({ ambientGlowClickBurst: 'off' });
+  assert.equal(ctrl.getDebugState().burstVisible, false, 'disabling ambientGlowClickBurst must hide active burst immediately');
+
+  doc.emit('pointerdown', { clientX: 640, clientY: 120 });
+  win.performance.now = () => 1200;
+  ctrl.sync({ ambientGlowHeight: '0.2' });
+  assert.equal(ctrl.getDebugState().burstVisible, false, 'click must not start burst when ambientGlowClickBurst=off');
+  ctrl.destroy();
+});
+
 test('Ch33 ambientFx 12-locale dictionary completeness', () => {
-  const keys = ['appAmbientGlowStyle', 'ao.glowAura', 'appAmbientGlowColor', 'appAmbientGlowHex', 'appAmbientGlowHeight', 'appAmbientGlowCell', 'appAmbientGlowDensity', 'appAmbientGlowSpeed', 'ao.glowViolet', 'ao.glowAtmosphere'];
+  const keys = ['appAmbientGlowStyle', 'ao.glowAura', 'appAmbientGlowColor', 'appAmbientGlowHex', 'appAmbientGlowHeight', 'appAmbientGlowCell', 'appAmbientGlowDensity', 'appAmbientGlowSpeed', 'ao.glowViolet', 'ao.glowAtmosphere', 'appAmbientGlowBurst', 'appAmbientGlowBurstDesc'];
   const cjk = require(path.join(ROOT, 'vendor/prism-dock/dock-i18n-v3-cjk.js'));
   const lat = require(path.join(ROOT, 'vendor/prism-dock/dock-i18n-v3-latin.js'));
+  const CJK_RE = /[\u3400-\u9FFF\uF900-\uFAFF]/;
   for (const loc of ['zh-CN', 'zh-TW', 'ja', 'ko']) {
     for (const k of keys) assert.ok(cjk.packs[loc]?.[k], `Missing ${loc}.${k}`);
   }
   for (const loc of ['en', 'es', 'fr', 'de', 'tr', 'vi', 'pt-BR', 'ru']) {
-    for (const k of keys) assert.ok(lat.packs[loc]?.[k], `Missing ${loc}.${k}`);
+    for (const k of keys) {
+      assert.ok(lat.packs[loc]?.[k], `Missing ${loc}.${k}`);
+      assert.equal(CJK_RE.test(lat.packs[loc][k]), false, `CJK leak in ${loc}.${k}`);
+    }
   }
 });

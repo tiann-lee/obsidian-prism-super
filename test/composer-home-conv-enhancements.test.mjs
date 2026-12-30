@@ -105,6 +105,14 @@ test('style.css defines rules for composerRadius, prism-rim accent, homeUsagePan
   assert.equal(css.includes('li::marker{color:'), false, 'convTextColor must NOT add extra heading/bold/marker accent tinting');
   assert.match(css, /:not\(\[data-ag-cs-host-accent="on"\]\)/);
   assert.match(css, /&\[data-ag-cs-host-accent="on"\]\{/);
+  // accentTone link overrides must also yield when convTextColor is off or hostAccent is on
+  assert.equal(/&\[data-ag-cs-accent="(?:cobalt|iris|amber|mono)"\],&\[data-ag-cs-accent="(?:cobalt|iris|amber|mono)"\]>body\{[^}]*--link:/.test(css), false, 'bare accentTone rules must not override --link unconditionally');
+  const gatedLinks = css.match(/&\[data-ag-cs-accent\]:not\(\[data-ag-cs-accent="follow"\]\):not\(\[data-ag-cs-host-accent="on"\]\)\[data-ag-cs-conv-text-color="on"\]\{--link:color-mix\(in srgb,var\(--ag-cs-accent\) \d+%,#(?:FFF|000)\)!important\}/g) || [];
+  assert.equal(gatedLinks.length, 2, 'both dark and light accentTone --link overrides must be gated by hostAccent!=on and convTextColor=on');
+  const uiSrc = fs.readFileSync(path.join(ROOT, 'ui-runtime.js'), 'utf8');
+  assert.match(uiSrc, /isOffVal\s*=\s*\(v\)\s*=>\s*v\s*===\s*false\s*\|\|\s*v\s*===\s*0/);
+  assert.match(uiSrc, /out\.convTextColor\s*=\s*toOnOff\(!isOffVal\(out\.convTextColor\)\)/);
+  assert.match(uiSrc, /'convTextColor' in patch && \(patch\.convTextColor = toOnOff\(!isOffVal\(patch\.convTextColor\)\)\)/);
   const cfCss = fs.readFileSync(path.join(ROOT, 'vendor/codex-flow/codex-flow-styles.js'), 'utf8');
   assert.match(cfCss, /\[data-ag-cs-codex-flow="on"\]\[data-ag-cs-conv-text-color="on"\]/);
   const idCss = fs.readFileSync(path.join(ROOT, 'vendor/inline-diff/inline-diff-styles.js'), 'utf8');

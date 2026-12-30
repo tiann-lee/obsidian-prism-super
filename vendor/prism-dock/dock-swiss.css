@@ -125,7 +125,7 @@
 
 .prism-dock[data-active-tab="wallpaper"], :host([data-theme="light"]) .prism-dock[data-active-tab="wallpaper"] { --dock-bg:var(--swiss-canvas); --dock-solid:var(--swiss-canvas); --group-bg:transparent; }
 
-/* Architectural L-Shell Frame (Top Header + Search + 48px Rail) */
+/* Architectural L-Shell Frame (Top Header + Search + Labeled Rail) */
 .prism-dock { background:var(--swiss-canvas); border-top-left-radius:10px; }
 .prism-dock::before { right:0; height:1.5px; z-index:20; }
 .dock-head { background:var(--swiss-shell); grid-template-rows:34px 30px; gap:6px; padding:10px 16px 9px; border-bottom:1px solid var(--swiss-seam); }
@@ -141,16 +141,21 @@
 .modified-pill { height:20px; padding:0 5px; border-radius:4px; background:0 0; border:0; color:var(--ink-muted); font-family:var(--font-mono); font-size:11px; font-variant-numeric:tabular-nums; }
 .modified-pill:hover, .modified-pill.is-active { background:var(--swiss-qpill); color:var(--ink-primary); }
 
-/* Right 48px icon rail: 0 boxes, outer-edge razor needle + FLIP flyer */
-.dock-rail { background:var(--swiss-shell); border-left:1px solid var(--swiss-seam); padding:12px 0 10px; }
-.rail-top-group { gap:4px; }
-.rail-btn { width:48px; height:44px; border-radius:0; background:0 0; color:var(--ink-muted); transition:color var(--sw-df) ease,transform var(--sw-df) var(--sw-esm); }
+/* Right labeled navigation rail: core / optional divider, crisp outer-edge razor needle + FLIP flyer */
+.dock-rail { background:var(--swiss-shell); border-left:1px solid var(--swiss-seam); padding:10px 0; justify-content:flex-start; gap:0; }
+.rail-top-group, .rail-ext-group { display:flex; flex-direction:column; align-items:center; gap:2px; width:100%; }
+.rail-bottom-group { margin-top:auto; }
+.rail-sep { width:28px; height:1px; margin:8px auto; background:var(--swiss-seam); flex:0 0 auto; }
+.rail-btn { width:var(--rail-width); height:auto; min-height:50px; padding:7px 4px 6px; border-radius:0; background:0 0; color:var(--ink-muted); flex-direction:column; gap:3px; transition:color var(--sw-df) ease,transform var(--sw-df) var(--sw-esm); }
+.rail-label { font-size:10px; font-weight:500; line-height:1.15; max-width:calc(var(--rail-width) - 8px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; letter-spacing:.01em; text-align:center; pointer-events:none; }
+.prism-dock:not([data-lang^="zh"]):not([data-lang="ko"]) .rail-label { font-size:9.5px; white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:break-word; }
 .rail-btn:hover { background:0 0; color:var(--ink-primary); }
 .rail-btn.is-active, :host([data-theme="light"]) .rail-btn.is-active { background:0 0; box-shadow:none; color:var(--ink-primary); }
-.rail-btn.is-active::before { left:auto; right:0; top:50%; bottom:auto; width:2.5px; height:22px; transform:translateY(-50%); border-radius:0; background:var(--swiss-cursor); }
+.rail-btn.is-active .rail-label { font-weight:600; }
+.rail-btn.is-active::before { left:auto; right:0; top:50%; bottom:auto; width:2.5px; height:26px; transform:translateY(-50%); border-radius:0; background:var(--swiss-cursor); }
 .rail-btn.is-active.is-needle-flying::before { opacity:0; }
-.swiss-rail-needle-fly { position:absolute; right:0; width:2.5px; height:22px; background:var(--swiss-cursor); pointer-events:none; z-index:6; will-change:transform; }
-.rail-btn.is-add-btn { width:48px; height:40px; border-radius:0; }
+.swiss-rail-needle-fly { position:absolute; right:0; width:2.5px; height:26px; background:var(--swiss-cursor); pointer-events:none; z-index:6; will-change:transform; }
+.rail-btn.is-add-btn { width:var(--rail-width); height:40px; min-height:40px; padding:0; border-radius:0; }
 .rail-btn.is-add-btn:hover { background:0 0; }
 
 /* Continuous Matte Canvas, Unified 16px Gutter & Soft-Bound Grouping (Max 1 Surface Layer) */
@@ -322,7 +327,20 @@
 .dock-tab-ai .dock-subblock { background:var(--sw-surf); border:1px solid var(--sw-surf-bd); border-radius:8px; padding:13px 14px; gap:12px; }
 .dock-tab-ai .dock-subblock:first-child { padding-top:13px; border-top:1px solid var(--sw-surf-bd); }
 .dock-binding-box { background:0 0; border:0; border-top:1px solid var(--sw-sep); border-radius:0; padding:10px 0 0; margin-top:2px; }
-.dock-card .dock-fold, .dock-binding-box .dock-fold { background:0 0; border:0; border-top:1px solid var(--sw-sep); border-radius:0; padding:9px 0 2px; }
+.dock-card .dock-fold, .dock-binding-box .dock-fold { background:0 0; border:0; border-top:1px solid var(--sw-sep); border-radius:0; padding:8px 0 2px; }
+.dock-group .dock-fold { background:0 0; border:0; border-top:1px solid var(--sw-sep); border-radius:0; padding:8px 0 2px; }
+.dock-card:is([data-dock-section="network-proxy"],[data-dock-section="storage-advanced-card"],[data-dock-section="engine-advanced"]) { padding:2px 15px; }
+.dock-card:is([data-dock-section="network-proxy"],[data-dock-section="storage-advanced-card"],[data-dock-section="engine-advanced"]) > .dock-fold { border-top:0; padding:8px 0; }
+.dock-fold > .dock-fold-summary { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:28px; padding:2px 0; font-size:12.5px; font-weight:500; color:var(--ink-secondary); list-style:none; cursor:pointer; transition:color var(--sw-df) ease; }
+.dock-fold > .dock-fold-summary:hover { color:var(--ink-primary); }
+.dock-fold[open] > .dock-fold-summary { color:var(--ink-primary); font-weight:600; }
+.dock-fold > .dock-fold-summary .dock-card-title { font-size:12.5px; font-weight:inherit; letter-spacing:0; color:inherit; }
+.dock-fold > .dock-fold-summary .swiss-drawer-right { flex-shrink:0; max-width:none; }
+.dock-fold > .dock-fold-summary .prism-fold-chevron { display:inline-block; font-size:11px; line-height:1; color:var(--ink-muted); transform:scaleY(1); transition:transform var(--sw-dd) var(--sw-esm),color var(--sw-df) ease; }
+.dock-fold[open] > .dock-fold-summary .prism-fold-chevron { transform:scaleY(-1); color:var(--ink-primary); }
+[data-dock-section="about-version"] .dock-card-title { white-space:nowrap; flex-shrink:0; font-size:12px; letter-spacing:.03em; }
+[data-dock-section="about-version"] .dock-row { gap:10px; }
+[data-dock-section="host-appearance-shortcut"] { gap:8px; padding-top:2px; }
 
 .dock-module-list { gap:8px; }
 .dock-mod-card { padding:12px 13px; border-radius:8px; background:var(--sw-surf); border:1px solid var(--sw-surf-bd); gap:10px; }

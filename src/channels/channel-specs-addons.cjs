@@ -72,7 +72,7 @@ const ADDON_CHANNEL_SPECS = Object.freeze([
     tier: 'runtime',
     topLevelPack: true,
     label: 'Ambient Glow FX (Gradient ASCII)',
-    configKeys: ['ambientGlowStyle', 'ambientGlowColor', 'ambientGlowCustomHex', 'ambientGlowHeight', 'ambientGlowCellSize', 'ambientGlowDensity', 'ambientGlowSpeed', 'ambientIntensity', 'motionLevel'],
+    configKeys: ['ambientGlowStyle', 'ambientGlowColor', 'ambientGlowCustomHex', 'ambientGlowHeight', 'ambientGlowCellSize', 'ambientGlowDensity', 'ambientGlowSpeed', 'ambientGlowClickBurst', 'ambientIntensity', 'motionLevel'],
     files: [
       'vendor/ambient-fx/ambient-fx-shader.js',
       'vendor/ambient-fx/ambient-fx-client.js',
@@ -95,7 +95,7 @@ const ADDON_CHANNEL_SPECS = Object.freeze([
     },
     defaultShouldEnable: (cfg) => (cfg?.ambientGlowStyle ?? 'ascii') === 'ascii' && String(cfg?.ambientIntensity ?? '100') !== '0' && cfg?.motionLevel !== 'off',
     cfgSig: (cfg) => ((cfg?.ambientGlowStyle ?? 'ascii') === 'ascii' && String(cfg?.ambientIntensity ?? '100') !== '0' && cfg?.motionLevel !== 'off'
-      ? `on:${cfg.ambientGlowStyle ?? 'ascii'}:${cfg.ambientGlowColor || 'auto'}:${cfg.ambientGlowCustomHex || '#7c3aed'}:${cfg.ambientGlowHeight || '0.2'}:${cfg.ambientGlowCellSize || '9'}:${cfg.ambientGlowDensity || '0.65'}:${cfg.ambientGlowSpeed || '0.5'}:${cfg.ambientIntensity || '100'}`
+      ? `on:${cfg.ambientGlowStyle ?? 'ascii'}:${cfg.ambientGlowColor || 'auto'}:${cfg.ambientGlowCustomHex || '#7c3aed'}:${cfg.ambientGlowHeight || '0.2'}:${cfg.ambientGlowCellSize || '9'}:${cfg.ambientGlowDensity || '0.65'}:${cfg.ambientGlowSpeed || '0.5'}:${cfg.ambientGlowClickBurst === 'off' || cfg.ambientGlowClickBurst === false ? 'off' : 'on'}:${cfg.ambientIntensity || '100'}`
       : 'off'),
   }),
 ]);

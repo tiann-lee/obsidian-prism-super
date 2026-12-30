@@ -85,14 +85,20 @@ function renderWorkspace(ct,c){
   oRb=mkRb(K_ORD,rawOrd,()=>applyOrd('',[...ORDS]));
   drawOrd();
   const ordRow=stkR(K_ORD,'wsTelCardOrder','wsTelCardOrderDesc',oRb,ordList);
+  const tFineFold=M('details',{class:'dock-fold','data-dock-fold':'telemetry-fine','data-dock-section':'telemetry-fine','data-testid':'prism-ws-telemetry-fine-fold'},[
+    M('summary',{class:'dock-fold-summary'},[M('span',{text:tr(c,'wsTelFine')==='wsTelFine'?tr(c,'wsTelMetrics'):tr(c,'wsTelFine')}),M('span',{class:'prism-fold-chevron',text:'\u25be','aria-hidden':'true'})]),
+    M('div',{class:'dock-fold-body'},[
+      swR(c,'telemetryPassiveQuotaOnly','wsTelPassiveQuota',rB(cfg,'telemetryPassiveQuotaOnly',false),0,()=>{syTel(c);},0,tr(c,'wsTelPassiveQuotaDesc')),
+      swR(c,'telemetrySpeedCard','wsTelSpeedCard',rB(cfg,'telemetrySpeedCard',false),0,()=>{syTel(c);},0,tr(c,'wsTelSpeedCardDesc')),
+      mRow,
+      ordRow,
+      rSl(c,'telemetry-ext'),
+    ]),
+  ]);
   const tSub=subP(c,'telemetry',tV==='off',[
     segR(c,'telemetryQuotaMode','wsTelQuota',[['compact','wsCompact'],['both','wsBoth']],curQ,(v)=>{curQ=v==='both'?'both':'compact';if(!curM.length)syPills(dMets(curQ));syTel(c);}),
     segR(c,'telemetryVialMode','wsTelVialMode',[['vial','wsVialModeVial'],['bar','wsVialModeBar']],cfg.telemetryVialMode==='bar'?'bar':'vial',()=>{syTel(c);}),
-    swR(c,'telemetryPassiveQuotaOnly','wsTelPassiveQuota',rB(cfg,'telemetryPassiveQuotaOnly',false),0,()=>{syTel(c);},0,tr(c,'wsTelPassiveQuotaDesc')),
-    swR(c,'telemetrySpeedCard','wsTelSpeedCard',rB(cfg,'telemetrySpeedCard',false),0,()=>{syTel(c);},0,tr(c,'wsTelSpeedCardDesc')),
-    mRow,
-    ordRow,
-    rSl(c,'telemetry-ext'),
+    tFineFold,
   ]);
   const cgOn=rOO(cfg,'contextGuard','off')==='on';
   const ctRaw=cfg.compactThreshold===false?'off':S(cfg.compactThreshold??'').trim().toLowerCase(),ctVal=CT_OPTS.includes(ctRaw)?ctRaw:'80';

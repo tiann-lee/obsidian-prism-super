@@ -1400,7 +1400,10 @@ test('10. Ch20 v3 11-locale dictionary parity, normalizeDockLocale/nLang vi & pt
   vm.runInContext(latinV3Src, v3Ctx, { filename: latinV3Path });
   const v3Packs = v3Box.__agPrismDockI18n?.packs || {};
   const v3Keys = Object.keys(v3Packs.en || {}).sort();
-  assert.equal(v3Keys.length, 109, 'v3 packs must expose 109 keys');
+  assert.equal(v3Keys.length, 125, 'v3 packs must expose 125 keys');
+  for (const simplifyKey of ['appGlowDetail', 'wsTelFine', 'aiMaint', 'sysAdvStorage']) {
+    assert.ok(v3Keys.includes(simplifyKey), `v3 packs missing simplified settings key: ${simplifyKey}`);
+  }
   assert.ok(v3Keys.includes('sysHostLocNativeYield'), 'v3 packs must include sysHostLocNativeYield');
   for (const borealisKey of ['appThemeBorealis', 'appBorealisHomePreset', 'ao.borealisTerracotta', 'ao.borealisPorcelain', 'ao.borealisLilacMint', 'ao.borealisDeepNight', 'tabThemes', 'themesExtHint', 'wpUnsupportedTitle', 'wpUnsupportedDesc', 'wpUnsupportedCta', 'masUnsupportedTitle', 'masUnsupportedDesc', 'modThemeUnsupported']) {
     assert.ok(v3Keys.includes(borealisKey), `v3 packs missing Borealis key: ${borealisKey}`);

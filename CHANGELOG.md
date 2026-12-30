@@ -5,6 +5,28 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 本项目遵循语义化版本（SemVer）规范，记录各正式版本的新增功能、架构变更、安全加固与缺陷修复。
 
+## [1.1.7-beta.3-superman.3] - 2026-12-30
+
+### English Summary
+- **Prism Dock Settings Simplification & Labeled Rail**:
+  - Upgraded the right navigation rail to `64px` (`--rail-width`) with persistent icon + short label pairs, a divider separating core (`appearance`, `themes`, `workspace`, `system`) from optional modules (`wallpaper`, `mascot`, `ai`), unified `TABS` as single ordering source for rail DOM, `1–7` shortcuts, and slide direction (`dir`), dynamic tooltip offset from `rail.offsetWidth`, and 2-line centered wrapping for non-`zh`/`ko` labels.
+  - **Appearance**: Promoted `scenePreset` to `01 / Core Appearance` alongside theme mode, host zoom, and ambient intensity; tucked glow style & 6 ASCII sub-params into the collapsed `Glow Tuning` drawer (`appGlowDetail`), default-collapsed `02 / Chat & Composer`, and moved `hostAccent` / `convTextColor` into `05 / Motion & Performance`.
+  - **Workspace, AI & System**: Collapsed telemetry fine-tuning (`telemetryPassiveQuotaOnly`, `telemetrySpeedCard`, metric pills, card order) into `Metrics & Order` (`wsTelFine`); collapsed thought cache/diagnostics into `Cache & Diagnostics` (`aiMaint`) and suggester TTL/cache into `aiSugTtl`; merged native appearance/settings buttons into the Language card, collapsed `GOMEMLIMIT` / storage details / snapshots into `Memory Cap & Snapshots` (`sysAdvStorage`, preserving dual auto-expand on `HOST_BUSY`), unified all System General fold chevrons & typography, kept `About Obsidian Prism` single-line, removed the duplicate native settings row in About, and fixed the `sys-host-settings` search anchor (`data-field-id="host-bridge-open-settings"`).
+  - **12-Locale Copy Cleanup**: Removed technical jargon (`GOMEMLIMIT`, `--primary`, `--link`, `/compact`, `Language Server`, `LS`, `EVA`, in-memory host quota) across all 12 locales (759 keys, 0 CJK leaks), shortened `Modules` / `General`, updated `sysHostLocNativeYield` direction wording (`above` → `below`), and fixed two French typos (`Apparence native`, `restaurés`).
+- **Ambient ASCII Click Burst Toggle & `convTextColor` Fix**:
+  - Added `ambientGlowClickBurst` (`on`/`off`, default `on`) across `schema.cjs`, `config.example.json`, `channel-specs-addons.cjs`, `dock-store.js`, `dock-tab-appearance.js`, `ambient-fx-client.js`, and 12 locales; resets transient burst state when disabled.
+  - Refined `convTextColor` off-value coercion (`isOffVal` in `ui-runtime.js`) and scoped `--link` overrides under `&:not([data-ag-cs-host-accent="on"])[data-ag-cs-conv-text-color="on"]` in `style.css`.
+
+### 中文更新摘要
+- **Prism Dock 设置精简与图文分区导航**：
+  - 右侧导航栏升级为 `64px`（复用 `--rail-width`）常驻「图标 + 短文字标签」，以细分隔线区分核心 4 项（外观 / 主题 / 工作区 / 系统）与可选扩展（壁纸 / 桌宠 / AI）；统一 `TABS` 为导航顺序、`1–7` 快捷键与滑入方向 `dir` 的单一真相源，Tooltip 偏移动态读取 `rail.offsetWidth`，非 `zh`/`ko` 长标签支持居中 2 行优雅折行。
+  - **外观**：将「场景预设」前置至 `01 / 核心外观`，首屏精简为 4 项高频决策（预设 / 明暗 / 缩放 / 微光强度）；微光样式与 6 项 ASCII 细参收进「微光细调」折叠抽屉（`appGlowDetail`），`02 / 对话与输入外观` 改为默认收起，「保留原主题强调色 / 接管对话文字颜色」后移至 `05 / 动效与性能`。
+  - **工作区 / AI / 系统**：`状态与额度` 细调项（被动读额度 / 速率小窗 / 8 指标胶囊 / 卡片排序）收进「指标与排序」折叠区（`wsTelFine`）；AI 思考缓存与一键诊断收进「缓存与诊断」（`aiMaint`），建议 TTL 与清缓存收进 `aiSugTtl`；系统页合并原版外观/设置入口至语言卡片，低频运维项（内存上限 / 存储明细 / 离线脚本 / 配置快照）收进「内存上限与快照」（`sysAdvStorage`，保留 `HOST_BUSY` 双层自动展开），统一 3 个折叠条箭头与字重，「关于 Obsidian Prism」单行对齐并移除重复设置行，补回 `data-field-id="host-bridge-open-settings"` 修复搜索直达。
+  - **12 语种文案精简与去术语**：同步清理 12 语种共 759 键中的 `GOMEMLIMIT`、`--primary`、`--link`、`/compact`、`Language Server`、`LS`、`EVA` 与「宿主内存态额度」等工程术语（0 残留、0 CJK 泄漏）；精简「模块 / 通用」标签，修正 `sysHostLocNativeYield` 方向文案（上方 → 下方），并修复法语两处拼写（`Apparence native`、`restaurés`）。
+- **ASCII 微光点击扩散开关与 `convTextColor` 修复**：
+  - 全链路新增 `ambientGlowClickBurst` 开关（默认 `on`），关闭时干净回收瞬态波纹状态，同步更新 `schema.cjs`、`config.example.json`、`channel-specs-addons.cjs`、`dock-store.js`、`ambient-fx-client.js` 与 12 语种词典。
+  - 优化 `ui-runtime.js` 中 `convTextColor` 的关闭值解析（`isOffVal`），并在 `style.css` 中将 `--link` 覆盖严格收束至 `&:not([data-ag-cs-host-accent="on"])[data-ag-cs-conv-text-color="on"]`。
+
 ## [1.1.7-beta.3-superman.2] - 2026-12-30
 
 ### English Summary

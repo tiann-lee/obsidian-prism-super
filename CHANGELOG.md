@@ -5,6 +5,24 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 本项目遵循语义化版本（SemVer）规范，记录各正式版本的新增功能、架构变更、安全加固与缺陷修复。
 
+## [1.1.7-beta.3-superman.2] - 2026-12-30
+
+### English Summary
+- **Conversation Switching Performance Optimization**:
+  - `third-party-guard.js` & `third-party-compat.cjs`: Added `querySelector()` fast-pruning in `matchProv` / `matchProvider`, narrowed `syncThirdPartyMutex()` to probe only `agy-claude-style` (from 33+ providers down to 1, slashing single-switch `document.querySelectorAll` calls from `1,239` to `235` / `-81%`), and lazily evaluated `m.target.closest(...)` inside `stampForeignMutation()`.
+  - `vendor/ambient-fx/ambient-fx-client.js`: Fixed `onPtrDown` firing a 2.15s full-screen 2D Canvas `fillText` burst on sidebar / out-of-bounds clicks, paused `tick()` drawing during active route transitions (`domBus.isTransitionGuarded()`), and added `fastKey` steady-state caching in `postWorkerDraw`.
+  - `ui-runtime.js`: Triggered `beginRouteTransition(280)` immediately on sidebar row `click`, deferred `syncHostTurbo` / `syncOffscreenRunningIo` to the 140ms post-switch callback during `dhw`, and stopped bulk conversation DOM mounts from tripping `dirtyFlags.g` (reducing `raf2Ms` from `606.5 ms` to `293.2 ms` / `-51.7%` and peak LoAF from `530.7 ms` to `274.3 ms`).
+- **Ch33 `ambientFx` Gradient ASCII Glow** (`849ce034`): Added Ch33 Gradient ASCII glow (default `ascii`), off-thread WebGL2 Worker rendering with 12-locale Dock settings, fallback canvas sizing fixes, wrapper transparency decoupling, and `Performance Fitness 9` gate.
+- **Probe & CSS Hygiene** (`37b1aa73`): Flushed probe JSON via `process.exitCode`, removed `.divide-y > *` wildcard rule, and aligned 3 test assertions.
+
+### 中文更新摘要
+- **切换对话页系统性性能优化**：
+  - `third-party-guard.js` 与 `third-party-compat.cjs`：`matchProv` / `matchProvider` 先走 `querySelector` 快速剪枝；`syncThirdPartyMutex()` 仅检测 `agy-claude-style` 单条规则（从 33+ 条全量扫描降为 1 条，单次切换 `document.querySelectorAll` 从 `1,239` 次降至 `235` 次 / **-81%**）；`stampForeignMutation()` 将 `closest()` 延后至确有带子元素的新增非外部节点时执行。
+  - `vendor/ambient-fx/ambient-fx-client.js`：修复 `onPtrDown` 在侧边栏/容器外误触发 2.15s 全屏 2D Canvas 字符爆发的问题；路由切换期间（`isTransitionGuarded()`）暂缓绘制并在完成后自动恢复；为 `postWorkerDraw` 增加 `fastKey` 缓存跳过稳态重复分配。
+  - `ui-runtime.js`：点击侧边栏对话行首帧立即调用 `beginRouteTransition(280)`；`dhw` 切换帧内延后 `syncHostTurbo` / `syncOffscreenRunningIo` 至 140ms 回调；对话容器批量挂载不再误置 `dirtyFlags.g`（实测 `raf2Ms` 从 `606.5 ms` 降至 `293.2 ms` / **-51.7%**，主帧 LoAF 从 `530.7 ms` 降至 `274.3 ms`）。
+- **Ch33 `ambientFx` 渐变 ASCII 光晕**（`849ce034`）：新增 Ch33 渐变 ASCII 氛围光晕（默认 `ascii`）、OffscreenCanvas WebGL2 Worker 渲染与 12 语种 Dock 设置，修复 fallback 画布尺寸与背景层解耦，新增 `Performance Fitness 9` 门禁。
+- **探针与 CSS 清理**（`37b1aa73`）：探针 JSON 通过 `exitCode` 完整刷新输出，移除 `.divide-y > *` 通配规则并对齐 3 条测试断言。
+
 ## [1.1.7-beta.3-superman.1] - 2026-12-30
 
 ### English Summary

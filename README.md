@@ -8,10 +8,10 @@
 
 当前实机演示搭配 [**tiann-lee/cyberpunk-night-city**](https://github.com/tiann-lee/cyberpunk-night-city)（赛博朋克主题），同样推荐搭配 [**tiann-lee/superman-themes**](https://github.com/tiann-lee/superman-themes) 使用！
 
-[**更新日志**](./CHANGELOG.md) · [**版本发布 (Releases)**](https://github.com/tiann-lee/obsidian-prism-superman/releases) · [**配套赛博朋克主题**](https://github.com/tiann-lee/cyberpunk-night-city) · [**原版仓库 (`RMvdesi/obsidian-prism`)**](https://github.com/RMvdesi/obsidian-prism) · [**兼容矩阵**](./docs/host-compat/matrix.md)
+[**更新日志**](./CHANGELOG.md) · [**版本发布 (Releases)**](https://github.com/tiann-lee/obsidian-prism-super/releases) · [**配套赛博朋克主题**](https://github.com/tiann-lee/cyberpunk-night-city) · [**原版仓库 (`RMvdesi/obsidian-prism`)**](https://github.com/RMvdesi/obsidian-prism) · [**兼容矩阵**](./docs/host-compat/matrix.md)
 
 <p>
-  <a href="https://github.com/tiann-lee/obsidian-prism-superman/releases"><img src="https://img.shields.io/github/v/release/tiann-lee/obsidian-prism-superman?include_prereleases&style=flat-square&color=3186ff&label=Release" alt="Latest Release" /></a>
+  <a href="https://github.com/tiann-lee/obsidian-prism-super/releases"><img src="https://img.shields.io/github/v/release/tiann-lee/obsidian-prism-super?include_prereleases&style=flat-square&color=3186ff&label=Release" alt="Latest Release" /></a>
   <img src="https://img.shields.io/badge/Version-1.1.7--beta.3--superman.3-0f172a?style=flat-square" alt="Version 1.1.7-beta.3-superman.3" />
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20Universal%20%7C%20Linux-1e293b?style=flat-square" alt="Platform" />
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-2563eb?style=flat-square" alt="License: GPL-3.0" /></a>
@@ -123,7 +123,7 @@
 
 ### 方式一：独立安装包（推荐）
 
-前往 [**GitHub Releases**](https://github.com/tiann-lee/obsidian-prism-superman/releases) 下载对应平台安装包：
+前往 [**GitHub Releases**](https://github.com/tiann-lee/obsidian-prism-super/releases) 下载对应平台安装包：
 
 - **Windows (`x64`)**：`obsidian-prism-installer.exe`（免 Node.js 环境；如被杀软误报请改用方式二源码部署）
 - **macOS (`Universal`)**：`Obsidian-Prism-macOS-universal.dmg`（拖入 `/Applications` 后双击打开一次；若 Gatekeeper 拦截可执行 `xattr -cr "/Applications/Obsidian Prism.app"`）
@@ -134,8 +134,8 @@
 需要 **Node.js >= 22.0.0**（零第三方 `npm install` 依赖）：
 
 ```bash
-git clone -b custom https://github.com/tiann-lee/obsidian-prism-superman.git
-cd obsidian-prism-superman
+git clone -b custom https://github.com/tiann-lee/obsidian-prism-super.git
+cd obsidian-prism-super
 
 # 完整安装插件并启动常驻守护进程
 npm run install:plugin

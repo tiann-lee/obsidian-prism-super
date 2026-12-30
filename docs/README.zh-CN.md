@@ -8,10 +8,10 @@
 
 当前实机演示搭配 [**tiann-lee/cyberpunk-night-city**](https://github.com/tiann-lee/cyberpunk-night-city)（赛博朋克主题），同样推荐搭配 [**tiann-lee/superman-themes**](https://github.com/tiann-lee/superman-themes) 使用！
 
-[**主 README**](../README.md) · [**更新日志**](../CHANGELOG.md) · [**版本发布 (Releases)**](https://github.com/tiann-lee/obsidian-prism-superman/releases) · [**配套赛博朋克主题**](https://github.com/tiann-lee/cyberpunk-night-city) · [**原版仓库 (`RMvdesi/obsidian-prism`)**](https://github.com/RMvdesi/obsidian-prism) · [**兼容矩阵**](./host-compat/matrix.md)
+[**主 README**](../README.md) · [**更新日志**](../CHANGELOG.md) · [**版本发布 (Releases)**](https://github.com/tiann-lee/obsidian-prism-super/releases) · [**配套赛博朋克主题**](https://github.com/tiann-lee/cyberpunk-night-city) · [**原版仓库 (`RMvdesi/obsidian-prism`)**](https://github.com/RMvdesi/obsidian-prism) · [**兼容矩阵**](./host-compat/matrix.md)
 
 <p>
-  <a href="https://github.com/tiann-lee/obsidian-prism-superman/releases"><img src="https://img.shields.io/github/v/release/tiann-lee/obsidian-prism-superman?include_prereleases&style=flat-square&color=3186ff&label=Release" alt="Latest Release" /></a>
+  <a href="https://github.com/tiann-lee/obsidian-prism-super/releases"><img src="https://img.shields.io/github/v/release/tiann-lee/obsidian-prism-super?include_prereleases&style=flat-square&color=3186ff&label=Release" alt="Latest Release" /></a>
   <img src="https://img.shields.io/badge/Version-1.1.7--beta.3--superman.3-0f172a?style=flat-square" alt="Version 1.1.7-beta.3-superman.3" />
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20Universal%20%7C%20Linux-1e293b?style=flat-square" alt="Platform" />
   <a href="../LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-2563eb?style=flat-square" alt="License: GPL-3.0" /></a>

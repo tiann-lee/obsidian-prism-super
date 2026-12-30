@@ -52,8 +52,13 @@ function listTargets(port) {
   });
 }
 
-function pickWorkbenchTarget(targets) {
+function pickWorkbenchTarget(targets, match = '') {
   const pages = targets.filter((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+  if (match) {
+    const lower = match.toLowerCase();
+    const matched = pages.find((t) => `${t.title || ''}\n${t.url || ''}`.toLowerCase().includes(lower));
+    if (matched) return matched;
+  }
   return (
     pages.find((t) => /^http:\/\/127\.0\.0\.1:\d+\//.test(t.url || '') && !/devtools/i.test(t.title || '')) ||
     pages.find((t) => /Antigravity/i.test(t.title || '') && !/data:/i.test(t.url || '')) ||
@@ -132,7 +137,7 @@ function buildSelectorExpr(selector) {
 }
 
 function parseArgs(argv) {
-  const opts = { list: false, expr: '', file: '', selector: '', clipShot: '', pad: 24, scale: 2, port: 0 };
+  const opts = { list: false, expr: '', file: '', selector: '', clipShot: '', pad: 24, scale: 2, port: 0, match: '' };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--list') opts.list = true;
@@ -143,6 +148,7 @@ function parseArgs(argv) {
     else if (arg === '--pad' && argv[i + 1]) opts.pad = Math.max(0, Number(argv[++i]) || 0);
     else if (arg === '--scale' && argv[i + 1]) opts.scale = Math.max(1, Math.min(4, Number(argv[++i]) || 2));
     else if (arg === '--port' && argv[i + 1]) opts.port = Number(argv[++i]) || 0;
+    else if (arg === '--match' && argv[i + 1]) opts.match = argv[++i];
   }
   return opts;
 }
@@ -163,7 +169,7 @@ if (!expr.trim()) {
   process.exit(1);
 }
 
-const target = pickWorkbenchTarget(targets);
+const target = pickWorkbenchTarget(targets, opts.match);
 if (!target) {
   console.error(`No Antigravity workbench page found on CDP port ${port}. Run with --list to inspect targets.`);
   process.exit(1);

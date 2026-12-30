@@ -6,6 +6,7 @@ Judgement-call standards read during `/code-review`, complementing automated che
 
 - **Single accent-color helper.** Read theme accent keys, RGB values, rim stops, and composer vertical masks through `ripple-core.js` (`getThemeAccentKey`, `readThemeAccentRgb`, `buildAccentRimStops`, `computeRimVerticalMask`). Do not duplicate CSS-variable color parsing across modules.
 - **Transient inline styles must reset on teardown.** Any module that writes inline style properties (e.g., `maskImage`, `display`, custom properties) onto host or canvas elements must clear them in every hide, shrink, early-return, and teardown path.
+- **Gate replacement optical layers in Ch1 boot.** When a Ch2+ channel replaces a Ch1 optical layer (e.g., `ambientFx` replacing `conv-aura` / `ag-cs-brand-glow`), sync its suppression attribute in `ui-runtime.js` `applyRootAttrs()` so Ch1 never mounts or flashes the replaced layer before Ch2+ loads.
 
 ## Visual & Design Discipline
 

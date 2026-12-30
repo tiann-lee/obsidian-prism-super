@@ -338,6 +338,10 @@ const HOST_INTERACTION_SELECTORS = Object.freeze({
   externalPluginSubtreeMirrors: '[role="menu"],div[role="dialog"],.ces-ag-effort-row,.agy-overlay,.surface-glass,[data-testid="context-menu-popup"],[data-testid="context-menu-submenu-popup"]',
   conversationMessageSubtrees: '[data-testid="agent-response"],[data-testid="planner-response-text"],[data-testid="user-message"]',
   changedFilesCard: '[data-testid="changed-files-card"]',
+  // Ch33 ambientFx 挂载锚点契约（@host-compat）
+  ambientFxHomeTarget: '.agy-home',
+  ambientFxMainTarget: '[data-main-content-body]',
+  ambientFxConvFallback: '[data-testid="conversation-view"]',
 });
 
 module.exports = {

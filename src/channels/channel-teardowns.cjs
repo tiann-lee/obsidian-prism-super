@@ -14,6 +14,7 @@ const { MASCOT_BOND_REMOVE_EXPRESSION } = require('./builders-mascot-bond.cjs');
 const { THEME_PACK_REMOVE_EXPRESSION } = require('./builders-ch30.cjs');
 const { CONV_REORDER_REMOVE_EXPRESSION } = require('./builders-addons.cjs');
 const { HOLIDAY_SNOW_REMOVE_EXPRESSION } = require('./builder-holiday-snow.cjs');
+const { AMBIENT_FX_REMOVE_EXPRESSION } = require('./builder-ambient-fx.cjs');
 const {
   buildExternalPulseShadowCleanupSnippet,
   buildHiddenExternalRestoreSnippet,
@@ -756,6 +757,7 @@ const CHANNEL_TEARDOWN_MAP = Object.freeze({
   themePack: THEME_PACK_REMOVE_EXPRESSION,
   convReorder: CONV_REORDER_REMOVE_EXPRESSION,
   holidaySnow: HOLIDAY_SNOW_REMOVE_EXPRESSION,
+  ambientFx: AMBIENT_FX_REMOVE_EXPRESSION,
 });
 
 module.exports = {
@@ -791,5 +793,6 @@ module.exports = {
   THEME_PACK_REMOVE_EXPRESSION,
   CONV_REORDER_REMOVE_EXPRESSION,
   HOLIDAY_SNOW_REMOVE_EXPRESSION,
+  AMBIENT_FX_REMOVE_EXPRESSION,
   CHANNEL_TEARDOWN_MAP,
 };

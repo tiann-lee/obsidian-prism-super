@@ -1122,3 +1122,122 @@ test('Performance Fitness 8 (R2 Permanent Redlines): V8 .prop IC lock, 0 preserv
   const stubBytes = fs.statSync(stubPath).size;
   assert.ok(stubBytes < 4096, `periodic-picker-stub.js (${stubBytes} B) must stay strictly < 4096 B (ADR-008)`);
 });
+
+// ── 9: Worker 混淆安全门禁 + home-ripple-host Worker->main 回退缓冲尺寸回归锁 ──
+test('Performance Fitness 9: minifier-safe Worker sources (0 .toString() leak) and home-ripple-host fallback canvas sizing', () => {
+  // 9a) home-ripple-host: worker-webgl2 -> onFallbackDone() -> remountF() must size replacement canvas to pw x ph (never 300x150)
+  const hostSrc = fs.readFileSync(path.join(ROOT, 'home-ripple-host.js'), 'utf8');
+  const clock = makeClock(1000);
+  const docBus = makeBus();
+  const winBus = makeBus();
+  const doc = { hidden: false };
+  const html = makeFakeElement('html', doc);
+  html.setAttribute('data-ag-cs-conv-ripple', '1');
+  const body = makeFakeElement('body', doc);
+  const mainBody = makeFakeElement('div', doc, { w: 1200, h: 720 });
+  mainBody.setAttribute('data-main-content-body', '1');
+  const convView = makeFakeElement('div', doc, { w: 1200, h: 720 });
+  convView.setAttribute('data-testid', 'conversation-view');
+  mainBody.appendChild(convView);
+  body.appendChild(mainBody);
+  doc.documentElement = html;
+  doc.body = body;
+  doc.createElement = (t) => makeFakeElement(t, doc);
+  doc.querySelector = () => null;
+  doc.querySelectorAll = (sel) => (sel.includes('conversation-view') ? [convView] : []);
+  doc.addEventListener = (t, fn) => docBus.add(t, fn);
+  doc.removeEventListener = (t, fn) => docBus.remove(t, fn);
+
+  let savedFallback = null;
+  const mockWorker = {
+    getPerfMinGapMs: () => 0,
+    resolveRippleDpr: () => 1.25,
+    mountManagedField(cfg) {
+      savedFallback = cfg.onFallbackDone;
+      return { mode: 'worker-webgl2', resize() {}, draw() {}, needsDraw: () => false, busy: () => false, invalidate() {}, dispose() {}, getBufferSize: () => ({ width: 1200, height: 720 }) };
+    },
+  };
+  const mockCore = {
+    RIPPLE: { cellWidth: 7, cellHeight: 15, fontSize: 10 },
+    createWaveField: () => ({ active: () => false, advance() {}, disturb() {}, skimmer() {} }),
+    parseCssColorToRgb: () => [200, 200, 200],
+    createGlyphField: (cv, cols, rows) => {
+      cv._seenCols = cols;
+      cv._seenRows = rows;
+      return { mode: 'webgl2', resize() {}, draw() {}, needsDraw: () => false, busy: () => false, invalidate() {}, dispose() {} };
+    },
+  };
+  const sb = {
+    document: doc,
+    devicePixelRatio: 2,
+    performance: clock.performance,
+    requestAnimationFrame: clock.requestAnimationFrame,
+    cancelAnimationFrame: clock.cancelAnimationFrame,
+    setTimeout: clock.setTimeout,
+    clearTimeout: clock.clearTimeout,
+    ResizeObserver: class { observe() {} disconnect() {} },
+    MutationObserver: class { observe() {} disconnect() {} },
+    addEventListener: (t, fn) => winBus.add(t, fn),
+    removeEventListener: (t, fn) => winBus.remove(t, fn),
+    __agPrismRippleWorker: mockWorker,
+    Set, Map, Array, Object, Math, Number, String, Boolean, Date, Promise,
+  };
+  sb.window = sb;
+  sb.globalThis = sb;
+  vm.runInNewContext(hostSrc, sb);
+  const ctl = sb.__agPrismHomeRippleHost.createHomeRippleController({
+    rippleCore: mockCore,
+    isDestroyed: () => false,
+    isAllowed: () => true,
+    isGlowAllowed: () => false,
+    isConvAllowed: () => true,
+    getConvLevel: () => 'full',
+    isConvRunning: () => false,
+    isDarkTheme: () => true,
+    motionReduced: () => false,
+    setAttrIfChanged: (el, k, v) => el.setAttribute(k, v),
+  });
+  ctl.sync();
+  assert.equal(typeof savedFallback, 'function', 'mountManagedField must receive onFallbackDone');
+  const m = ctl.getMount();
+  assert.equal(m.field.mode, 'worker-webgl2');
+  savedFallback('init-timeout');
+  assert.equal(m.field.mode, 'webgl2');
+  assert.ok(m.canvas.width > 300 && m.canvas.height > 150, `Fallback canvas must be sized to pw x ph (got ${m.canvas.width}x${m.canvas.height})`);
+  assert.equal(m.canvas.width, Math.round(Math.ceil(1200 / 7) * 7 * 1.25));
+  assert.equal(m.canvas.height, Math.round(Math.ceil(720 / 15) * 15 * 1.25));
+  ctl.unmount();
+
+  // 9b) Minifier-safe Worker source builders: no .toString() splicing + minified VM init/paint smoke
+  const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\r\n]*/g, '');
+  const { minifySingleSource } = require(path.join(ROOT, 'src', 'compiler', 'js-string-pool.cjs'));
+  const rippleWorkerSrc = fs.readFileSync(path.join(ROOT, 'src', 'runtime', 'ripple-worker.js'), 'utf8');
+  assert.equal(/\.toString\s*\(/.test(stripComments(rippleWorkerSrc)), false, 'ripple-worker.js must not splice fn.toString() into Worker source');
+
+  const afxShaderSrc = fs.readFileSync(path.join(ROOT, 'vendor', 'ambient-fx', 'ambient-fx-shader.js'), 'utf8');
+  assert.equal(/\.toString\s*\(/.test(stripComments(afxShaderSrc)), false, 'ambient-fx-shader.js must not splice fn.toString() into Worker source');
+  const minSb = { Math, Array, Object, Number, String, Boolean, JSON, Float32Array };
+  minSb.window = minSb;
+  minSb.globalThis = minSb;
+  vm.runInNewContext(minifySingleSource(afxShaderSrc, { allowMemberProps: true }), minSb);
+  const wSrc = minSb.__agPrismAmbientFxShader.buildWorkerSource();
+  const wMsgs = [];
+  const fakeGl = createTrackingWebGL2().gl;
+  fakeGl.generateMipmap = () => {};
+  fakeGl.blendFunc = () => {};
+  fakeGl.enable = () => {};
+  fakeGl.ONE = 1;
+  fakeGl.ONE_MINUS_SRC_ALPHA = 2;
+  fakeGl.LINEAR_MIPMAP_LINEAR = 3;
+  const wSb = {
+    Math, Array, Object, Number, String, Boolean, JSON, Float32Array, Error,
+    OffscreenCanvas: class { getContext() { return { clearRect() {}, fillText() {}, font: '', fillStyle: '', textAlign: '', textBaseline: '' }; } },
+    postMessage: (msg) => wMsgs.push(msg),
+  };
+  wSb.self = wSb;
+  vm.runInNewContext(wSrc, wSb);
+  wSb.onmessage({ data: { type: 'init', canvas: { addEventListener() {}, getContext: () => fakeGl } } });
+  assert.equal(JSON.stringify(wMsgs), JSON.stringify([{ type: 'ready' }]), 'minified ambient-fx Worker init must emit ready with 0 ReferenceErrors');
+  wSb.onmessage({ data: { type: 'state', t: 0.4, state: { cw: 640, fullCh: 360, riseH: 0.2, cs: 9, dens: 0.5, spd: 0.5, amb: 1, red: false, px: 0, py: 0, bx: 0, by: 0, br: 0, bb: 0, ba: 0, cols: [[0,0,0],[1,1,1],[1,1,1],[1,1,1]] } } });
+  assert.ok(wMsgs.some((msg) => msg.type === 'painted'), 'minified ambient-fx Worker state must emit painted');
+});

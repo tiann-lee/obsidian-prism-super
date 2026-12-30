@@ -58,7 +58,7 @@
     const d = docOf();
     if (!d || isWpOn()) return null;
     const home = d.querySelector('.agy-home');
-    if (home) { const wf = fAll(), wg = gAll(); return wf || wg ? { mode: 'home', root: home, level: 'off', wf, wg } : null; }
+    if (home) { const wf = fAll(), wg = gAll() && gH('data-ag-cs-glow-style') !== 'ascii'; return wf || wg ? { mode: 'home', root: home, level: 'off', wf, wg } : null; }
     const lv = convLv();
     if (lv === 'off' || isCB(true) || !isF(d.querySelectorAll)) return null;
     const vs = Array.from(d.querySelectorAll('[data-testid="conversation-view"]')).filter((v) => !v.hidden && v.style?.display !== 'none' && v.style?.visibility !== 'hidden' && !v.closest?.('[data-testid="subagent-tab-conversation"]'));
@@ -221,7 +221,7 @@
     }
     const swG = () => setGc(swapCv(gc, GCLS, GTID, 1)), swF = () => setCv(swapCv(cv, RCLS));
     const lostG = () => onLost(0), lostF = () => onLost(1);
-    const setCvSz = (cols, rows, skip) => { if (!skip && !isW(fl)) { cv.width = pw; cv.height = ph; } cv.style.width = `${cols * CW}px`; cv.style.height = `${rows * CH}px`; };
+    const setCvSz = (cols, rows, skip, force) => { if (!skip && (force || !isW(fl))) { cv.width = pw; cv.height = ph; } cv.style.width = `${cols * CW}px`; cv.style.height = `${rows * CH}px`; };
     const resyncG = () => { if (hasDim()) { syncG(sw0, sh0); wake(true); } };
 
     function onLost(isF0) {
@@ -251,7 +251,7 @@
       setG(g); gLost = false; setV(gc, !hasG || !isNo(g));
     }
 
-    const remountF = () => { setF(mountField(...gridOf(), 0, 1)); tok = sampleTok(cv); cRect = null; updateCalm(); f1 = true; wake(true); return fl; };
+    const remountF = () => { setF(NOOP_F); setF(mountField(...gridOf(), 0, 1)); tok = sampleTok(cv); cRect = null; updateCalm(); f1 = true; wake(true); return fl; };
     function mountField(cols, rows, p2d, sw) {
       if (sw) swF();
       const pf = isPerf();
@@ -261,14 +261,14 @@
       if (cols > 0 && rows > 0 && wm?.mountManagedField && !p2d && !fWFail) {
         setCvSz(cols, rows, 1);
         f = wm.mountManagedField({
-          getCanvas: () => cv, swapCanvas: () => { swF(); setCvSz(cols, rows, 0); return cv; },
+          getCanvas: () => cv, swapCanvas: () => { swF(); setCvSz(cols, rows, 0, 1); return cv; },
           cols, rows, dpr: st.dpr || rDpr(), waves: wv, rippleCore: rc, doc: d, prefer2D: false, allowWorker: !fWFail, onContextLost: lostF,
           onFallbackDone: () => { fWFail = true; if (dead()) return null; T(() => fl?.dispose?.()); return remountF(); },
           onUpgradeReady: () => { if (!dead() && !fWFail && mOf(fl) === 'webgl2' && hasDim()) { T(() => fl.dispose?.()); remountF(); } },
         });
-        if (f && !isW(f)) setCvSz(cols, rows, 0);
+        if (f && !isW(f)) setCvSz(cols, rows, 0, 1);
       } else {
-        setCvSz(cols, rows, 0);
+        setCvSz(cols, rows, 0, 1);
         const mk = (u) => rc.createGlyphField(cv, cols, rows, wv, { prefer2D: !!u, onContextLost: lostF });
         f = mk(p2d);
         if (cols > 0 && rows > 0 && isNo(f) && !p2d && !pf) { T(() => f.dispose?.(true)); swF(); setCvSz(cols, rows, 0); f = mk(1); }
@@ -338,7 +338,7 @@
       lastPM = pm;
       if (w === sw0 && h === sh0 && dpr === st.dpr && !lostF && !pChg) {
         cRect = null;
-        if (shrunk || gLost || gNeedSwap || isLost(gc, gl) || (cv && pw > 0 && ph > 0 && !hasFSz()) || (gc && !hasGSz())) {
+        if (shrunk || gLost || gNeedSwap || isLost(gc, gl) || (cv && pw > 0 && ph > 0 && (!hasFSz() || (!isW(fl) && (cv.width !== pw || cv.height !== ph)))) || (gc && !hasGSz())) {
           shrunk = drawn = false; f1 = true;
           if (cv) { if (isW(fl)) fl.resize(...gridOf(w, h), wv, dpr); else { cv.width = pw; cv.height = ph; } }
           syncG(w, h); invAll();

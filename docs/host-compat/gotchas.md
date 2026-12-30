@@ -12,6 +12,7 @@ Disclosed reference for agents modifying host CSS, theme-color tracking, home to
 6. **Main stylesheet lives in `document.adoptedStyleSheets`.** Inspect live Prism CSS rules through `document.adoptedStyleSheets` rather than `#ag-prism-css` (which is empty when adopted sheets are active).
 7. **Sync live plugin via `npm run install:plugin`, not `daemon:reload`.** Antigravity launches the installed plugin sidecar (`../daemon/main.mjs`) independently of the repo's `.daemon.pid`. Running `npm run daemon:reload` while that sidecar is alive spawns a competing daemon that flickers the window every 4 seconds (`Hot-healed window`).
 8. **Release tag preflight checklist.** Run `node scripts/bump-version.mjs <ver>`, add `## [<ver>] - YYYY-MM-DD` with `### 中文更新摘要` in `CHANGELOG.md`, verify `node scripts/bump-version.mjs --check --tag v<ver>`, and ensure GitHub Actions is enabled on the fork before pushing the `v*` tag.
+9. **Opaque wrapper between `[data-main-content-body]` and `conversation-view`.** When `convRipple` is off, `[data-testid="overview-panel-host"] > div.flex-1.min-w-0.h-full` paints an opaque `#0b0b0e` backdrop above children mounted on `[data-main-content-body]`. Independent background layers (e.g., `ambientFx`) must mirror the full transparency selector list from `style.css` (with Browser-Hole guards) rather than assuming `convRipple` clears it.
 
 ## Module Naming Traps
 

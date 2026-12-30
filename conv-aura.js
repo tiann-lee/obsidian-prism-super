@@ -334,6 +334,10 @@
         const shouldResume = act && a.sleeping && ((a.sleepReason !== 'settled' && a.sleepReason !== 'ambient-zero' && a.sleepReason !== 'error-cleared') || (!pfS && nextPhase === 'idle' && a.sleepReason === 'settled'));
         return (nextPhase !== prevPhase || shouldResume || idleDrop || (!isH() && a.backingReleased)) && (shouldResume && nextPhase === 'idle' && a.sleepReason === 'motion-still' && (a.phaseAt = nowSync), wakeUp(a));
       }
+      if (ga('data-ag-cs-glow-style') === 'ascii') {
+        if (convAura) { convAura.glow?.clear?.(); convAura.releaseBacking?.('ascii-override'); }
+        return;
+      }
       const initNow = readNowMs(), _sIn = readSize(), initW = _sIn[0], initH = _sIn[1], _pIn = readPhase(), initRunning = _pIn[0], initPhase = _pIn[1];
       popErr(convView);
       const host = docRef.createElement('div'); host.className = 'ag-cs-conv-aura-host';
@@ -571,6 +575,12 @@
         } else prevNativeRafAt = 0;
         if (isDead()) return;
         if (isH()) { relB(); return; }
+        if (ga('data-ag-cs-glow-style') === 'ascii') {
+          clrGlow();
+          state.lastOptics = fillOptics(OPTICS_BUF, 0, 0.08, 0, 0, 0, 'none', 0);
+          relB('ascii-override');
+          return;
+        }
         if (rippleCore?.mountBrandHorizonGlow && state.glow?.mode === 'none') { slp('settled'); return; }
 
         const ambient = resolveAmbient(), w = wpA();
@@ -679,7 +689,7 @@
         wD = 1; state.glow?.invalidate?.();
         if (isH()) return relB();
         if (bkRel) layout(true);
-        if (state.decisionHolding || state.unfocusedHold || state.sleepReason === 'wp-off' || state.sleepReason === 'settled') drawImm(); else wakeUp(state);
+        if (state.decisionHolding || state.unfocusedHold || state.sleepReason === 'wp-off' || state.sleepReason === 'settled' || state.sleepReason === 'ascii-override') drawImm(); else wakeUp(state);
       };
       const onVis = () => {
         if (isH()) return relB();
@@ -701,7 +711,7 @@
       };
       bindListeners('addEventListener');
       let bMo = null, unBus = null;
-      const dBus = wRef && (wRef.__agDomBus || wRef.__agPrismDomBus), aF = [WB, PP_OPEN, PM_A, MO_A, ...WA];
+      const dBus = wRef && (wRef.__agDomBus || wRef.__agPrismDomBus), aF = [WB, PP_OPEN, PM_A, MO_A, 'data-ag-cs-glow-style', ...WA];
       const onAttr = (rs) => { const pO = wC.o, pL = wC.l, pR = wC.r, pA = wC.a; wD = 1; if (!isAB() && checkWindowFocused()) wb = false; const w = wpA(); if (w.o !== pO || w.l !== pL || w.r !== pR || w.a !== pA || rs?.some?.((r) => WA.includes(r?.attributeName))) state.refreshTheme(); else onVis(); };
       if (dBus?.subscribe) T(() => { unBus = dBus.subscribe('conv-aura-root', onAttr, { priority: 'high', attributes: true, attributeFilter: aF, filter: (m) => m?.type === 'attributes' && m.target === getHtml() && aF.includes(m.attributeName), observeOptions: { childList: false, subtree: false, attributes: true, attributeFilter: aF } }); });
       if (!unBus && isF(G.MutationObserver) && getHtml()) T(() => { bMo = new MutationObserver(onAttr); bMo.observe(getHtml(), { attributes: true, attributeFilter: aF }); });

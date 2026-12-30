@@ -118,6 +118,7 @@ test('Law 4+: Declarative CHANNEL_REGISTRY multi-channel payloads stay within pe
     contextGuard: 'on',
     composerDrafts: 'on',
     hostPerf: 'on',
+    ambientGlowStyle: 'ascii',
   };
   const report = cdp.getChannelBudgetReport(allEnabledCfg, { noDiskCache: true });
   assert.equal(report.ok, true, `Over-budget channels: ${report.overBudgetChannels.join(', ')}`);

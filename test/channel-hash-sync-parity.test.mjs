@@ -50,6 +50,7 @@ const ALL_ENABLED_CFG = Object.freeze({
   composerDrafts: 'on',
   hostPerf: 'on',
   codexFlow: 'on',
+  ambientGlowStyle: 'ascii',
   sideStage: 'on',
   nativeSkin: 'on',
   themeId: 'borealis',
@@ -241,7 +242,7 @@ function makeHostVmSandbox(extra = {}) {
 }
 
 test('1. All 32 CHANNEL_REGISTRY channels (+ periodicStub & mascotBondCore) extract exact codeHash without sha256 fallback and match runtime probe', () => {
-  assert.equal(cdp.CHANNEL_REGISTRY.length, 32, 'Expected all 32 registered channels');
+  assert.equal(cdp.CHANNEL_REGISTRY.length, 33, 'Expected all 33 registered channels');
 
   const extractedById = new Map();
   const exprById = new Map();

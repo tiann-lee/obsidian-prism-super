@@ -191,6 +191,16 @@ export function buildPerfSampleExpression(durationMs = DEFAULT_DURATION_MS) {
 
     const workerApi = (typeof window !== 'undefined' && window.__agPrismRippleWorker) || (typeof globalThis !== 'undefined' && globalThis.__agPrismRippleWorker) || null;
     const workerStats = workerApi && typeof workerApi.getStats === 'function' ? workerApi.getStats() : null;
+    const fxApi = (typeof window !== 'undefined' && window.__agPrismAmbientFx) || (typeof globalThis !== 'undefined' && globalThis.__agPrismAmbientFx) || null;
+    const fxDbg = fxApi && typeof fxApi.getDebugState === 'function' ? fxApi.getDebugState() : null;
+    const fxHost = doc && doc.getElementById ? doc.getElementById('ag-prism-ambient-fx') : null;
+    const fxCanvases = fxHost && fxHost.querySelectorAll ? Array.from(fxHost.querySelectorAll('canvas')).map((c) => ({
+      w: Number(c.width) || 0,
+      h: Number(c.height) || 0,
+      mp: +(((Number(c.width) || 0) * (Number(c.height) || 0)) / 1e6).toFixed(2),
+      styleH: c.style ? String(c.style.height || '') : '',
+    })) : [];
+    const ambientFx = fxDbg ? { ...fxDbg, canvases: fxCanvases } : null;
 
     const totalBlockingMs = +longTasks.reduce((s, d) => s + Math.max(0, d - 50), 0).toFixed(2);
     const maxLongTaskMs = longTasks.length ? +Math.max(...longTasks).toFixed(2) : 0;
@@ -232,6 +242,7 @@ export function buildPerfSampleExpression(durationMs = DEFAULT_DURATION_MS) {
         resizing: ga('data-ag-cs-resizing') === '1',
       },
       worker: workerStats,
+      ambientFx,
       memory,
     };
   })()`;

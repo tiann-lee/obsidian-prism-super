@@ -250,6 +250,13 @@ const CONFIG_SCHEMA = {
   codeFontCustom: Object.freeze({ type: 'string', default: '', maxLength: 160 }),
   codeLigatures: Object.freeze({ type: 'boolean', default: false, stringBoolMode: 'strictOn' }),
   ambientIntensity: Object.freeze({ type: 'enum', values: Object.freeze(['0', '35', '70', '100']), default: '100' }),
+  ambientGlowStyle: Object.freeze({ type: 'enum', values: Object.freeze(['aura', 'ascii']), default: 'ascii', dockOnly: true }),
+  ambientGlowColor: Object.freeze({ type: 'enum', values: Object.freeze(['auto', 'violet', 'atmosphere', 'cyber', 'sunset', 'aurora', 'plasma', 'mono', 'follow', 'custom']), default: 'auto', dockOnly: true }),
+  ambientGlowCustomHex: Object.freeze({ type: 'string', default: '#7c3aed', maxLength: 7, dockOnly: true }),
+  ambientGlowHeight: Object.freeze({ type: 'enum', values: Object.freeze(['0.15', '0.2', '0.3', '0.45', '0.6']), default: '0.2', dockOnly: true }),
+  ambientGlowCellSize: Object.freeze({ type: 'enum', values: Object.freeze(['6', '8', '9', '12', '15']), default: '9', dockOnly: true }),
+  ambientGlowDensity: Object.freeze({ type: 'enum', values: Object.freeze(['0.4', '0.65', '0.85', '1']), default: '0.65', dockOnly: true }),
+  ambientGlowSpeed: Object.freeze({ type: 'enum', values: Object.freeze(['0', '0.25', '0.5', '1', '1.5']), default: '0.5', dockOnly: true }),
   darkAura: Object.freeze({ type: 'enum', values: Object.freeze(['subtle', 'balanced', 'vivid']), default: 'subtle' }),
   thoughtView: Object.freeze({ type: 'enum', values: Object.freeze(['immersive', 'bilingual']), default: 'immersive' }),
   omniModule: Object.freeze({ type: 'enum', values: ON_OFF_VALUES, default: 'on', coerceBoolToOnOff: true }),
@@ -526,6 +533,10 @@ function reconcileConfigAliases(raw) {
       const maxLen = CONFIG_SCHEMA[strKey].maxLength || 160;
       out[strKey] = typeof out[strKey] === 'string' ? out[strKey].replace(/[\0\r\n]/g, '').slice(0, maxLen) : '';
     }
+  }
+  if (has('ambientGlowCustomHex')) {
+    const h = typeof out.ambientGlowCustomHex === 'string' ? out.ambientGlowCustomHex.trim() : '';
+    out.ambientGlowCustomHex = /^#[0-9a-f]{6}$/i.test(h) ? h : '#7c3aed';
   }
 
   for (const listKey of ['telemetryMetrics', 'telemetryCardOrder']) {

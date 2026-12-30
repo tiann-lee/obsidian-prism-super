@@ -1,0 +1,250 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+
+const { CONFIG_SCHEMA } = require(path.join(ROOT, 'src/config/schema.cjs'));
+const { ADDON_CHANNEL_SPECS } = require(path.join(ROOT, 'src/channels/channel-specs-addons.cjs'));
+const { createAmbientFxBuilder } = require(path.join(ROOT, 'src/channels/builder-ambient-fx.cjs'));
+
+function makeFakeDoc() {
+  const styles = new Map();
+  const attrs = new Map();
+  const docListeners = new Map();
+  const timers = new Set();
+  const clearedTimers = new Set();
+  let nextTimer = 1;
+  let focused = true;
+
+  const mkEl = (tag) => {
+    const el = {
+      tagName: tag.toUpperCase(),
+      id: '',
+      hidden: false,
+      isConnected: true,
+      clientWidth: 1280,
+      clientHeight: 720,
+      style: { cssText: '', position: '', height: '', display: '', opacity: '', setProperty() {}, getPropertyValue: () => '' },
+      children: [],
+      parentElement: null,
+      firstChild: null,
+      attributes: new Map(),
+      textContent: '',
+      setAttribute(k, v) { this.attributes.set(k, String(v)); },
+      getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null; },
+      removeAttribute(k) { this.attributes.delete(k); },
+      appendChild(c) { c.parentElement = this; c.isConnected = true; this.children.push(c); this.firstChild = this.children[0]; if (c.id) styles.set(c.id, c); return c; },
+      insertBefore(c, ref) { c.parentElement = this; c.isConnected = true; const idx = this.children.indexOf(ref); this.children.splice(idx >= 0 ? idx : 0, 0, c); this.firstChild = this.children[0]; return c; },
+      remove() { if (this.parentElement) { this.parentElement.children = this.parentElement.children.filter((x) => x !== this); this.parentElement.firstChild = this.parentElement.children[0] || null; } this.isConnected = false; if (this.id) styles.delete(this.id); },
+      getBoundingClientRect() { return { left: 0, top: 0, width: this.clientWidth, height: this.clientHeight }; },
+      addEventListener() {},
+      removeEventListener() {},
+      getContext(type) {
+        if (type === '2d') {
+          return {
+            clearRect() {}, setTransform() {}, fillText() {}, createRadialGradient() { return { addColorStop() {} }; },
+            fillRect() {}, font: '', textAlign: '', textBaseline: '', fillStyle: '',
+          };
+        }
+        return null;
+      },
+    };
+    return el;
+  };
+
+  const docEl = {
+    style: { getPropertyValue: () => '' },
+    setAttribute(k, v) { attrs.set(k, String(v)); },
+    getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
+    removeAttribute(k) { attrs.delete(k); },
+  };
+  const head = mkEl('head');
+  const body = mkEl('body');
+  const main = mkEl('div');
+  main.style.position = 'static';
+  main.setAttribute('data-main-content-body', '1');
+  body.appendChild(main);
+
+  const doc = {
+    documentElement: docEl,
+    head,
+    body,
+    hidden: false,
+    hasFocus: () => focused,
+    setFocused(v) { focused = v; },
+    createElement: mkEl,
+    getElementById(id) { return styles.get(id) || body.children.flatMap((c) => [c, ...c.children]).find((e) => e.id === id) || null; },
+    querySelector(sel) { if (sel === '[data-main-content-body]') return main; return null; },
+    querySelectorAll(sel) { if (sel === '#ag-prism-ambient-fx') return main.children.filter((c) => c.id === 'ag-prism-ambient-fx'); return []; },
+    addEventListener(t, fn) { if (!docListeners.has(t)) docListeners.set(t, new Set()); docListeners.get(t).add(fn); },
+    removeEventListener(t, fn) { docListeners.get(t)?.delete(fn); },
+    emit(t, ev) { for (const fn of docListeners.get(t) || []) fn(ev); },
+  };
+  const winListeners = new Map();
+  let moCb = null;
+  let rafQueue = [];
+  const win = {
+    document: doc,
+    devicePixelRatio: 2,
+    performance: { now: () => 1000 },
+    getComputedStyle: (el) => ({ position: el.style?.position || 'static', getPropertyValue: (k) => (k === '--ag-cs-accent' ? '#22d3ee' : '') }),
+    matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    addEventListener(t, fn) { if (!winListeners.has(t)) winListeners.set(t, new Set()); winListeners.get(t).add(fn); },
+    removeEventListener(t, fn) { winListeners.get(t)?.delete(fn); },
+    emit(t, ev) { for (const fn of winListeners.get(t) || []) fn(ev); },
+    setTimeout(fn) { const id = nextTimer++; timers.add(id); win._lastTimerFn = fn; return id; },
+    clearTimeout(id) { clearedTimers.add(id); timers.delete(id); },
+    requestAnimationFrame(fn) { rafQueue.push(fn); return rafQueue.length; },
+    cancelAnimationFrame() { rafQueue = []; },
+    MutationObserver: class { constructor(cb) { moCb = cb; } observe() {} disconnect() {} },
+    ResizeObserver: class { observe() {} disconnect() {} },
+    _fireMo() { moCb?.(); },
+    _clearedTimers: clearedTimers,
+    _timers: timers,
+  };
+  win.window = win;
+  win.globalThis = win;
+  return { doc, win, main, attrs, styles };
+}
+
+test('Ch33 ambientFx schema & SSOT: default is ascii, explicit aura is 0 B, dither and ambientGlowShape removed', () => {
+  assert.deepEqual([...CONFIG_SCHEMA.ambientGlowStyle.values], ['aura', 'ascii']);
+  assert.equal(CONFIG_SCHEMA.ambientGlowStyle.default, 'ascii');
+  assert.equal(CONFIG_SCHEMA.ambientGlowHeight.default, '0.2');
+  assert.equal('ambientGlowShape' in CONFIG_SCHEMA, false, 'dead ambientGlowShape key must be removed');
+
+  const spec = ADDON_CHANNEL_SPECS.find((s) => s.id === 'ambientFx');
+  assert.ok(spec);
+  assert.equal(spec.files.length, 2);
+  for (const rel of spec.files) {
+    const abs = path.join(ROOT, rel);
+    const sz = fs.statSync(abs).size;
+    assert.ok(sz <= 40 * 1024, `${rel} must be <= 40 KiB (got ${sz} B)`);
+  }
+
+  const bundleCache = { getChannelMemCache: () => null, resolveChannelAssetsWithDiskCache: ({ compileFn }) => compileFn() };
+  const builder = createAmbientFxBuilder({ rootDir: ROOT, readConfig: () => ({ ambientGlowStyle: 'ascii' }), bundleCache });
+  assert.equal(builder.shouldEnableAmbientFx({}), true);
+  assert.equal(builder.shouldEnableAmbientFx({ ambientGlowStyle: 'aura' }), false);
+  assert.equal(builder.shouldEnableAmbientFx({ ambientGlowStyle: 'dither' }), false);
+  assert.equal(builder.shouldEnableAmbientFx({ ambientGlowStyle: 'ascii', motionLevel: 'off' }), false);
+  assert.equal(builder.buildAmbientFxExpression({ ambientGlowStyle: 'aura' }, { noDiskCache: true }), '');
+  const expr = builder.buildAmbientFxExpression({ ambientGlowStyle: 'ascii', ambientIntensity: '100', motionLevel: 'ultra' }, { noDiskCache: true });
+  assert.ok(expr.length > 1000 && expr.length < spec.budgetBytes);
+});
+
+test('Ch33 ambientFx shader: single unified burst removed from GLSL, getComputedStyle read first, zero duplicate helpers', () => {
+  const shaderPath = path.join(ROOT, 'vendor/ambient-fx/ambient-fx-shader.js');
+  const src = fs.readFileSync(shaderPath, 'utf8');
+  assert.equal(src.includes('uBurstAge'), false, 'WebGL2 shader must not run a duplicate clipped burst ring');
+  assert.equal(src.includes('uShape'), false, 'dead uShape uniform must be removed');
+  const sb = { window: undefined, globalThis: undefined, Math, Array, Object, Number, String, Boolean, JSON, Float32Array };
+  sb.window = sb;
+  sb.globalThis = sb;
+  vm.runInNewContext(src, sb);
+  const sh = sb.__agPrismAmbientFxShader;
+  assert.ok(sh && typeof sh.buildWorkerSource === 'function');
+  assert.equal(sh.buildWorkerSource().includes('uBurstAge'), false);
+  // Regression guard: minified buildWorkerSource() must execute cleanly with zero leaked string-pool globals
+  const { minifySingleSource } = require(path.join(ROOT, 'src/compiler/js-string-pool.cjs'));
+  const minSb = { Math, Array, Object, Number, String, Boolean, JSON, Float32Array };
+  minSb.window = minSb;
+  minSb.globalThis = minSb;
+  vm.runInNewContext(minifySingleSource(src, { allowMemberProps: true }), minSb);
+  const wSrc = minSb.__agPrismAmbientFxShader.buildWorkerSource();
+  const wMsgs = [];
+  const fakeGl = {
+    VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, COMPILE_STATUS: 3, LINK_STATUS: 4, ARRAY_BUFFER: 5, STATIC_DRAW: 6,
+    TEXTURE_2D: 7, TEXTURE0: 8, RGBA: 9, UNSIGNED_BYTE: 10, TEXTURE_MIN_FILTER: 11, TEXTURE_MAG_FILTER: 12,
+    LINEAR_MIPMAP_LINEAR: 13, LINEAR: 14, TEXTURE_WRAP_S: 15, TEXTURE_WRAP_T: 16, CLAMP_TO_EDGE: 17,
+    BLEND: 18, ONE: 19, ONE_MINUS_SRC_ALPHA: 20, COLOR_BUFFER_BIT: 21, TRIANGLES: 22, FLOAT: 23,
+    createShader: () => ({}), shaderSource() {}, compileShader() {}, getShaderParameter: () => true, deleteShader() {},
+    createProgram: () => ({}), attachShader() {}, linkProgram() {}, getProgramParameter: () => true, deleteProgram() {},
+    getAttribLocation: () => 0, getUniformLocation: () => ({}), createBuffer: () => ({}), bindBuffer() {}, bufferData() {},
+    createTexture: () => ({}), bindTexture() {}, texImage2D() {}, generateMipmap() {}, texParameteri() {},
+    enable() {}, blendFunc() {}, viewport() {}, clearColor() {}, clear() {}, useProgram() {}, activeTexture() {},
+    uniform1i() {}, uniform1f() {}, uniform2f() {}, uniform3f() {}, enableVertexAttribArray() {}, vertexAttribPointer() {},
+    drawArrays() {}, isContextLost: () => false, getExtension: () => null,
+  };
+  const wSb = {
+    Math, Array, Object, Number, String, Boolean, JSON, Float32Array, Error,
+    OffscreenCanvas: class { getContext() { return { clearRect() {}, fillText() {}, font: '', fillStyle: '', textAlign: '', textBaseline: '' }; } },
+    postMessage: (m) => wMsgs.push(m),
+  };
+  wSb.self = wSb;
+  vm.runInNewContext(wSrc, wSb);
+  wSb.onmessage({ data: { type: 'init', canvas: { addEventListener() {}, getContext: () => fakeGl } } });
+  assert.equal(JSON.stringify(wMsgs), JSON.stringify([{ type: 'ready' }]), 'minified Worker init must emit ready with 0 ReferenceErrors');
+  wSb.onmessage({ data: { type: 'state', t: 0.5, state: { cw: 640, fullCh: 360, riseH: 0.2, cs: 9, dens: 0.5, spd: 0.5, amb: 1, red: false, px: 0, py: 0, bx: 0.5, by: 0.5, br: 0.4, bb: 0.12, ba: 0.8, cols: [[0,0,0],[1,1,1],[1,1,1],[1,1,1]] } } });
+  assert.ok(wMsgs.some((m) => m.type === 'painted'), 'minified Worker state draw must emit painted');
+  wSb.onmessage({ data: { type: 'draw', t: 0.6, bx: 0.5, by: 0.5, br: 0.5, bb: 0.12, ba: 0.7 } });
+  wSb.onmessage({ data: { type: 'draw', t: 0.7, bx: 0, by: 0, br: 0, bb: 0, ba: 0 } });
+  const pal = sh.resolvePalette('ascii', 'follow', '#7c3aed', { documentElement: { style: { getPropertyValue: () => '' } } }, { getComputedStyle: () => ({ getPropertyValue: (k) => (k === '--ag-cs-accent' ? '#22d3ee' : '') }) });
+  assert.equal(pal.length, 4);
+});
+
+test('Ch33 ambientFx controller: restores position, clears moTimer, unmounts on motionLevel=off, heals stuck blur, hides burst cleanly, NaN speed safe', () => {
+  const { doc, win, main, attrs } = makeFakeDoc();
+  const shaderSrc = fs.readFileSync(path.join(ROOT, 'vendor/ambient-fx/ambient-fx-shader.js'), 'utf8');
+  const clientSrc = fs.readFileSync(path.join(ROOT, 'vendor/ambient-fx/ambient-fx-client.js'), 'utf8');
+  vm.runInNewContext(shaderSrc, win);
+  vm.runInNewContext(clientSrc, win);
+
+  const ctrl = win.__agPrismAmbientFxFactory.createAmbientFxController({ window: win, document: doc, disableWorker: true });
+  const r1 = ctrl.sync({ ambientGlowStyle: 'ascii', ambientGlowHeight: '0.3', ambientGlowSpeed: 'bad-num', ambientIntensity: '100', motionLevel: 'ultra' });
+  assert.equal(r1.status, 'active');
+  assert.equal(main.style.position, 'relative');
+  assert.equal(attrs.get('data-ag-cs-glow-style'), 'ascii');
+  assert.ok(doc.getElementById('ag-prism-ambient-fx-css').textContent.includes('[data-testid="overview-panel-host"]>div.flex-1.min-w-0.h-full'));
+
+  // Blur stuck self-heal via doc.hasFocus()
+  win.emit('blur');
+  doc.setFocused(true);
+  assert.equal(ctrl.sync({ ambientGlowHeight: '0.45' }).status, 'active');
+  assert.equal(main.children[0].children[0].style.height, '45%');
+
+  // Full-screen burst creates overlay canvas on click and hides cleanly after 2.15s duration
+  doc.emit('pointerdown', { clientX: 640, clientY: 120 });
+  win.performance.now = () => 1200;
+  win.requestAnimationFrame = (fn) => { win._nextRaf = fn; return 1; };
+  ctrl.sync({ ambientGlowHeight: '0.45' });
+  assert.equal(ctrl.getDebugState().burstVisible, true);
+  // Still expanding gracefully at +1.5s (slower wave)
+  win.performance.now = () => 2500;
+  ctrl.sync({ ambientGlowHeight: '0.45' });
+  assert.equal(ctrl.getDebugState().burstVisible, true);
+  // Cleanly hidden & released after 2.15s
+  win.performance.now = () => 3300;
+  ctrl.sync({ ambientGlowHeight: '0.45' });
+  assert.equal(ctrl.getDebugState().burstVisible, false);
+
+  // motionLevel='off' cleanly unmounts & restores targetEl.style.position
+  assert.equal(ctrl.sync({ motionLevel: 'off' }).status, 'off');
+  assert.equal(main.style.position, 'static');
+  assert.equal(attrs.has('data-ag-cs-glow-style'), false);
+
+  // Re-mount, fire MutationObserver timer, verify destroy clears moTimer
+  ctrl.sync({ motionLevel: 'ultra', ambientGlowStyle: 'ascii' });
+  win._fireMo();
+  assert.ok(win._timers.size >= 1);
+  ctrl.destroy();
+  assert.equal(win._timers.size, 0, 'destroy() must clear pending moTimer');
+  assert.equal(main.style.position, 'static');
+});
+
+test('Ch33 ambientFx 12-locale dictionary completeness', () => {
+  const keys = ['appAmbientGlowStyle', 'ao.glowAura', 'appAmbientGlowColor', 'appAmbientGlowHex', 'appAmbientGlowHeight', 'appAmbientGlowCell', 'appAmbientGlowDensity', 'appAmbientGlowSpeed', 'ao.glowViolet', 'ao.glowAtmosphere'];
+  const cjk = require(path.join(ROOT, 'vendor/prism-dock/dock-i18n-v3-cjk.js'));
+  const lat = require(path.join(ROOT, 'vendor/prism-dock/dock-i18n-v3-latin.js'));
+  for (const loc of ['zh-CN', 'zh-TW', 'ja', 'ko']) {
+    for (const k of keys) assert.ok(cjk.packs[loc]?.[k], `Missing ${loc}.${k}`);
+  }
+  for (const loc of ['en', 'es', 'fr', 'de', 'tr', 'vi', 'pt-BR', 'ru']) {
+    for (const k of keys) assert.ok(lat.packs[loc]?.[k], `Missing ${loc}.${k}`);
+  }
+});

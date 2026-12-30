@@ -65,6 +65,39 @@ const ADDON_CHANNEL_SPECS = Object.freeze([
     defaultShouldEnable: (cfg) => (!cfg?.themeId || cfg.themeId === 'classic') && cfg?.motionLevel !== 'off',
     cfgSig: (cfg) => ((!cfg?.themeId || cfg.themeId === 'classic') && cfg?.motionLevel !== 'off' ? 'on' : 'off'),
   }),
+  defineSpec({
+    id: 'ambientFx',
+    channelNumber: 33,
+    order: 330,
+    tier: 'runtime',
+    topLevelPack: true,
+    label: 'Ambient Glow FX (Gradient ASCII)',
+    configKeys: ['ambientGlowStyle', 'ambientGlowColor', 'ambientGlowCustomHex', 'ambientGlowHeight', 'ambientGlowCellSize', 'ambientGlowDensity', 'ambientGlowSpeed', 'ambientIntensity', 'motionLevel'],
+    files: [
+      'vendor/ambient-fx/ambient-fx-shader.js',
+      'vendor/ambient-fx/ambient-fx-client.js',
+    ],
+    mountGlobal: '__agPrismAmbientFx',
+    respectSkippedByLiveCfg: true,
+    tracksSkippedNonHost: true,
+    budgetBytes: 36 * 1024,
+    probeLines: stdProbe(
+      'hasAmbientFx',
+      'ambientFxCodeHash',
+      '__agPrismAmbientFx',
+      "!$g.getDebugState?.()?.destroyed && $g.getStatus?.()?.status !== 'destroyed'"
+    ),
+    fieldOverrides: {
+      skippedField: 'ambientFxSkipped',
+      cdpShouldFn: 'shouldEnableAmbientFx',
+      cdpBuildFn: 'buildAmbientFxExpression',
+      cdpRemoveConst: 'AMBIENT_FX_REMOVE_EXPRESSION',
+    },
+    defaultShouldEnable: (cfg) => (cfg?.ambientGlowStyle ?? 'ascii') === 'ascii' && String(cfg?.ambientIntensity ?? '100') !== '0' && cfg?.motionLevel !== 'off',
+    cfgSig: (cfg) => ((cfg?.ambientGlowStyle ?? 'ascii') === 'ascii' && String(cfg?.ambientIntensity ?? '100') !== '0' && cfg?.motionLevel !== 'off'
+      ? `on:${cfg.ambientGlowStyle ?? 'ascii'}:${cfg.ambientGlowColor || 'auto'}:${cfg.ambientGlowCustomHex || '#7c3aed'}:${cfg.ambientGlowHeight || '0.2'}:${cfg.ambientGlowCellSize || '9'}:${cfg.ambientGlowDensity || '0.65'}:${cfg.ambientGlowSpeed || '0.5'}:${cfg.ambientIntensity || '100'}`
+      : 'off'),
+  }),
 ]);
 
 module.exports = { ADDON_CHANNEL_SPECS };

@@ -486,7 +486,7 @@
     st.onPress = (ev) => {
       if (ev.button !== 0 || mRed() || ambScale() <= .001 || hP() || isStr()) return;
       const c = isC();
-      if (c && isIgnC(ev.target, true)) return;
+      if (isIgnC(ev.target, true)) return;
       if (!cv) return void (!c && onPointerPressMascot?.(ev.clientX));
       const cp = c ? CP[st.convLevel] || CP.medium : null, now = nowOf(), r = rectAt(now), wasA = wv.active();
       slp && (prev = now);

@@ -594,18 +594,7 @@ const syncWorkedForAutoUnfold = (dirtyTargets) => {
       return lastHomeRect;
     };
 
-    const isWpActive = () => {
-      const h = docOf()?.documentElement;
-      if (!h || ga(h, 'data-ag-prism-wallpaper-hole') === '1') return false;
-      const lv = ga(h, 'data-ag-wp-live');
-      return ga(h, 'data-ag-prism-wallpaper') === 'on' || lv === '1' || lv === 'dark';
-    };
-
-    const triggerHomeLiftoffRippleBurst = () => {
-      if (isWpActive() || !qs(docOf(), S_HM)) return;
-      const r = sampleHomeComposerRect();
-      if (isMotionUltra() && rippleCtl) rippleCtl.triggerLiftoffBurst(r);
-    };
+    const triggerHomeLiftoffRippleBurst = () => {};
 
     const clrA = (el, a, ms) => scheduleTransient(() => { if (isConn(el)) ra(el, a); }, ms);
     const markLiftoffBubble = (conv) => {
@@ -622,14 +611,6 @@ const triggerHeroALiftoff = (formalConv, measuredRect) => {
       const now = nowOf();
       rmAll(d, '.ag-cs-liftoff-veil');
       const r = lastHomeRect;
-      if (!isWpActive()) {
-        const veil = mkOv(d, 'ag-cs-liftoff-veil'), [lx, ly] = r && r.width > 0 ? [`${rd(r.left + r.width / 2)}px`, `${rd(r.top + r.height / 2)}px`] : ['50%', '58%'];
-        setProp(veil, '--ag-lift-x', lx); setProp(veil, '--ag-lift-y', ly);
-        const ring = d.createElement('div');
-        ring.className = 'ag-cs-liftoff-ring';
-        ac(veil, ring); ac(portalOf(d), veil);
-        scheduleTransient(() => veil.remove(), 540);
-      }
 
       const inputBox = qs(formalConv, S_IB) || qs(d, S_IB);
       if (inputBox && isF(motionEngine?.spring)) {
@@ -639,14 +620,12 @@ const triggerHeroALiftoff = (formalConv, measuredRect) => {
         T(() => onAnimDone(motionEngine.spring(inputBox, [{ transform: `translateY(${dy}px) scale(${hf ? .996 : .985})` }, { transform: 'translateY(0) scale(1)' }], { durationMs: hf ? 220 : 480, stiffness: hf ? 360 : 310, damping: hf ? 32 : 28, slot: 'liftoff-dock' }), 'liftoff-dock'));
       }
       liftoffBubbleUntil = markLiftoffBubble(formalConv) ? 0 : now + 900;
-      convAuraCtl?.triggerLiftoffEbb?.(now);
     };
 
     const triggerHeroBHomeReturn = () => {
       if (!isMotionUltra()) return;
       const home = qs(docOf(), S_HM);
       if (!home) return;
-      rippleCtl?.triggerTideSwell?.();
       if (isF(motionEngine?.stagger)) {
         const items = [qs(home, _ts('home-greeting')), qs(home, '.ag-cs-home-panel'), qs(home, S_IB)].filter(Boolean);
         if (items.length) T(() => onAnimDone(motionEngine.stagger(items, [{ transform: 'translateY(8px)' }, { transform: 'translateY(0px)' }], { durationMs: 200, delayStep: 20, stepMs: 20, stiffness: 360, damping: 32, slot: 'home-return' }), 'home-return'));

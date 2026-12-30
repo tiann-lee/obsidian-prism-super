@@ -108,7 +108,7 @@
     `${WP_6}[data-ag-wp-surface="smoked"] ${AUX}{${BF_D}}`,
 
     // Wave K1 Video/Static Mica Mode: disable live DOM backdrop-filter on persistent shells + sticky sidebar header (keep live frosted glass on HDR::before & .ag-cs-home-panel)
-    `${WP_MICA_ALL} :is(:is(.agy-shell,.agy-inset-shell)>div.shrink-0.flex:not(.absolute),.agy-shell>div:not([data-testid="sidebar-split"])>div.shrink-0.flex.bg-sidebar:not(.absolute),.agy-shell [data-testid="title-menu-bar"],${SB1},${AUX},${TLP},[data-side-panel-maximized] [data-side-panel-body],.surface-composer-card){${BF_NONE_MICA}background-size:100% 100%!important}`,
+    `${WP_MICA_ALL} :is(:is(.agy-shell,.agy-inset-shell)>div.shrink-0.flex:not(.absolute),.agy-shell>div:not([data-testid="sidebar-split"])>div.shrink-0.flex.bg-sidebar:not(.absolute),.agy-shell [data-testid="title-menu-bar"],${SB1},${AUX},${TLP},[data-side-panel-maximized] [data-side-panel-body]){${BF_NONE_MICA}background-size:100% 100%!important}`,
     `${WP_MICA_ALL} ${SEAT}::before{${BF_NONE_MICA}background-size:100% 100%!important}`,
     `${TOP_ROW_SEL(WP_MICA_D3)}{background-color:rgba(${RGB_D},min(.88,calc(var(--ag-wp-glass-top-a,.68) + .1)))!important;background-image:${TOP_FEATHER_D},var(--ag-wp-mica-top,none)!important;${BF_NONE}}`,
     `${WP_MICA_D3} ${SB1}{background-color:rgba(${RGB_D},min(.84,calc(var(--ag-wp-glass-side-a,.54) + .08)))!important;background-image:var(--ag-wp-mica-side,none)!important;${BF_NONE}}`,
@@ -142,9 +142,9 @@
     `${WP_1}[data-ag-prism-wp-scene="home"] ${PLQ}{display:flex}`,
 
     // 300Hz Eco & Reduced-Motion Guardrail: ONLY performance mode or motion="off" removes blur + raises alpha (WP_7 beats WP_TINT_D6)
-    `${WP_ECO}{& :is(div.shrink-0.flex:not(.absolute),[data-testid="title-menu-bar"],${SB1},${AUX},[data-side-panel-maximized] [data-side-panel-body],.surface-composer-card,.ag-cs-home-panel,${PLQ}),& [data-ag-cs-overview-shell="1"]::before{${BF_NONE}}}`,
+    `${WP_ECO}{& :is(div.shrink-0.flex:not(.absolute),[data-testid="title-menu-bar"],${SB1},${AUX},[data-side-panel-maximized] [data-side-panel-body],.ag-cs-home-panel,${PLQ}),& [data-ag-cs-overview-shell="1"]::before{${BF_NONE}}}`,
     `${WP_3}${ECO_GATE}{& ${SEAT}::before,& ${HDR}::before{${BF_NONE}}&[data-ag-wp-surface="smoked"] ${SEAT}::before{background:rgba(${RGB_D},min(.92,calc(var(--ag-wp-glass-read-a,.74) + .12)))!important}}`,
-    `${WP_ECO_D6}{& ${TOP_ROW_CORE}{background:rgba(${RGB_D},min(.94,calc(var(--ag-wp-glass-top-a,.68) + .12)))!important}& ${SB1}{background:rgba(${RGB_D},min(.92,calc(var(--ag-wp-glass-side-a,.54) + .12)))!important}& :is(${AUX},.ag-cs-home-panel),& [data-ag-cs-overview-shell="1"]::before{background:rgba(${RGB_D},min(.92,calc(var(--ag-wp-glass-aux-a,.56) + .12)))!important}& .surface-composer-card{background:rgba(${RGB_D},min(.94,calc(var(--ag-wp-glass-input-a,.65) + .12)))!important}& ${PLQ}{background:rgba(${RGB_D},.84)!important}}`,
+    `${WP_ECO_D6}{& ${TOP_ROW_CORE}{background:rgba(${RGB_D},min(.94,calc(var(--ag-wp-glass-top-a,.68) + .12)))!important}& ${SB1}{background:rgba(${RGB_D},min(.92,calc(var(--ag-wp-glass-side-a,.54) + .12)))!important}& :is(${AUX},.ag-cs-home-panel),& [data-ag-cs-overview-shell="1"]::before{background:rgba(${RGB_D},min(.92,calc(var(--ag-wp-glass-aux-a,.56) + .12)))!important}& ${PLQ}{background:rgba(${RGB_D},.84)!important}}`,
     `${WP_9}${ECO_GATE} .agy-shell div.shrink-0.flex.flex [data-testid="title-menu-bar"]{background:${TI}}`,
 
     // Light-Mode Aux & Plaque compact override (~220 B)

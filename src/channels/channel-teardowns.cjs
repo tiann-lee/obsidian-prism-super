@@ -247,6 +247,23 @@ const WALLPAPER_REMOVE_EXPRESSION = `(() => {
   try { (window.__agPrismWallpaper || globalThis.__agPrismWallpaper)?.destroy?.(); } catch {}
   try { (window.__agPrismWallpaperBridge || globalThis.__agPrismWallpaperBridge)?.dispose?.(); } catch {}
   [
+    '__agPrismWpOpticsCss',
+    '__agPrismWpOpticsCssStages',
+    '__agPrismWpOpticsCssTheater',
+    '__agPrismWpOpticsCssSurfaces',
+    '__agPrismWpOpticsCssSecondary',
+    '__agPrismWpRuntime',
+    '__agPrismWpLivingStage',
+    '__agPrismWpOpticsColor',
+    '__agPrismWpOpticsDna',
+    '__agPrismWpOpticsLayout',
+    '__agPrismWpVarsApplier',
+    '__agPrismWpRuntimeDom',
+  ].forEach((k) => {
+    try { delete window[k]; } catch { try { window[k] = undefined; } catch {} }
+    try { delete globalThis[k]; } catch { try { globalThis[k] = undefined; } catch {} }
+  });
+  [
     'ag-prism-wallpaper-root',
     'ag-prism-wallpaper-css',
     'ag-prism-wallpaper-ui-css',

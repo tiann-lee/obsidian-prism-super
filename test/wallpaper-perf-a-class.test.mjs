@@ -1758,8 +1758,8 @@ test('Stage 1 (A.1/A.2): TLP & maximized side panel Mica zero-blur + Composer +.
   const micaAuxRule = opticsStages.STAGE_CSS_RULES.find((r) => r.includes('var(--ag-wp-mica-aux,none)') && r.includes('[data-split-panes] [data-tiling-pane]'));
   assert.ok(micaAuxRule, 'Mica aux background rule must expand to :is(AUX, TLP)');
 
-  const micaCompRule = opticsSurfaces.SURFACE_CSS_RULES.find((r) => r.includes('var(--ag-wp-mica-input,none)') && r.includes('[data-testid="subagent-tab-composer"]>div.rounded-xl'));
-  assert.ok(micaCompRule && micaCompRule.includes('min(.88,calc(var(--ag-wp-glass-input-a,.74) + .08))'), 'Mica composer rule must include subagent-tab-composer and raise opacity to + .08');
+  const micaCompRule = opticsSurfaces.SURFACE_CSS_RULES.find((r) => r.includes('var(--ag-wp-mica-input,none)') && r.includes('.surface-composer-card'));
+  assert.equal(Boolean(micaCompRule), false, 'Wallpaper Mica must NOT override .surface-composer-card styles');
 
   const hdrRule = opticsStages.STAGE_CSS_RULES.find((r) => r.includes('[data-main-content-header="true"]::before') && r.includes('blur(18px)'));
   assert.ok(hdrRule, 'HDR::before must preserve live blur(18px)');
@@ -2131,10 +2131,10 @@ test('Issue #350 (Bug 1 & Bug 2): Home panel Mica decoupling, maximized side pan
   const micaMod = require(path.join(ROOT, 'vendor', 'wallpaper', 'mica-sampler.js'));
 
   // 1) CSS contracts: .ag-cs-home-panel keeps frosted glass in default wallpaper (0 --ag-wp-mica-input), still downgrades to zero-blur in Eco
-  const micaZeroBlurRule = opticsStages.STAGE_CSS_RULES.find((r) => r.includes('[data-split-panes] [data-tiling-pane]') && r.includes('backdrop-filter:none !important;'));
-  assert.ok(micaZeroBlurRule && !micaZeroBlurRule.includes('.ag-cs-home-panel'), 'WP_MICA_ALL zero-blur/100%-stretch rule must exclude .ag-cs-home-panel');
+  const micaZeroBlurRule = opticsStages.STAGE_CSS_RULES.find((r) => r.includes('[data-split-panes] [data-tiling-pane]') && r.includes('[data-side-panel-maximized] [data-side-panel-body]') && r.includes('backdrop-filter:none !important;'));
+  assert.ok(micaZeroBlurRule && !micaZeroBlurRule.includes('.ag-cs-home-panel') && !micaZeroBlurRule.includes('.surface-composer-card'), 'WP_MICA_ALL zero-blur/100%-stretch rule must exclude .ag-cs-home-panel and .surface-composer-card');
   const micaInputRule = opticsSurfaces.SURFACE_CSS_RULES.find((r) => r.includes('var(--ag-wp-mica-input,none)'));
-  assert.ok(micaInputRule && !micaInputRule.includes('.ag-cs-home-panel'), 'WP_MICA_D --ag-wp-mica-input rule must exclude .ag-cs-home-panel');
+  assert.equal(Boolean(micaInputRule), false, 'WP_MICA_D --ag-wp-mica-input rule must not override composer or home panel');
   assert.ok(
     opticsCss.WALLPAPER_CSS.includes('.ag-cs-home-panel{background:rgba(var(--ag-wp-glass-rgb,22,26,36),var(--ag-wp-glass-aux-a,.72))!important;backdrop-filter:var(--ag-wp-glass-flt,blur('),
     '.ag-cs-home-panel must retain undistorted frosted-glass surface in default wallpaper mode'

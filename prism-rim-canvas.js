@@ -102,6 +102,7 @@ const readAccentRgb = (dark) => {
 };
 const toneKeyOf = (dark) => {
   const rm = gh(CS + 'prism-rim');
+  if (rm === 'on') return 'default';
   if (rm === 'silver' || rm === 'accent') return rm;
   const t = gAcc?.() || gh(CS + 'accent') || 'follow';
   if (t === 'mono' || t === 'cobalt' || t === 'iris' || t === 'amber') return t;
@@ -252,7 +253,7 @@ const paintRim = (e, active, lx, ly, radius, dark, toneKey = 'default', amb = 1)
   if (dragOff()) return true;
   if (!e || !e.ctx || !e.cv || !e.rect) return false;
   if (!active || amb <= 0.001) { clrEnt(e); return true; }
-  const isM = !!e.mm, isRB = !isM && !!e.rb, isRT = !isM && !!e.rt, ip = e.ip || 0, sbR = isRB && !ip, wpA = wpOn(), isSilver = toneKey === 'silver', isAcc = toneKey === 'accent', acc = isAcc ? readAccentRgb(dark) : null, actWp = wpA && !isSilver && !isAcc ? wpSpec : null;
+  const isM = !!e.mm, isRB = !isM && !!e.rb, isRT = !isM && !!e.rt, ip = e.ip || 0, sbR = isRB && !ip, wpA = wpOn(), isSilver = toneKey === 'silver', isAcc = toneKey === 'accent', isClassicOn = gh(CS + 'prism-rim') === 'on', acc = isAcc ? readAccentRgb(dark) : null, actWp = wpA && !isSilver && !isAcc && !isClassicOn ? wpSpec : null;
   const effA = mx(0, mn(1, amb * (!isM && toneKey === 'mono' ? (actWp ? 0.96 : 0.58) : 1)));
   if (!isRB && !isRT) {
     const dEdge = edgeD(lx, ly, e.rect.width, e.rect.height);
@@ -272,7 +273,7 @@ const paintRim = (e, active, lx, ly, radius, dark, toneKey = 'default', amb = 1)
   const w = layout.canvasWidth;
   const h = layout.canvasHeight;
   const dk = dark ? 1 : 0;
-  const wpFb = dark && !actWp && wpA && !isSilver && !isAcc;
+  const wpFb = dark && !actWp && wpA && !isSilver && !isAcc && !isClassicOn;
   const tkK = `${dk}|${toneKey}|${isAcc ? acc.join(',') : actWp ? wpSig : (wpFb ? 1 : '')}`;
   const sig = `${w}|${h}|${radius}|${isM ? `${dk}|m|${isSilver ? 's' : ''}` : tkK}|${isRB ? 'b' : isRT ? 't' : ''}|${effA.toFixed(3)}|${layout.sig}`;
   const stC = e.cv.style, hCv = stC?.display === 'none' || stC?.visibility === 'hidden' || stC?.opacity === '0';

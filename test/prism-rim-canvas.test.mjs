@@ -1966,3 +1966,142 @@ test('prism-rim-geo supports non-uniform border widths and per-corner radii accu
     globalThis.getComputedStyle = prevGcs;
   }
 });
+
+function attachStrokeStopSpy(doc) {
+  let lastStops = null;
+  const origCreateEl = doc.createElement;
+  doc.createElement = (tag) => {
+    const el = origCreateEl(tag);
+    if (String(tag).toLowerCase() === 'canvas') {
+      const origGetCtx = el.getContext.bind(el);
+      el.getContext = (type) => {
+        const ctx = origGetCtx(type);
+        const origRad = ctx.createRadialGradient.bind(ctx);
+        ctx.createRadialGradient = (...args) => {
+          const g = origRad(...args);
+          const stops = [];
+          g._stops = stops;
+          const origAdd = g.addColorStop.bind(g);
+          g.addColorStop = (o, c) => {
+            stops.push([o, c]);
+            return origAdd(o, c);
+          };
+          return g;
+        };
+        const origStroke = ctx.stroke.bind(ctx);
+        ctx.stroke = () => {
+          if (ctx.strokeStyle && Array.isArray(ctx.strokeStyle._stops)) lastStops = ctx.strokeStyle._stops;
+          return origStroke();
+        };
+        return ctx;
+      };
+    }
+    return el;
+  };
+  return {
+    reset() { lastStops = null; },
+    get() { return lastStops; },
+  };
+}
+
+test('composerPrismRim="on"（经典彩虹）在设置 accentTone（如 iris/cobalt/amber/mono）时不被强调色覆盖', () => {
+  const { doc, html, boxes, makeEl } = createMockRimDom();
+  const stopSpy = attachStrokeStopSpy(doc);
+
+  html.setAttribute('data-ag-cs-prism-rim', 'on');
+  html.setAttribute('data-ag-cs-accent', 'iris');
+  const composer = makeEl(
+    'div',
+    { class: 'surface-composer-card', 'data-ag-cs-prism-box': '1' },
+    { left: 100, top: 200, right: 500, bottom: 280, width: 400, height: 80 }
+  );
+  boxes.push(composer);
+
+  const prevDoc = globalThis.document;
+  const prevWin = globalThis.window;
+  const prevRaf = globalThis.requestAnimationFrame;
+  const prevCancel = globalThis.cancelAnimationFrame;
+  const prevPerf = globalThis.performance;
+  const prevDpr = globalThis.devicePixelRatio;
+  const prevGcs = globalThis.getComputedStyle;
+  const rafs = [];
+  globalThis.document = doc;
+  globalThis.window = {
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    getComputedStyle: () => ({ borderTopLeftRadius: '16px', borderTopWidth: '1px', borderRightWidth: '1px', borderBottomWidth: '1px', borderLeftWidth: '1px' }),
+  };
+  globalThis.getComputedStyle = globalThis.window.getComputedStyle;
+  globalThis.devicePixelRatio = 1;
+  globalThis.performance = { now: () => 100 };
+  globalThis.requestAnimationFrame = (cb) => { rafs.push(cb); return rafs.length; };
+  globalThis.cancelAnimationFrame = () => {};
+
+  let currentAccent = 'iris';
+  const ctl = createPrismRimCanvasController({
+    isDestroyed: () => false,
+    isDarkTheme: () => true,
+    motionReduced: () => false,
+    getMinFrameGapMs: () => 0,
+    getAmbientIntensity: () => 1,
+    getAccentTone: () => currentAccent,
+    canMountRealCanvas: () => true,
+    setAttrIfChanged: (el, k, v) => { if (el.getAttribute(k) !== v) el.setAttribute(k, v); },
+    runGuardedMut: (fn) => fn(),
+  });
+
+  try {
+    // 1) accentTone 为 iris/cobalt/amber/mono 时，经典彩虹 (on) 均不被强调色覆盖
+    let x = 240;
+    for (const [accent, forbiddenStop] of [
+      ['iris', '#A58AF8'],
+      ['cobalt', '#7CE2FF'],
+      ['amber', '#FDE68A'],
+      ['mono', '#94A3B8'],
+    ]) {
+      currentAccent = accent;
+      html.setAttribute('data-ag-cs-accent', accent);
+      stopSpy.reset();
+      ctl.invalidateMetrics();
+      ctl.onPointerMove({ clientX: x++, clientY: 205, target: composer });
+      while (rafs.length) rafs.shift()(120);
+      const stops = stopSpy.get();
+      assert.ok(
+        stops && stops.some(([, c]) => c === '#4285F4') && stops.some(([, c]) => c === '#EA4335'),
+        `composerPrismRim="on" 必须输出经典彩虹色板 (#4285F4 / #EA4335)，不被 accentTone="${accent}" 覆盖`
+      );
+      assert.equal(
+        stops.some(([, c]) => c === forbiddenStop),
+        false,
+        `composerPrismRim="on" 不得混入 ${accent} 强调色板 (${forbiddenStop})`
+      );
+    }
+
+    // 2) 开启壁纸取色 (data-ag-prism-wallpaper="on" + data-ag-wp-tint="1") 时，经典彩虹仍不被壁纸光谱覆盖
+    html.setAttribute('data-ag-prism-wallpaper', 'on');
+    html.setAttribute('data-ag-wp-tint', '1');
+    stopSpy.reset();
+    ctl.refreshWpSpec({ detail: { glow0: '#ff00aa', glow1: '#aa00ff', glow2: '#6600ff', glow3: '#3300ff' } });
+    ctl.onPointerMove({ clientX: x++, clientY: 205, target: composer });
+    while (rafs.length) rafs.shift()(140);
+    const wpStops = stopSpy.get();
+    assert.ok(
+      wpStops && wpStops.some(([, c]) => c === '#4285F4') && wpStops.some(([, c]) => c === '#EA4335'),
+      'composerPrismRim="on" 在壁纸取色开启时仍须保持经典彩虹'
+    );
+    assert.equal(
+      wpStops.some(([, c]) => c === '#ff00aa'),
+      false,
+      'composerPrismRim="on" 不得被壁纸光谱 (#ff00aa) 覆盖'
+    );
+  } finally {
+    ctl.teardown();
+    globalThis.document = prevDoc;
+    globalThis.window = prevWin;
+    globalThis.requestAnimationFrame = prevRaf;
+    globalThis.cancelAnimationFrame = prevCancel;
+    globalThis.performance = prevPerf;
+    globalThis.devicePixelRatio = prevDpr;
+    globalThis.getComputedStyle = prevGcs;
+  }
+});

@@ -587,7 +587,7 @@ test('2) stream-choreography: mounts liftoff veil & sidebar glide pill inside #a
       notifyMascot: () => {},
     });
 
-    // 1. Home -> FormalConv 触发 liftoff veil
+    // 1. Home -> FormalConv 不挂载 liftoff 彩色扩散圈
     const home = env.makeEl('div', { className: 'agy-home' });
     const homeIb = env.makeEl('div', { 'data-testid': 'agent-input-box' });
     home.appendChild(homeIb);
@@ -601,12 +601,7 @@ test('2) stream-choreography: mounts liftoff veil & sidebar glide pill inside #a
     env.body.appendChild(conv);
     ctl.syncHeroRouteChoreography({ inHome: false, formalConv: conv, checkCaustics: false });
 
-    const portal = env.doc.getElementById('ag-prism-overlay-portal');
-    assert.ok(portal, '#ag-prism-overlay-portal must be created lazily');
-    assert.equal(portal.getAttribute('data-ag-owned'), '1');
-    assert.ok(portal.style.cssText.includes('contain:layout style'), 'Portal must enable contain:layout style');
-    const veil = env.doc.querySelector('.ag-cs-liftoff-veil');
-    assert.ok(veil && veil.parentElement === portal, 'Liftoff veil must mount inside #ag-prism-overlay-portal, NOT document.body');
+    assert.equal(env.doc.querySelector('.ag-cs-liftoff-veil'), null, 'Liftoff color ring veil must not mount');
 
     // 2. 侧边栏切换触发 sidebar glide pill
     const list = env.makeEl('div', { 'data-testid': 'conversation-list-sidebar' });
@@ -623,6 +618,10 @@ test('2) stream-choreography: mounts liftoff veil & sidebar glide pill inside #a
     const snap2 = ctl.measureSidebarSelectionSnapshot();
     ctl.syncSidebarSelectionGlide(snap2);
 
+    const portal = env.doc.getElementById('ag-prism-overlay-portal');
+    assert.ok(portal, '#ag-prism-overlay-portal must be created lazily');
+    assert.equal(portal.getAttribute('data-ag-owned'), '1');
+    assert.ok(portal.style.cssText.includes('contain:layout style'), 'Portal must enable contain:layout style');
     const pill = env.doc.querySelector('.ag-cs-sidebar-glide-pill');
     assert.ok(pill && pill.parentElement === portal, 'Sidebar glide pill must mount inside #ag-prism-overlay-portal, NOT document.body');
     assert.equal(env.body.children.filter((c) => c.classList.contains('ag-cs-liftoff-veil') || c.classList.contains('ag-cs-sidebar-glide-pill')).length, 0, '0 direct veil/pill children on document.body');

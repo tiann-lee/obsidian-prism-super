@@ -2392,42 +2392,11 @@ test('v3.7 orchestrates 4-tier motionLevel, Hero A~E optical transitions, dual-t
     stageShell.appendChild(convView);
 
     sandbox.window.__agClaudeStyle.sync();
-    const liftoffVeil = body.querySelector('.ag-cs-liftoff-veil');
-    assert.ok(liftoffVeil, 'Expected .ag-cs-liftoff-veil mounted on Hero A liftoff');
-    assert.ok(liftoffVeil.querySelector('.ag-cs-liftoff-ring'));
-    assert.equal(liftoffVeil.style.getPropertyValue('--ag-lift-x'), '760px');
-    assert.equal(liftoffVeil.style.getPropertyValue('--ag-lift-y'), '465px');
+    assert.equal(body.querySelector('.ag-cs-liftoff-veil'), null, 'Liftoff expanding color ring veil must not mount');
     assert.equal(firstBubble.getAttribute('data-ag-cs-liftoff-bubble'), '1');
     assert.ok(convInputBox._lastAnim, 'Expected FLIP spring dock animation on bottom agent-input-box');
     const stAfterLiftoff = sandbox.window.__agClaudeStyle.getState();
-    assert.ok(
-      stAfterLiftoff.convAuraOptics.strength > 0.05 && stAfterLiftoff.convAuraOptics.strength <= 0.15 && stAfterLiftoff.convAuraOptics.prism <= 0.05,
-      `Expected 720ms lens-focus lift to start as whisper-thin cool mist without flash jump, got ${JSON.stringify(stAfterLiftoff.convAuraOptics)}`
-    );
-    fakeNow += 360;
-    let stMidLiftoff = sandbox.window.__agClaudeStyle.getState();
-    for (let i = 0; i < 30; i++) {
-      await new Promise((r) => setTimeout(r, 15));
-      stMidLiftoff = sandbox.window.__agClaudeStyle.getState();
-      if (stMidLiftoff.convAuraOptics.strength > stAfterLiftoff.convAuraOptics.strength + 0.2 && stMidLiftoff.convAuraOptics.prism > stAfterLiftoff.convAuraOptics.prism + 0.1) break;
-    }
-    assert.ok(
-      stMidLiftoff.convAuraOptics.strength > stAfterLiftoff.convAuraOptics.strength + 0.2 && stMidLiftoff.convAuraOptics.prism > stAfterLiftoff.convAuraOptics.prism + 0.1,
-      `Expected 720ms lens-focus lift to bloom monotonically at 360ms, got ${JSON.stringify(stMidLiftoff.convAuraOptics)}`
-    );
-    fakeNow += 360;
-    let stSettledLiftoff = sandbox.window.__agClaudeStyle.getState();
-    for (let i = 0; i < 30; i++) {
-      await new Promise((r) => setTimeout(r, 15));
-      stSettledLiftoff = sandbox.window.__agClaudeStyle.getState();
-      if (stSettledLiftoff.convAuraOptics.strength >= 0.30 && Math.abs(stSettledLiftoff.convAuraOptics.prism - 0.76) < 1e-6) break;
-    }
-    assert.ok(
-      stSettledLiftoff.convAuraOptics.strength >= 0.30 &&
-        stSettledLiftoff.convAuraOptics.strength <= 0.40 &&
-        Math.abs(stSettledLiftoff.convAuraOptics.prism - 0.76) < 1e-6,
-      `Expected 720ms lens-focus lift to settle crisply into subtle default dark aura (prism=0.76) at 720ms, got ${JSON.stringify(stSettledLiftoff.convAuraOptics)}`
-    );
+    assert.equal(stAfterLiftoff.convAuraLiftoffAt || 0, 0, 'Expected conv-aura liftoff radial bloom NOT to trigger on route switch');
 
     // 3. Hero B2: Sidebar session switch -> .ag-cs-sidebar-glide-pill + data-ag-cs-stage-glide="up"
     row0.setAttribute('data-selected', 'false');

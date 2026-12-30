@@ -216,15 +216,19 @@ test('4. Hover preview card, + button, model selector, 10Ne keycap, Extra High &
   const hoverAlphaRule = SURFACE_CSS_RULES.find((r) => r.includes('[data-hover-card-popup]{background-color:rgba(') && r.includes(',0.72)'));
   assert.ok(hoverAlphaRule, 'Hover card popup must use airy 0.72 smoked glass background');
 
-  // + button & model-selector-trigger glassification (strictly beats style.css:464,467)
-  const triggerBase = SURFACE_CSS_RULES.find(
-    (r) => r.includes('.agy-composer-footer>div:nth-child(1)>button[aria-haspopup="menu"]') && r.includes('[data-testid="model-selector-trigger"]') && !r.includes(':hover')
+  // Composer radius & inner footer triggers (+ button, model-selector-trigger) stay untouched by wallpaper CSS
+  const { WALLPAPER_CSS } = require(path.join(ROOT, 'vendor', 'wallpaper', 'optics-css.js'));
+  const wpBaseCss = Array.isArray(WALLPAPER_CSS) ? WALLPAPER_CSS.join('\n') : String(WALLPAPER_CSS || '');
+  assert.equal(
+    /:is\([^)]*\.surface-composer-card[^)]*\)\{[^}]*border-radius\s*:\s*14px\s*!important/.test(wpBaseCss),
+    false,
+    'Wallpaper CSS must NOT force border-radius:14px!important onto .surface-composer-card'
   );
-  const triggerHover = SURFACE_CSS_RULES.find(
-    (r) => r.includes('.agy-composer-footer>div:nth-child(1)>button[aria-haspopup="menu"]') && r.includes(':hover') && r.includes('[aria-expanded="true"]')
+  assert.equal(
+    SURFACE_CSS_RULES.some((r) => r.includes('.agy-composer-footer>div:nth-child(1)>button[aria-haspopup="menu"]')),
+    false,
+    'Wallpaper CSS must NOT override composer footer trigger button content or hover styles'
   );
-  assert.ok(triggerBase && (triggerBase.match(/\[data-ag-wp-live\]/g) || []).length >= 6, '+ and model-selector-trigger glass rule must beat style.css specificity');
-  assert.ok(triggerHover && (triggerHover.match(/\[data-ag-wp-live\]/g) || []).length >= 7, '+ and model-selector-trigger hover/expanded rule must beat style.css specificity');
 
   // Extra High effort label taming (overrides inline #8b5cf6 purple via !important + --ag-wp-prism-0)
   const effortRule = SURFACE_CSS_RULES.find((r) => r.includes('[data-ces-part="trigger-effort"]') && r.includes('--ag-wp-prism-0') && r.includes('!important'));
@@ -279,17 +283,14 @@ test('4. Hover preview card, + button, model selector, 10Ne keycap, Extra High &
     'Wave S: SURFACE_CSS_RULES must have NO static 4-color ::after rim on composer/queued/ask/takeover cards'
   );
   const surfaceD4Rule = SURFACE_CSS_RULES.find((r) =>
-    r.includes('.surface-composer-card,[data-testid="subagent-tab-composer"]>div.rounded-xl') &&
-    r.includes('[data-testid="queued-messages-card"]')
+    r.includes('[data-testid="queued-messages-card"]') &&
+    r.includes('position:relative!important')
   );
-  assert.ok(surfaceD4Rule, 'Wave S: WP_TINT_D4 rule must cover main/subagent composers and queued/ask/takeover cards');
-  assert.ok(
-    surfaceD4Rule.includes('border-color:rgba(var(--ag-p0r),.44)!important;box-shadow:inset 0 1px 0 #ffffff36,inset 0 0 0 1px rgba(var(--ag-p0r),.14),0 0 12px -2px rgba(var(--ag-p0r),.22),0 10px 28px -12px #0000005c!important;'),
-    'Wave S: idle main & subagent composers must use crystal --ag-p0r (.44) border with subtle outer halo and top refraction'
-  );
-  assert.ok(
-    surfaceD4Rule.includes('&:focus-within{border-color:rgba(var(--ag-p0r),.58)!important;box-shadow:inset 0 1px 0 #ffffff47,inset 0 0 0 1px rgba(var(--ag-p0r),.16),0 10px 32px -12px rgba(var(--ag-g0r),.34),0 4px 20px -8px rgba(var(--ag-g2r),.24)!important}'),
-    'Wave S: focused composers must lift --ag-p0r border to .58 with restrained breakout glow shadow'
+  assert.ok(surfaceD4Rule, 'Wave S: WP_TINT_D4 rule must cover queued/ask/takeover cards');
+  assert.equal(
+    SURFACE_CSS_RULES.some((r) => !r.includes('transition:background-color .35s ease-out') && r.includes('.surface-composer-card') && (r.includes('background-color:') || r.includes('border-color:') || r.includes('backdrop-filter:'))),
+    false,
+    'Wallpaper SURFACE_CSS_RULES must NOT override .surface-composer-card background/border/focus styles'
   );
   assert.ok(
     surfaceD4Rule.includes('border-color:rgba(var(--ag-p0r),.28)!important;box-shadow:inset 0 1px 0 #ffffff24,0 10px 26px -12px #0000006b!important'),

@@ -10,6 +10,8 @@ Disclosed reference for agents modifying host CSS, theme-color tracking, home to
 4. **Live CDP port & target selection.** Read `DevToolsActivePort` instead of hardcoding `9222`, and prefer `http://127.0.0.1:<port>/` targets over `data:` splash pages or embedded webviews. Use `npm run cdp:inspect -- --list`, `--selector "<css>"` (with optional `--clip-shot <out.png>`), or `--file <script>`.
 5. **Conversation scroll container & collapsed read-only Q&A rows.** The main conversation scroller is `[data-testid="autoscroll-viewport"]` (not a generic `.overflow-y-auto` query). Read-only `[data-testid="ask-question-entry-readonly"]` entries sit inside collapsed `worked-for-collapsible` groups in a native `divide-y divide-border` container; keep them transparent and divider-only rather than wrapping them as heavy opaque cards.
 6. **Main stylesheet lives in `document.adoptedStyleSheets`.** Inspect live Prism CSS rules through `document.adoptedStyleSheets` rather than `#ag-prism-css` (which is empty when adopted sheets are active).
+7. **Sync live plugin via `npm run install:plugin`, not `daemon:reload`.** Antigravity launches the installed plugin sidecar (`../daemon/main.mjs`) independently of the repo's `.daemon.pid`. Running `npm run daemon:reload` while that sidecar is alive spawns a competing daemon that flickers the window every 4 seconds (`Hot-healed window`).
+8. **Release tag preflight checklist.** Run `node scripts/bump-version.mjs <ver>`, add `## [<ver>] - YYYY-MM-DD` with `### 中文更新摘要` in `CHANGELOG.md`, verify `node scripts/bump-version.mjs --check --tag v<ver>`, and ensure GitHub Actions is enabled on the fork before pushing the `v*` tag.
 
 ## Module Naming Traps
 

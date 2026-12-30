@@ -91,7 +91,40 @@ async function waitForInject(timeoutMs = 12000) {
   return { ok: false, port };
 }
 
+function findCompetingDaemons(excludePid) {
+  if (process.platform === 'win32') return [];
+  try {
+    const out = spawnSync('ps', ['-ax', '-o', 'pid=,command='], { encoding: 'utf8', timeout: 3000 });
+    if (out.status !== 0 || !out.stdout) return [];
+    const matches = [];
+    for (const line of out.stdout.split(/\r?\n/)) {
+      const m = /^\s*(\d+)\s+(.*)$/.exec(line);
+      if (!m) continue;
+      const pid = Number(m[1]);
+      const cmd = m[2];
+      if (!pid || pid === process.pid || pid === excludePid) continue;
+      if (/(?:sidecars[\\/])?daemon[\\/]main\.mjs\b/.test(cmd)) {
+        matches.push({ pid, cmd: cmd.slice(0, 120) });
+      }
+    }
+    return matches;
+  } catch {
+    return [];
+  }
+}
+
 const noWait = process.argv.includes('--no-wait');
+const force = process.argv.includes('--force');
+const recordedPid = readAlivePid();
+if (!force) {
+  const competing = findCompetingDaemons(recordedPid);
+  if (competing.length > 0) {
+    console.error('[daemon:reload] Refusing to start a duplicate daemon; another daemon/main.mjs is already running:');
+    for (const c of competing) console.error(`  - PID ${c.pid}: ${c.cmd}`);
+    console.error('[daemon:reload] Use `npm run install:plugin` to sync the installed plugin safely, or pass --force to override.');
+    process.exit(1);
+  }
+}
 const stoppedPid = await stopExistingDaemon();
 if (stoppedPid) console.log(`[daemon:reload] Stopped PID ${stoppedPid}`);
 

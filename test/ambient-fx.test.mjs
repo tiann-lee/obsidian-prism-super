@@ -311,6 +311,75 @@ test('Ch33 ambientFx respects ambientGlowClickBurst=off by suppressing clicks an
   ctrl.destroy();
 });
 
+test('Ch33 ambientFx adaptive pacing: calm breathing paces at 30fps (41.67ms in performance), keeps 60fps cap in hot performance, caches getState() by TTL, and uses textureGrad', () => {
+  const { doc, win } = makeFakeDoc();
+  const shaderSrc = fs.readFileSync(path.join(ROOT, 'vendor/ambient-fx/ambient-fx-shader.js'), 'utf8');
+  const clientSrc = fs.readFileSync(path.join(ROOT, 'vendor/ambient-fx/ambient-fx-client.js'), 'utf8');
+  vm.runInNewContext(shaderSrc, win);
+  vm.runInNewContext(clientSrc, win);
+
+  let now = 1000;
+  let getStateCalls = 0;
+  win.performance.now = () => now;
+  win.__agPrism = {
+    getState: () => {
+      getStateCalls += 1;
+      // Mirror real ui-runtime.js normCfg() returning a fresh object reference every call
+      return { cfg: { ambientGlowStyle: 'ascii', ambientGlowSpeed: '0.5', ambientGlowHeight: '0.3', ambientIntensity: '100', performanceMode: win._pm || 'quality', motionLevel: 'subtle' } };
+    },
+  };
+
+  let rafCb = null;
+  win.requestAnimationFrame = (fn) => { rafCb = fn; return 1; };
+  const ctrl = win.__agPrismAmbientFxFactory.createAmbientFxController({ window: win, document: doc, disableWorker: true });
+  win._pm = 'quality';
+  ctrl.sync({ ambientGlowStyle: 'ascii', ambientGlowSpeed: '0.5', ambientGlowHeight: '0.3', ambientIntensity: '100', performanceMode: 'quality', motionLevel: 'subtle' });
+  const callsAfterSync = getStateCalls;
+
+  const d0 = ctrl.getDebugState().drawCount;
+  // First tick draws at t=1000
+  rafCb(now);
+  assert.equal(ctrl.getDebugState().drawCount, d0 + 1);
+  // Calm ambient frame at +16.6ms must skip (30fps target = 33.33ms) and hit TTL cache (0 extra getState calls)
+  now = 1016.6; rafCb(now);
+  assert.equal(ctrl.getDebugState().drawCount, d0 + 1, 'calm ambient quality mode must skip intermediate 60Hz tick');
+  assert.equal(getStateCalls, callsAfterSync, 'readLiveCfg must cache by TTL even when getState() returns a new object');
+  // At +33.4ms it draws cleanly (steady 30fps)
+  now = 1033.4; rafCb(now);
+  assert.equal(ctrl.getDebugState().drawCount, d0 + 2, 'calm ambient quality mode must draw at ~30fps');
+
+  // Hovering near the bottom ASCII dome boosts back to full 60fps immediately
+  now = 1040;
+  doc.emit('pointermove', { clientX: 640, clientY: 660 });
+  now = 1050; rafCb(now);
+  assert.equal(ctrl.getDebugState().drawCount, d0 + 3, 'active pointer over ASCII dome must boost back to full VSync');
+
+  // Performance mode: calm pacing is 41.67ms; hot burst keeps 60fps cap (16.67ms) rather than uncapped VSync
+  win._pm = 'performance';
+  ctrl.sync({ performanceMode: 'performance' });
+  const d1 = ctrl.getDebugState().drawCount;
+  now = 2000; rafCb(now); // baseline draw after ptrHot expires
+  assert.equal(ctrl.getDebugState().drawCount, d1 + 1);
+  now = 2033.4; rafCb(now); // < 41.67ms -> skip
+  assert.equal(ctrl.getDebugState().drawCount, d1 + 1, 'calm performance mode must skip ticks under 41.67ms');
+  now = 2042; rafCb(now); // >= 41.67ms -> draw
+  assert.equal(ctrl.getDebugState().drawCount, d1 + 2, 'calm performance mode must draw at >= 41.67ms');
+  // Click burst in performance mode stays capped at 60fps (16.67ms)
+  now = 2045;
+  doc.emit('pointerdown', { clientX: 640, clientY: 200 });
+  now = 2050; rafCb(now); // only 8ms since 2042 -> capped
+  assert.equal(ctrl.getDebugState().drawCount, d1 + 2, 'hot performance mode must keep 60fps cap');
+  now = 2060; rafCb(now); // 18ms since 2042 -> draw
+  assert.equal(ctrl.getDebugState().drawCount, d1 + 3, 'click burst in performance mode must boost up to 60fps');
+
+  // Shader preserves conservative bounding-dome early out, dead-cell skip, and explicit textureGrad
+  assert.ok(shaderSrc.includes('dxE * dxE + dyE * dyE'), 'shader must keep bounding-dome early out');
+  assert.ok(shaderSrc.includes('if (alive > 0.002)'), 'shader must skip atlas sampling for dead cells');
+  assert.ok(shaderSrc.includes('textureGrad(uAtlas'), 'shader must use textureGrad inside divergent branch');
+  assert.equal(shaderSrc.includes('texture(uAtlas'), false, 'shader must not use implicit-derivative texture(uAtlas) in divergent flow');
+  ctrl.destroy();
+});
+
 test('Ch33 ambientFx 12-locale dictionary completeness', () => {
   const keys = ['appAmbientGlowStyle', 'ao.glowAura', 'appAmbientGlowColor', 'appAmbientGlowHex', 'appAmbientGlowHeight', 'appAmbientGlowCell', 'appAmbientGlowDensity', 'appAmbientGlowSpeed', 'ao.glowViolet', 'ao.glowAtmosphere', 'appAmbientGlowBurst', 'appAmbientGlowBurstDesc'];
   const cjk = require(path.join(ROOT, 'vendor/prism-dock/dock-i18n-v3-cjk.js'));

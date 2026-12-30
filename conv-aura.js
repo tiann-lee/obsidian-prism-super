@@ -328,7 +328,11 @@
         !isAB() && checkWindowFocused() && (wb = false);
         if (isH()) return a.releaseBacking?.();
         const act = isMS() && !isP();
-        if (!act) return (!a.sleeping || (!isMS() && !a.backingReleased)) && a.wake(true);
+        if (!act) {
+          const isOff = ga(MO_A) === 'off';
+          const needWake = !a.sleeping || (isOff && !a.backingReleased) || (!isMS() && !isOff && a.backingReleased);
+          return needWake && a.wake(true);
+        }
         const nowSync = readNowMs(), pfS = isPerf();
         const idleDrop = !a.sleeping && ((pfS && nextPhase === 'idle' && nowSync - a.phaseAt >= IDLE_MS) || (nextPhase === 'long-task-complete' && !a.unfocusedHold && nowSync - a.phaseAt >= LONG_C_MS));
         const shouldResume = act && a.sleeping && ((a.sleepReason !== 'settled' && a.sleepReason !== 'ambient-zero' && a.sleepReason !== 'error-cleared') || (!pfS && nextPhase === 'idle' && a.sleepReason === 'settled'));
@@ -655,8 +659,13 @@
         }
         if (!hasBuf) return (state.lastOptics = opt), slp('no-backing');
         const still = !flow || stIdl;
+        const dropBacking = isP() || ga(MO_A) === 'off' || (effAmb * (opt?.strength || 0)) <= 0;
+        if ((isD() || !flow || stIdl) && dropBacking) {
+          state.lastOptics = opt;
+          return relB(!flow ? (isP() ? 'hidden' : 'motion-still') : 'settled');
+        }
         state.lastOptics = opt; paint(opt, still);
-        if (isD() || !flow || stIdl) { const rs = !flow ? (isP() ? 'hidden' : 'motion-still') : 'settled'; return !flow || (effAmb * (opt?.strength || 0)) <= 0 ? relB(rs) : slp(rs); }
+        if (isD() || !flow || stIdl) return slp(!flow ? (isP() ? 'hidden' : 'motion-still') : 'settled');
         wakeSt();
         const PD = { start: START_MS, complete: COMP_MS, 'awaiting-decision': DEC_MS, 'error-halted': ERR_MS, 'long-task-complete': LONG_C_MS, idle: IDLE_MS };
         let nextD = burst ? bGap : sMs;

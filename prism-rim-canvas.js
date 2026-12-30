@@ -112,7 +112,7 @@ const toneKeyOf = (dark) => {
 const rimOff = () => {
   if (mRed?.()) return true;
   const m = gh(CS + 'motion') || '', p = gh(CS + 'perf-mode') || '';
-  return m === 'off' || m === 'subtle' || p === 'performance' || p === 'eco';
+  return m === 'off' || p === 'performance' || p === 'eco';
 };
 const isH = () => !!(getDoc()?.hidden), isWB = () => isH() || gh(CS + 'win-blur') === '1', isRimOn = () => (!ok || ok()) && !rimOff() && readAmb() > 0.001;
 const ptrIn = () => ptr.x >= -1000, hasLitRim = () => pB.some((e) => !e.cl) || !!(oE && !oE.cl);

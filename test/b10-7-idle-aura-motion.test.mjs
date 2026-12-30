@@ -258,12 +258,20 @@ test('B10-7 (#213): performance/eco, subtle/off, blur, hidden, and ambient=0 str
     env.emitDoc('visibilitychange');
     assert.equal(inst.sleeping, false);
 
-    // 5) motionLevel subtle/off -> 0fps sleep + VRAM release
+    // 5) motionLevel subtle -> 0fps sleep (retains static glow frame, no redundant repaint on repeated sync); motionLevel off -> 0fps sleep + VRAM release
     env.setMotionOk(false);
-    assert.equal(inst.sleeping, true, 'motion subtle/off must sleep immediately');
+    assert.equal(inst.sleeping, true, 'motion subtle must sleep immediately');
+    assert.equal(inst.backingReleased, false, 'motion subtle must retain static aura frame instead of erasing it');
     const dSub = env.draws.length;
+    env.ctl.sync();
+    env.ctl.sync();
+    assert.equal(env.draws.length, dSub, 'repeated sync() in subtle mode must not repaint static frame');
     env.advance300Hz(800);
-    assert.equal(env.draws.length, dSub, 'subtle/off motion must draw 0 frames');
+    assert.equal(env.draws.length, dSub, 'subtle motion must draw 0 frames');
+    const relOffBefore = env.getReleasedBacking();
+    env.html.setAttribute('data-ag-cs-motion', 'off');
+    assert.equal(inst.sleeping, true, 'motion off must remain asleep');
+    assert.ok(env.getReleasedBacking() > relOffBefore, 'motion off must release GPU backing store');
     env.setMotionOk(true);
     assert.equal(inst.sleeping, false);
 

@@ -761,7 +761,15 @@ test('data-ag-cs-prism-reflect="top" 对称顶部同源棱镜反射：物理光�
       '昼光顶部反射不得残留暗炭色 15,23,42 或 rgba(30,64,175,.52)'
     );
 
-    // 6) rimOff() 门控（motion=off）下 invalidateMetrics 立即回收画布，且后续移动指针 0 rAF 0 绘制
+    // 6a) motion=subtle 仍保留指针追踪悬停光边（静止 0 rAF 0 CPU，移动即亮）
+    html.setAttribute('data-ag-cs-motion', 'subtle');
+    ctl.invalidateMetrics();
+    topCv._ctx.ops.length = 0;
+    ctl.onPointerMove({ clientX: 430, clientY: 310, target: composerCard });
+    drainRafs();
+    assert.ok(topCv._ctx.ops.some((op) => op[0] === 'stroke'), 'motion=subtle 时悬停光边应继续响应指针绘制');
+
+    // 6b) rimOff() 门控（motion=off）下 invalidateMetrics 立即回收画布，且后续移动指针 0 rAF 0 绘制
     html.setAttribute('data-ag-cs-motion', 'off');
     ctl.invalidateMetrics();
     assert.equal(topCv.width, 0, 'rimOff() 时 invalidateMetrics 必须将顶部反射画布收缩为 0x0');

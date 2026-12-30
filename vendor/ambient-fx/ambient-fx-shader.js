@@ -129,6 +129,11 @@ void main(){
       bHit = uBurstAmp * bk * bk;
     }
   }
+  // Conservative bounding-dome early out: skips both value-noise octaves outside the dome (safe margin above max ~1.42).
+  float invB = 1.0 / 1.045;
+  float dxE = (cUv.x - 0.5) * (asp / 1.35) * invB;
+  float dyE = (cUv.y + rhCap * 0.20) / (rhCap * 1.02) * invB;
+  if (bHit <= 0.001 && (dxE * dxE + dyE * dyE) > 1.72) { fragColor = vec4(0.0); return; }
   float field = shapeField(cUv - vec2(0.0, bHit * 0.035), t, asp, rhCap);
   float effField = clamp(field + bHit * 0.24 * smoothstep(rhCap, max(0.01, rhCap * 0.45), fullUv.y), 0.0, 1.0);
   if (effField <= 0.004) { fragColor = vec4(0.0); return; }
@@ -140,28 +145,35 @@ void main(){
   float wave = 0.88 + 0.16 * sin(cUv.x * 5.2 - t * 1.45 + cUv.y * 3.1);
   float litF = clamp(effField * wave + scram * 0.28 + bHit * 0.52, 0.0, 1.0);
 
-  float cellRnd = h21(cell * 1.17 + vec2(3.1, 7.3));
-  float cellPh = cellRnd * 6.2831853;
-  float cyc = t * (0.85 + h21(cell + vec2(7.1, 2.3)) * 1.55) + cellRnd * 11.0;
-  float cycStep = floor(cyc), cycFrac = fract(cyc);
-  float flipFade = max(bHit * 0.85, smoothstep(0.0, 0.18, cycFrac) * smoothstep(1.0, 0.82, cycFrac));
-  float shimmer = max(bHit * 0.95, 0.42 + 0.58 * (0.5 + 0.5 * sin(t * (2.6 + cellRnd * 2.8) + cellPh)));
-  float alive = smoothstep(1.0 - uDensity - 0.12, 1.0 - uDensity + 0.18, litF * 1.06 + cellRnd * 0.34 + bHit * 0.35);
-
-  float baseIdx = 1.0 + mod(floor(litF * 10.5 + (cellRnd - 0.5) * 4.0) + floor(h21(cell + cycStep * 0.37) * 5.0), 15.0);
-  float scramIdx = 1.0 + floor(h21(cell + floor(t * 14.0)) * 15.0);
-  float idx = mix(baseIdx, scramIdx, step(0.18, scram));
-
-  float ax = (clamp(floor(idx), 0.0, 15.0) + clamp(cellF.x, 0.04, 0.96)) / 16.0;
-  float rawA = texture(uAtlas, vec2(ax, 1.0 - clamp(cellF.y, 0.04, 0.96))).a;
-  float glyphAlpha = smoothstep(0.30, 0.56, rawA);
-
   vec3 cellCol = evalPalette(litF);
   float washA = (pow(field, 1.45) * 0.25 * wave + bHit * 0.20 * smoothstep(0.004, 0.18, field)) * topFade * uIntensity;
-  float gA = glyphAlpha * alive * litF * shimmer * flipFade * (0.86 + bHit * 0.48) * topFade * uIntensity;
+  float cellRnd = h21(cell * 1.17 + vec2(3.1, 7.3));
+  float alive = smoothstep(1.0 - uDensity - 0.12, 1.0 - uDensity + 0.18, litF * 1.06 + cellRnd * 0.34 + bHit * 0.35);
+  float gA = 0.0;
+  vec3 gRgb = vec3(0.0);
+  // Skip glyph hash, sin shimmer, and atlas sample for dead/invisible cells (visually lossless, <1 LSB at peak burst).
+  // Use textureGrad with analytic screen-space derivatives to avoid GLSL ES 3.00 implicit-derivative UB in divergent flow.
+  if (alive > 0.002) {
+    float cellPh = cellRnd * 6.2831853;
+    float cyc = t * (0.85 + h21(cell + vec2(7.1, 2.3)) * 1.55) + cellRnd * 11.0;
+    float cycStep = floor(cyc), cycFrac = fract(cyc);
+    float flipFade = max(bHit * 0.85, smoothstep(0.0, 0.18, cycFrac) * smoothstep(1.0, 0.82, cycFrac));
+    float shimmer = max(bHit * 0.95, 0.42 + 0.58 * (0.5 + 0.5 * sin(t * (2.6 + cellRnd * 2.8) + cellPh)));
+    float glyphMul = alive * litF * shimmer * flipFade * (0.86 + bHit * 0.48) * topFade * uIntensity;
+    if (glyphMul > 0.002) {
+      float baseIdx = 1.0 + mod(floor(litF * 10.5 + (cellRnd - 0.5) * 4.0) + floor(h21(cell + cycStep * 0.37) * 5.0), 15.0);
+      float scramIdx = 1.0 + floor(h21(cell + floor(t * 14.0)) * 15.0);
+      float idx = mix(baseIdx, scramIdx, step(0.18, scram));
+      float ax = (clamp(floor(idx), 0.0, 15.0) + clamp(cellF.x, 0.04, 0.96)) / 16.0;
+      float ay = 1.0 - clamp(cellF.y, 0.04, 0.96);
+      float rawA = textureGrad(uAtlas, vec2(ax, ay), vec2(1.0 / (16.0 * cs), 0.0), vec2(0.0, -1.0 / cs)).a;
+      gA = smoothstep(0.30, 0.56, rawA) * glyphMul;
+      vec3 gCol = mix(cellCol, uC2, clamp(0.35 + 0.55 * bHit, 0.0, 0.9));
+      gRgb = mix(gCol, uC3, 0.22 + 0.24 * scram) * gA;
+    }
+  }
   float dith = (ign(gl_FragCoord.xy) - 0.5) * 0.009 * smoothstep(0.004, 0.06, washA + gA);
-  vec3 gCol = mix(cellCol, uC2, clamp(0.35 + 0.55 * bHit, 0.0, 0.9));
-  vec3 rgb = cellCol * washA + mix(gCol, uC3, 0.22 + 0.24 * scram) * gA + vec3(dith);
+  vec3 rgb = cellCol * washA + gRgb + vec3(dith);
   float a = clamp(washA + gA * 0.96, 0.0, 0.96);
   fragColor = vec4(clamp(rgb, 0.0, a), a);
 }`;

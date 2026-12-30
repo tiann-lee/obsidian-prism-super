@@ -34,6 +34,7 @@
     let destroyed = false, lost = false, blurred = false, listenersBound = false, mqReduced = null, mqMatches = false;
     let ptrUv = [-2, -2], ptrDirty = false, burstPt = [0, 0], burstAtMs = -99999, bShown = false, lastBurstActive = false;
     let cachedW = 0, cachedH = 0, cachedRect = null, cachedRectAt = 0, cachedPalKey = '', cachedPal = null, lastCrop = -1, lastStateSig = '', lastFastKey = '';
+    let ptrActiveAt = -99999, cachedCfg = null, cachedCfgAt = -99999;
     const cfg = {
       ambientGlowStyle: 'ascii', ambientGlowColor: 'auto', ambientGlowCustomHex: '#7c3aed',
       ambientGlowHeight: '0.2', ambientGlowCellSize: '9', ambientGlowDensity: '0.65',
@@ -41,9 +42,14 @@
     };
     const liveOverrides = {};
     const nowMs = () => (win.performance?.now ? win.performance.now() : Date.now());
-    const readLiveCfg = () => {
+    const readLiveCfg = (force = false) => {
+      const n = nowMs();
+      // Cache purely by TTL because host getState() allocates a fresh cfg object on every call; sync() passes force=true.
+      if (!force && cachedCfg && n >= cachedCfgAt && n - cachedCfgAt < 250) return cachedCfg;
       const lc = safeCall(() => (win.__agPrism || G.__agPrism || win.__agClaudeStyle)?.getState?.()?.cfg);
-      return lc && typeof lc === 'object' ? { ...cfg, ...lc, ...liveOverrides } : { ...cfg, ...liveOverrides };
+      cachedCfgAt = n;
+      cachedCfg = lc && typeof lc === 'object' ? { ...cfg, ...lc, ...liveOverrides } : { ...cfg, ...liveOverrides };
+      return cachedCfg;
     };
     const onMqChange = (ev) => { mqMatches = Boolean(ev?.matches); if (!destroyed) updateState(true); };
     const isReduced = (c) => {
@@ -418,14 +424,20 @@
     }
     function tick(ms) {
       rafId = 0;
-      const n = typeof ms === 'number' ? ms : nowMs(), c = readLiveCfg();
+      const n = nowMs(), c = readLiveCfg();
       if (shouldPause(c)) { hideBurst(); return; }
-      const hasB = isBurstOn(c) && (n - burstAtMs) < BURST_DUR_S * 1000;
-      if (clampNum(c.ambientGlowSpeed, 0, 2, 0.5) <= 0 && !hasB) { hideBurst(); return; }
+      const spd = clampNum(c.ambientGlowSpeed, 0, 2, 0.5);
+      const hasB = isBurstOn(c) && burstAtMs >= 0 && n >= burstAtMs && (n - burstAtMs) < BURST_DUR_S * 1000;
+      if (spd <= 0 && !hasB) { hideBurst(); return; }
       if (!hasB && isTransitionGuarded()) { if (win.requestAnimationFrame) rafId = win.requestAnimationFrame(tick); return; }
-      const gap = c.performanceMode === 'performance' ? 16.67 : 0;
-      if (gap > 0 && lastDraw && n - lastDraw < gap * 0.88) { rafId = win.requestAnimationFrame(tick); return; }
-      lastDraw = n;
+      // Adaptive pacing: keep 60fps cap in performance mode even while hot; calm breathing paces at 30fps
+      // (41.67ms in performance mode => 20fps@60Hz / 24fps@120Hz), and lifts when speed > 1.0 so fast flow stays smooth.
+      const perf = c.performanceMode === 'performance';
+      const ptrHot = ptrActiveAt > 0 && n >= ptrActiveAt && (n - ptrActiveAt) < 450;
+      const gap = (hasB || ptrHot) ? (perf ? 16.67 : 0) : (spd > 1.0 ? (perf ? 33.33 : 16.67) : (perf ? 41.67 : 33.33));
+      const tickAt = typeof ms === 'number' && n >= ms - 16 && n - ms < 1000 ? ms : n;
+      if (gap > 0 && lastDraw && tickAt - lastDraw < gap - 1.5) { if (win.requestAnimationFrame) rafId = win.requestAnimationFrame(tick); return; }
+      lastDraw = tickAt;
       drawFrame(n, c);
       if (win.requestAnimationFrame) rafId = win.requestAnimationFrame(tick);
     }
@@ -436,7 +448,7 @@
       if (!rafId && win.requestAnimationFrame) rafId = win.requestAnimationFrame(tick);
     }
     function updateState(force) {
-      const n = nowMs(), c = readLiveCfg();
+      const n = nowMs(), c = readLiveCfg(true);
       if (shouldPause(c)) { stopLoop(); hideBurst(); return; }
       if (mode === 'worker-webgl2') postWorkerDraw(n, c, Boolean(force));
       else drawFrame(n, c);
@@ -452,8 +464,12 @@
       if (!targetEl) return;
       const r = readCachedRect();
       if (!r || r.width <= 0 || r.height <= 0) return;
-      ptrUv = [(ev.clientX - r.left) / r.width, 1 - (ev.clientY - r.top) / r.height]; ptrDirty = true;
-      if (!rafId && clampNum(readLiveCfg().ambientGlowSpeed, 0, 2, 0.5) <= 0) drawFrame(nowMs());
+      const ux = (ev.clientX - r.left) / r.width, uy = 1 - (ev.clientY - r.top) / r.height;
+      ptrUv = [ux, uy]; ptrDirty = true;
+      const c = readLiveCfg();
+      // Only boost back to full 60fps when pointer hovers near the visible ASCII rise dome
+      if (uy >= 0 && uy <= resolveRiseH(c) + 0.08 && ux >= 0 && ux <= 1) ptrActiveAt = nowMs();
+      if (!rafId && clampNum(c.ambientGlowSpeed, 0, 2, 0.5) <= 0) drawFrame(nowMs(), c);
     };
     const onPtrDown = (ev) => {
       const c = readLiveCfg();
@@ -500,7 +516,7 @@
         Object.assign(cfg, nextCfg);
         for (const k of OVERRIDE_KEYS) if (Object.prototype.hasOwnProperty.call(nextCfg, k)) liveOverrides[k] = nextCfg[k];
       }
-      const c = readLiveCfg();
+      const c = readLiveCfg(true);
       if (isOffCfg(c)) { unmountHost(); return { ok: true, status: 'off' }; }
       if (!isBurstOn(c)) { burstAtMs = -99999; hideBurst(); }
       bindListeners();

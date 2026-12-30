@@ -679,6 +679,7 @@ test('Issue #350 (Bug 3): Studio Home reserves 68px top clearance below floating
   assert.ok(flat.includes(studioRule), 'Studio Home must apply padding-block:68px 16px!important to prevent top greeting/panel clipping');
   assert.ok(flat.includes(crabRule), 'Studio Home with dual mascots must preserve padding-bottom:72px!important');
   assert.ok(flat.indexOf(crabRule) > flat.indexOf(studioRule), 'has-crab padding-bottom override must appear after base Studio Home padding-block rule');
+  assert.ok(flat.includes('html[data-ag-cs-style]:not([data-ag-cs-home="off"]) .agy-home>div:not(.ag-cs-ripple-host)>div.shrink-0.pb-6{padding-bottom:16px!important}'), 'Home composer wrapper must align pb-6 to conversation pb-4 (16px) without affecting home=off');
 });
 
 test('Ch12 homeStudio tracks language in cfgSig & expression hash, hot-reloads new language immediately, and includes en fallback under auto within 84 KB budget', () => {

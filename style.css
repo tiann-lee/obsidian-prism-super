@@ -335,6 +335,7 @@ border-left:1px solid var(--ag-cs-thought-rule)!important;padding:2px 0 2px 11px
 & .ag-cs-home-panel-seat{display:none!important}
 }
 &[data-ag-cs-home="studio"][data-ag-cs-has-crab="1"] .agy-home>div:not(.ag-cs-ripple-host)>div:first-child{padding-bottom:72px !important;}
+&:not([data-ag-cs-home="off"]) .agy-home>div:not(.ag-cs-ripple-host)>div.shrink-0.pb-6{padding-bottom:16px!important}
 &[data-ag-cs-home="classic"] .agy-home [data-testid="home-greeting"] .home-greeting-mark{width:44px!important;height:44px!important;opacity:.92!important;mask-image:none!important}
 &[data-ag-cs-logo-ink="accent"] :is(.agy-home [data-testid="home-greeting"] .home-greeting-mark,[data-testid="app-icon-new-conversation-button"],[data-testid="app-logo-menu-trigger"]>svg:first-of-type){color:var(--ag-cs-accent)!important;opacity:.95!important}
 &[data-ag-cs-logo-ink="foreground"] :is(.agy-home [data-testid="home-greeting"] .home-greeting-mark,[data-testid="app-icon-new-conversation-button"],[data-testid="app-logo-menu-trigger"]>svg:first-of-type){color:var(--foreground)!important;opacity:.9!important}

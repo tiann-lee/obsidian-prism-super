@@ -155,6 +155,7 @@ test('B10-6: prism-rim-canvas uses ip=0 outer-flush restrained reflect="bottom" 
     setTimeout, clearTimeout, module: mod, exports: mod.exports,
   });
   ctx.globalThis = ctx;
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'src/runtime/prism-rim-geo.js'), 'utf8'), ctx, { filename: 'src/runtime/prism-rim-geo.js' });
   vm.runInContext(src, ctx, { filename: 'prism-rim-canvas.js' });
 
   const ctl = ctx.__agPrismRimCanvas.createPrismRimCanvasController({

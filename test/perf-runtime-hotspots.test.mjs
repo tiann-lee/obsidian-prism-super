@@ -642,6 +642,7 @@ test('4. prism-rim-canvas.js sets display:none on clrEnt & 241..280px outer zone
     Set, Map, Array, Math, Number, String, Boolean, Object,
   };
   sb.window = sb.globalThis = sb;
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src/runtime/prism-rim-geo.js'), 'utf8'), sb);
   vm.runInNewContext(rimSrc, sb);
 
   const ctl = sb.__agPrismRimCanvas.createPrismRimCanvasController({

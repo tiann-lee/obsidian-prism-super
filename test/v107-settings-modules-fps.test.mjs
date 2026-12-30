@@ -605,6 +605,7 @@ test('prism-rim-canvas (1A & #8b): follows targetFps (native/180/120/60) without
   };
   sb.window = sb;
   sb.globalThis = sb;
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src/runtime/prism-rim-geo.js'), 'utf8'), sb);
   vm.runInNewContext(src, sb);
 
   let gapMs = 0;

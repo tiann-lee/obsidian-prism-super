@@ -343,6 +343,7 @@ function bootUiRuntime(initialCfg = {}, opts = {}) {
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'animated-icons.js'), 'utf8'), sb);
   sb.__agAnimatedIcons = { ...sb.__agAnimatedIcons, renderIcon: (name) => `<path data-icon="${name}"/>`, ...(opts.extraGlobals?.__agAnimatedIcons || {}) };
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'stream-choreography.js'), 'utf8'), sb);
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src/runtime/prism-rim-geo.js'), 'utf8'), sb);
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'prism-rim-canvas.js'), 'utf8'), sb);
   const bootCfg = { ...cdp.DEFAULT_CONFIG, ...initialCfg };
   vm.runInNewContext(`(${uiMainFactory.toString()})(${JSON.stringify(bootCfg)})`, sb);

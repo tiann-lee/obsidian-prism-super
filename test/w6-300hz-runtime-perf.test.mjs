@@ -450,6 +450,7 @@ test('w6-2: ui-runtime omits Wave 6 whole-turn bleed marking, axO debounces chil
   sb.window = sb;
   sb.globalThis = sb;
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'stream-choreography.js'), 'utf8'), sb);
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src/runtime/prism-rim-geo.js'), 'utf8'), sb);
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'prism-rim-canvas.js'), 'utf8'), sb);
   const uiFactory = require(path.join(ROOT, 'ui-runtime.js'));
   vm.runInNewContext(`(${uiFactory.toString()})(${JSON.stringify(cdp.DEFAULT_CONFIG)})`, sb);

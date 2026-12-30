@@ -800,6 +800,7 @@ test('Wave 3 P1-1d prism-rim-canvas: origin-centered radial gradient cache + tra
   };
   sb.window = sb;
   sb.globalThis = sb;
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src/runtime/prism-rim-geo.js'), 'utf8'), sb);
   vm.runInNewContext(src, sb);
 
   const ctl = sb.__agPrismRimCanvas.createPrismRimCanvasController({

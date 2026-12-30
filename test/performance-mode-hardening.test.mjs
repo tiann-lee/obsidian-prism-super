@@ -900,6 +900,7 @@ test('Bug 4: performance-only drains disable prism-rim-canvas, cap dual-mascot-r
     };
     sb.window = sb;
     sb.globalThis = sb;
+    vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src/runtime/prism-rim-geo.js'), 'utf8'), sb);
     vm.runInNewContext(rimSrc, sb);
 
     const ctl = sb.__agPrismRimCanvas.createPrismRimCanvasController({

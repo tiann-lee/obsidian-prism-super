@@ -642,6 +642,7 @@ test('3) smooth-caret: 0 querySelectorAll(p,div), 0 full ed.textContent reads, a
 test('4) prism-rim-canvas: scrolling unrelated chat/sidebar containers and unrelated transitionend/animationend trigger 0 rect resets or rAF wakeups', () => {
   const env = createMiniDom();
   const rimSrc = fs.readFileSync(path.join(ROOT, 'prism-rim-canvas.js'), 'utf8');
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src/runtime/prism-rim-geo.js'), 'utf8'), env.win);
   vm.runInNewContext(rimSrc, env.win);
 
   const chatVp = env.makeEl('div', { attrs: { 'data-testid': 'autoscroll-viewport' } });
@@ -1044,6 +1045,7 @@ test('9) prism-rim-canvas & ui-runtime: paint-only transitionend triggers 0 forc
   // 9a) prism-rim-canvas: 纯绘制属性过滤 + 几何属性保留 pDirty 刷新
   const rimEnv = createMiniDom();
   const rimSrc = fs.readFileSync(path.join(ROOT, 'prism-rim-canvas.js'), 'utf8');
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src/runtime/prism-rim-geo.js'), 'utf8'), rimEnv.win);
   vm.runInNewContext(rimSrc, rimEnv.win);
 
   const box = rimEnv.makeEl('div', {

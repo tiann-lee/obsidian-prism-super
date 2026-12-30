@@ -412,6 +412,7 @@ test('2) PR #114 home top-toolbar clearance + ask_question frame-0 peek/pointer-
   env.win.__agPrismI18nCore = i18nCore;
   env.win.__agPrismI18nLocales = i18nLocales;
   vm.runInNewContext(rigSrc, env.win);
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src/runtime/prism-rim-geo.js'), 'utf8'), env.win);
   vm.runInNewContext(rimSrc, env.win);
   vm.runInNewContext(hopSrc, env.win);
 
@@ -678,6 +679,7 @@ test('5) prism-rim-canvas: 0-lag scroll/transitionend/animationend & 64ms rect s
 
   // Mount real dom-bus & prism-rim-canvas inside sandboxed VM (with ResizeObserver active, never firing on scroll/translate)
   vm.runInNewContext(domBusSrc, env.win);
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src/runtime/prism-rim-geo.js'), 'utf8'), env.win);
   vm.runInNewContext(rimSrc, env.win);
   const bus = env.win.__agDomBus;
   assert.ok(bus && typeof bus.observeSize === 'function', 'dom-bus must be active');

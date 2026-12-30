@@ -799,6 +799,7 @@ test('A1 prism-rim-canvas: hidden immediate 0x0 shrink, visible idle timeout shr
   };
   sb.window = sb;
   sb.globalThis = sb;
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src/runtime/prism-rim-geo.js'), 'utf8'), sb);
   vm.runInNewContext(src, sb);
 
   const ctl = sb.__agPrismRimCanvas.createPrismRimCanvasController({

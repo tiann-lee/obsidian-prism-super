@@ -36,6 +36,9 @@ function loadModuleInSandbox(relPath, extraGlobals = {}) {
   });
   ctx.globalThis = ctx;
   ctx.window = extraGlobals.window || ctx;
+  if (relPath === 'prism-rim-canvas.js') {
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'src/runtime/prism-rim-geo.js'), 'utf8'), ctx, { filename: 'src/runtime/prism-rim-geo.js' });
+  }
   vm.runInContext(code, ctx, { filename: relPath });
   return { exports: mod.exports, ctx };
 }

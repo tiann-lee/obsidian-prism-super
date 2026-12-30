@@ -566,6 +566,7 @@ test('perf guard 12: prism-rim-canvas skips canvas resize when inactive and stre
     Set, Map, Array, Math, Number, String, Boolean,
   };
   sb.globalThis = sb;
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src/runtime/prism-rim-geo.js'), 'utf8'), sb);
   vm.runInNewContext(rimSrc, sb);
   const ctl = sb.__agPrismRimCanvas.createPrismRimCanvasController({
     isDestroyed: () => false,
@@ -958,6 +959,7 @@ test('perf guard 16: smooth-caret avoids sel.isCollapsed forced layout, prism-ri
     Set, Map, Array, Math, Number, String, Boolean,
   };
   sbRim.globalThis = sbRim;
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src/runtime/prism-rim-geo.js'), 'utf8'), sbRim);
   vm.runInNewContext(rimSrc, sbRim);
   const rimCtl = sbRim.__agPrismRimCanvas.createPrismRimCanvasController({
     isDestroyed: () => false, isDarkTheme: () => true, motionReduced: () => false,

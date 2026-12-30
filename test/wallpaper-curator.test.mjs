@@ -2703,6 +2703,7 @@ test('live-scene (live-wgc) cold start and hot switch update --ag-wp-prism-0..3,
   env.loadScript('live-scene-worker-src.js');
   env.loadScript('live-scene-stage.js');
   loadFullRuntimeInSandbox(env);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'src/runtime/prism-rim-geo.js'), 'utf8'), env.sandbox);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'prism-rim-canvas.js'), 'utf8'), env.sandbox);
 
   const parseVarsTag = () => {

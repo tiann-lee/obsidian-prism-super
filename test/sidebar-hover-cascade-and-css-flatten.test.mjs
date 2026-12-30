@@ -383,6 +383,7 @@ test('PR #76 real sidebar-split, 2-level Base UI HoverCard portal isolation, hos
       Map, Set, Array, Object, Math, Number, String, Boolean, RegExp,
     };
     sb.window = sb; sb.globalThis = sb;
+    vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'src/runtime/prism-rim-geo.js'), 'utf8'), sb);
     vm.runInNewContext(rimSrc, sb);
     const ctl = sb.__agPrismRimCanvas.createPrismRimCanvasController({
       isDestroyed: () => false, isDarkTheme: () => true, motionReduced: () => false,

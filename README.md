@@ -29,7 +29,7 @@
 
 <img src="assets/screenshots/cyberpunk/cyberpunk-hero.jpg" width="100%" alt="Obsidian Prism特调版 赛博朋克实机工作台" />
 
-<sub>实机全貌：当前运行 `cyberpunk-night-city` 主题（`ambientGlowStyle: ascii`、`composerRadius: pill`、`composerPrismRim: accent`、`hostAccent: on`、`convTextColor: off`）。</sub>
+<sub>实机全貌：当前运行 `cyberpunk-night-city` 主题（`ambientGlowStyle: ascii`、`composerRadius: pill`、`composerPrismRim: accent`、`hostAccent: on`、`convTextColor: off`）。注：右侧面板内「当前额度」双池进度条来自其他插件，非本插件自带。</sub>
 
 </div>
 
@@ -53,9 +53,9 @@
 
 ## 赛博朋克实机细节一览
 
-| 极简控制坞（64px 图文分区导航） | 单细线清爽概览面板（霓虹黄双池额度） |
-| :---: | :---: |
-| <img src="assets/screenshots/cyberpunk/cyberpunk-dock.jpg" width="320" alt="新版 Prism 控制坞 64px 图文分区导航与精简外观首屏" /> | <img src="assets/screenshots/cyberpunk/cyberpunk-overview.jpg" width="320" alt="单细线清爽概览面板与双池额度条" /> |
+| 极简控制坞（64px 图文分区导航） |
+| :---: |
+| <img src="assets/screenshots/cyberpunk/cyberpunk-dock.jpg" width="340" alt="新版 Prism 控制坞 64px 图文分区导航与精简外观首屏" /> |
 
 | 胶囊输入框 + 同心流光光边 + 底部 ASCII 字符海 |
 | :---: |

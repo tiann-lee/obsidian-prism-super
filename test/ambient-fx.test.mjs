@@ -237,6 +237,47 @@ test('Ch33 ambientFx controller: restores position, clears moTimer, unmounts on 
   assert.equal(main.style.position, 'static');
 });
 
+test('Ch33 ambientFx ignores out-of-bounds / sidebar clicks and yields during route transitions', () => {
+  const { doc, win } = makeFakeDoc();
+  const shaderSrc = fs.readFileSync(path.join(ROOT, 'vendor/ambient-fx/ambient-fx-shader.js'), 'utf8');
+  const clientSrc = fs.readFileSync(path.join(ROOT, 'vendor/ambient-fx/ambient-fx-client.js'), 'utf8');
+  vm.runInNewContext(shaderSrc, win);
+  vm.runInNewContext(clientSrc, win);
+
+  let rafCb = null;
+  win.requestAnimationFrame = (fn) => { rafCb = fn; return 1; };
+  const ctrl = win.__agPrismAmbientFxFactory.createAmbientFxController({ window: win, document: doc, disableWorker: true });
+  ctrl.sync({ ambientGlowStyle: 'ascii', ambientGlowSpeed: '0.5', ambientIntensity: '100', motionLevel: 'ultra' });
+
+  // Out-of-bounds click (e.g. left sidebar outside main-content-body rect) must NOT trigger full-screen burst
+  doc.emit('pointerdown', { clientX: -120, clientY: 120, target: { closest: () => null } });
+  win.performance.now = () => 1200;
+  ctrl.sync({ ambientGlowHeight: '0.3' });
+  assert.equal(ctrl.getDebugState().burstVisible, false, 'out-of-bounds click must not start burst');
+
+  // Click originating from sidebar row must NOT trigger burst even if coordinates overlap
+  doc.emit('pointerdown', { clientX: 200, clientY: 120, target: { closest: (s) => (s.includes('conversation-row-sidebar') ? {} : null) } });
+  ctrl.sync({ ambientGlowHeight: '0.3' });
+  assert.equal(ctrl.getDebugState().burstVisible, false, 'sidebar row click must not start burst');
+
+  // During active route transition, tick() skips drawFrame but keeps rAF armed
+  win.__agPrismDomBus = { isTransitionGuarded: () => true };
+  const drawsBefore = ctrl.getDebugState().drawCount;
+  assert.equal(typeof rafCb, 'function');
+  const prevRaf = rafCb;
+  rafCb = null;
+  prevRaf(1500);
+  assert.equal(ctrl.getDebugState().drawCount, drawsBefore, 'tick must skip drawing while route transition is guarded');
+  assert.equal(typeof rafCb, 'function', 'tick must reschedule rAF to resume after transition');
+
+  // Once transition clears, tick resumes drawing immediately
+  win.__agPrismDomBus = { isTransitionGuarded: () => false };
+  const resumeRaf = rafCb;
+  resumeRaf(1800);
+  assert.equal(ctrl.getDebugState().drawCount, drawsBefore + 1, 'tick must resume drawing once transition finishes');
+  ctrl.destroy();
+});
+
 test('Ch33 ambientFx 12-locale dictionary completeness', () => {
   const keys = ['appAmbientGlowStyle', 'ao.glowAura', 'appAmbientGlowColor', 'appAmbientGlowHex', 'appAmbientGlowHeight', 'appAmbientGlowCell', 'appAmbientGlowDensity', 'appAmbientGlowSpeed', 'ao.glowViolet', 'ao.glowAtmosphere'];
   const cjk = require(path.join(ROOT, 'vendor/prism-dock/dock-i18n-v3-cjk.js'));

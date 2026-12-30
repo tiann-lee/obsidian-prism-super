@@ -86,6 +86,7 @@
       for (let i = 0; i < subs.length; i++) if (getA(subs[i], 'data-ag-ext-plugin') !== '1') subs[i].setAttribute?.('data-ag-ext-plugin', '1');
     }
   };
+  const MUTEX_CS_ROW = PROVIDERS.find((r) => r && r[1] === 'agy-claude-style') || null;
   function stampForeignMutation(m) {
     if (!m) return;
     if (isEl(m.target) && isForeignPluginNode(m.target) && getA(m.target, 'data-ag-ext-plugin') !== '1') {
@@ -93,14 +94,17 @@
     }
     const aN = m.addedNodes;
     if (!aN || !aN.length) return;
-    const canWalk = FOREIGN_NODE_SEL && !m.target?.closest?.('[data-testid="agent-response"],[data-testid="planner-response-text"],[data-testid="user-message"]');
+    let canWalk = -1;
     for (let j = 0; j < aN.length; j++) {
       const nd = aN[j];
       if (!isEl(nd)) continue;
       if (isForeignPluginNode(nd)) markExtSub(nd);
-      else if (canWalk && nd.querySelectorAll && (nd.firstElementChild || nd.children?.length)) {
-        const hits = nd.querySelectorAll(FOREIGN_NODE_SEL) || [];
-        for (let k = 0; k < hits.length; k++) if (isForeignPluginNode(hits[k])) markExtSub(hits[k]);
+      else if (nd.querySelectorAll && (nd.firstElementChild || nd.children?.length)) {
+        if (canWalk === -1) canWalk = (FOREIGN_NODE_SEL && !m.target?.closest?.('[data-testid="agent-response"],[data-testid="planner-response-text"],[data-testid="user-message"]')) ? 1 : 0;
+        if (canWalk === 1) {
+          const hits = nd.querySelectorAll(FOREIGN_NODE_SEL) || [];
+          for (let k = 0; k < hits.length; k++) if (isForeignPluginNode(hits[k])) markExtSub(hits[k]);
+        }
       }
     }
   }
@@ -155,7 +159,13 @@
         for (const sid of sids) { try { const el = (typeof doc.getElementById === 'function' ? doc.getElementById(sid) : null) || doc.querySelector?.('#' + sid); if (el && !isPrismOwn(el)) return true; } catch {} }
         for (const sel of sels) {
           try {
-            const list = typeof doc.querySelectorAll === 'function' ? Array.from(doc.querySelectorAll(sel) || []) : (typeof doc.querySelector === 'function' ? [doc.querySelector(sel)].filter(Boolean) : []);
+            if (typeof doc.querySelector === 'function') {
+              const first = doc.querySelector(sel);
+              if (!first) continue;
+              if (!isPrismOwn(first)) return true;
+              if (typeof doc.querySelectorAll !== 'function') continue;
+            }
+            const list = typeof doc.querySelectorAll === 'function' ? Array.from(doc.querySelectorAll(sel) || []) : [];
             if (list.some((el) => el && !isPrismOwn(el))) return true;
           } catch {}
         }
@@ -252,11 +262,17 @@
   }
 
   function syncThirdPartyMutex({ doc, win, detected } = {}) {
-    const res = detected || detectExternalPlugins(doc, win);
+    let hasClaudeStyle = false;
+    let res = detected;
+    if (res) {
+      hasClaudeStyle = Array.isArray(res.mutex) && res.mutex.some((m) => m && m.id === 'agy-claude-style');
+    } else {
+      hasClaudeStyle = Boolean(MUTEX_CS_ROW && matchProv(MUTEX_CS_ROW, doc, win));
+      res = { ctx: [], i18n: [], omni: [], coexistB: [], mutex: hasClaudeStyle ? [{ id: 'agy-claude-style', severity: 'warn' }] : [], heavyThemes: [] };
+    }
     try {
       const html = doc && doc.documentElement;
       if (html) {
-        const hasClaudeStyle = Array.isArray(res.mutex) && res.mutex.some((m) => m && m.id === 'agy-claude-style');
         if (hasClaudeStyle) {
           if (typeof html.getAttribute !== 'function' || html.getAttribute('data-ag-prism-mutex') !== 'agy-claude-style') {
             html.setAttribute?.('data-ag-prism-mutex', 'agy-claude-style');

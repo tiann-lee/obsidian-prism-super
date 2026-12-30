@@ -2,7 +2,7 @@
 if (typeof module === 'object' && module.exports) module.exports = factory;
 else root.__agCsUiMain = factory;
 })(typeof globalThis !== 'undefined' ? globalThis : window, function (initialConfig) {
-const VERSION = '1.1.7-beta.3-superman.1';
+const VERSION = '1.1.7-beta.3-superman.2';
 const D = document, W = window, GT = globalThis, ST = setTimeout, CT = clearTimeout, O = Object, AF = Array.from, isA = Array.isArray, M = Math, mx = M.max, mn = M.min, rd = M.round, SJ = JSON.stringify, LS = typeof localStorage !== 'undefined' ? localStorage : null;
 const cT = (t) => { if (t) CT(t); return 0; }, dNow = () => Date.now(), pNow = () => performance.now();
 const isFn = (v) => typeof v === 'function', isS = (v) => typeof v === 'string', isO = (v) => !!(v && typeof v === 'object'), strNe = (v) => (isS(v) && v ? v : '');
@@ -1596,7 +1596,7 @@ applyRootAttrs(effectiveFull);
 if (actualRouteJump) raCs('stage-glide|sonar|caustic'), fc && !inHome && sc.armConvEntryBottomPin?.(fc, readConvPinCtx(fc, ci));
 (effectiveFull || m) && stampBgCmdWrap(effectiveFull ? D : bgCmdNodes);
 !dhw && (frc || l) && syncBleedTables(effectiveFull || routeJumped || tableRemoved ? null : tableRoots);
-!deferRoutePostSync && (effectiveFull || turboRoots) && syncHostTurbo(effectiveFull ? D : turboRoots);
+!deferRoutePostSync && (effectiveFull || (!dhw && turboRoots)) && syncHostTurbo(effectiveFull ? D : turboRoots);
 (effectiveFull || r || s || a || isDis(axE)) && syncAuxSplit();
 const extNow = isExtTheme();
 isStudioHome() && (ih || inHome) && !hsMod() && reqHsCh();
@@ -1643,7 +1643,7 @@ const ex = isExtTheme(), cp = !ex && qs(cv, `${TK_SUB_SEL}, ${S_RP}`) ? measureC
 runGuardedMut(() => { cp && syncComposers({ cp }, false); stampBgCmdWrap(cv); syncBleedTables(); !ex && (sc.syncThinkingSparks?.(latestPrimaryModelInfo, latestPaneModelMap), sc.syncHeroCCaustics?.()); syncDs(); });
 scheduleHostEnhancerSync(false, { f: true }); qCaret(false, false, false);
 return true;
-}, 140, () => { const cv = verifyConv(); if (cv) runGuardedMut(() => syncHostAnimatedIcons([cv])), syncWf(), scanTh(); });
+}, 140, () => { const cv = verifyConv(); if (cv) runGuardedMut(() => { turboRoots && syncHostTurbo(turboRoots); syncHostAnimatedIcons([cv]); syncOffscreenRunningIo(); }), syncWf(), scanTh(); });
 } else if (deferRoutePostSync) {
 const expCi = ci || '', expHome = inHome, snapOff = !!(effectiveFull || s || c || o || r), snapWf = !!(f || routeJumped);
 getDomBus().scheduleTask('ui:route-post-sync', () => {
@@ -1657,7 +1657,7 @@ needTh && scanTh();
 }
 (f || g) && ensureSettingsSection();
 (frc || t || actualRouteJump) && ensurePulseBridge(!!(f || t || actualRouteJump));
-!deferRoutePostSync && (effectiveFull || s || c || o || r) && syncOffscreenRunningIo();
+!deferRoutePostSync && (effectiveFull || (!dhw && (s || c || o || r))) && syncOffscreenRunningIo();
 });
 if (effectiveFull || c || r || routeJumped) for (const k of ['PeriodicPicker', 'PeriodicStub']) safe(() => wp(k)?.onHostTriggerChanged?.());
 if (!dhw) {
@@ -1802,7 +1802,7 @@ const isEn = (b) => b && !b.disabled, sendBtn = cl(t, `${_ts('input-send-button'
 isEn(sendBtn) && (trackActivePaneFromTarget(sendBtn, false), ga(sendBtn, A_IC) === 'arrow-up-launch' && isMotionStandardOrUltra() && safe(() => motionEngine?.triggerIcon?.(sendBtn, 'launch')), fireSend(sendBtn, sendBtn));
 const qBtn = cl(t, _ts(T_QM) + ' button');
 isEn(qBtn) && (/send/i.test(`${ga(qBtn, 'aria-label') || ''} ${qBtn[K_TC] || ''}`) || qs(qBtn, '.lucide-arrow-right,.lucide-arrow-up,.lucide-send')) && sc.triggerSendLaunch?.(qBtn, qBtn);
-const sbRow = cl(t, S_SBR); sbRow && !isSbAct(t) && sc.prepareConvSwitchExit?.(sbRow);
+const sbRow = cl(t, S_SBR); sbRow && !isSbAct(t) && (getDomBus()?.beginRouteTransition?.(280), sc.prepareConvSwitchExit?.(sbRow));
 const copyBtn = cl(t, `[${A_IC}="copy-check"],pre button,button[aria-label*="Copy" i],button[aria-label*="复制"]`);
 isEn(copyBtn) && !isThoughtIsolatedNode(copyBtn) && (ga(copyBtn, A_IC) === 'copy-check' && !motionReduced() && isFn(motionEngine?.triggerIcon) && safe(() => motionEngine.triggerIcon(copyBtn, 'check', { revertAfterMs: 1600 })), notifyMascot('code-copied'));
 const navTurn = cl(t, `${_ts('conversation-navigator-turn')},${_ts('conversation-navigator-group')}`); navTurn && sc.triggerHeroESonar?.(navTurn);
@@ -1975,7 +1975,7 @@ if (seen) { if (seen.has(node) && seen.get(node) === pCtx) continue; seen.set(no
 const nt = tidOf(node);
 if (inEd && !nt && !isTkOrQHit(node) && !/^(?:BUTTON|STYLE|IMG)$/.test(tagU(node))) continue;
 isAdd && nt === T_SBR && ga(node, 'data-selected') === 'true' && stSbRun(node);
-if (!inEd && bS++ >= 40) { hit('rclbosg'); dirtyFlags.tk = dirtyFlags.cf = true; isAdd && isElementLike(tgt) && dTbRts.add(tgt); break; }
+if (!inEd && bS++ >= 40) { hit(pCtx?.c && !pCtx?.d ? 'rclbos' : 'rclbosg'); dirtyFlags.tk = dirtyFlags.cf = true; isAdd && isElementLike(tgt) && dTbRts.add(tgt); break; }
 classifyDirtySubtree(node, isAdd, pCtx);
 inComp && !inEd && (hit('cr'), caretDirty = true);
 if (nt === T_CV || nt === 'autoscroll-viewport' || (!pCtx?.c && !pCtx?.p && !pCtx?.s && hasCh(node) && qs(node, `${S_CV},${S_VP}`))) isAdd && (convMount = true);

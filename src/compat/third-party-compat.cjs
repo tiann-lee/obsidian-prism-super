@@ -169,9 +169,15 @@ function matchProvider(entry, doc, win) {
       }
       for (const sel of entry.selectors) {
         try {
+          if (typeof doc.querySelector === 'function') {
+            const first = doc.querySelector(sel);
+            if (!first) continue;
+            if (!isPrismOwnEl(first)) return true;
+            if (typeof doc.querySelectorAll !== 'function') continue;
+          }
           const list = typeof doc.querySelectorAll === 'function'
             ? Array.from(doc.querySelectorAll(sel) || [])
-            : (typeof doc.querySelector === 'function' ? [doc.querySelector(sel)].filter(Boolean) : []);
+            : [];
           if (list.some((el) => el && !isPrismOwnEl(el))) return true;
         } catch {}
       }

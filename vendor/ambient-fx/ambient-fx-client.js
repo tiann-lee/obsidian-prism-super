@@ -33,7 +33,7 @@
     let rafId = 0, lastDraw = 0, drawCount = 0, startAt = 0, lastTimeSec = 0;
     let destroyed = false, lost = false, blurred = false, listenersBound = false, mqReduced = null, mqMatches = false;
     let ptrUv = [-2, -2], ptrDirty = false, burstPt = [0, 0], burstAtMs = -99999, bShown = false, lastBurstActive = false;
-    let cachedW = 0, cachedH = 0, cachedRect = null, cachedRectAt = 0, cachedPalKey = '', cachedPal = null, lastCrop = -1, lastStateSig = '';
+    let cachedW = 0, cachedH = 0, cachedRect = null, cachedRectAt = 0, cachedPalKey = '', cachedPal = null, lastCrop = -1, lastStateSig = '', lastFastKey = '';
     const cfg = {
       ambientGlowStyle: 'ascii', ambientGlowColor: 'auto', ambientGlowCustomHex: '#7c3aed',
       ambientGlowHeight: '0.2', ambientGlowCellSize: '9', ambientGlowDensity: '0.65',
@@ -293,10 +293,21 @@
         return false;
       }
     }
+    const isTransitionGuarded = () => Boolean((win.__agPrismDomBus || G.__agPrismDomBus)?.isTransitionGuarded?.());
     function postWorkerDraw(now, c, force, bs) {
       if (!worker || !workerReady || destroyed) return false;
       const b = bs || computeBurst(now, c);
-      const st = buildRenderState(c, b), t = st.red ? 0 : getWallTimeSec(now), sig = stateSigOf(st);
+      const red = isReduced(c), t = red ? 0 : getWallTimeSec(now);
+      const fastKey = `${cachedW}|${cachedH}|${c.ambientGlowColor || ''}|${c.ambientGlowCustomHex || ''}|${c.ambientGlowHeight || ''}|${c.ambientGlowCellSize || ''}|${c.ambientGlowDensity || ''}|${c.ambientGlowSpeed || ''}|${c.ambientIntensity || ''}|${c.performanceMode || ''}|${red ? 1 : 0}|${c.ambientGlowColor === 'follow' ? M.floor(now / 1000) : 0}`;
+      if (!force && !b.active && !lastBurstActive && lastStateSig && fastKey === lastFastKey) {
+        const msg = { type: 'draw', t };
+        if (ptrDirty) { msg.px = ptrUv[0]; msg.py = ptrUv[1]; ptrDirty = false; }
+        safeCall(() => worker.postMessage(msg));
+        drawCount += 1;
+        return true;
+      }
+      const st = buildRenderState(c, b), sig = stateSigOf(st);
+      lastFastKey = fastKey;
       if (force || sig !== lastStateSig) {
         lastStateSig = sig;
         lastBurstActive = Boolean(b.active);
@@ -410,6 +421,7 @@
       if (shouldPause(c)) { hideBurst(); return; }
       const hasB = (n - burstAtMs) < BURST_DUR_S * 1000;
       if (clampNum(c.ambientGlowSpeed, 0, 2, 0.5) <= 0 && !hasB) { hideBurst(); return; }
+      if (!hasB && isTransitionGuarded()) { if (win.requestAnimationFrame) rafId = win.requestAnimationFrame(tick); return; }
       const gap = c.performanceMode === 'performance' ? 16.67 : 0;
       if (gap > 0 && lastDraw && n - lastDraw < gap * 0.88) { rafId = win.requestAnimationFrame(tick); return; }
       lastDraw = n;
@@ -444,9 +456,12 @@
     };
     const onPtrDown = (ev) => {
       if (!targetEl || isReduced(readLiveCfg())) return;
+      if (ev?.target?.closest?.('aside,[data-testid="conversation-list-sidebar"],[data-testid="conversation-row-sidebar"]')) return;
       const r = readCachedRect();
       if (!r || r.width <= 0 || r.height <= 0) return;
-      burstPt = [ev.clientX - r.left, ev.clientY - r.top];
+      const cx = ev.clientX, cy = ev.clientY;
+      if (cx < r.left || cx > r.left + r.width || cy < r.top || cy > r.top + r.height) return;
+      burstPt = [cx - r.left, cy - r.top];
       burstAtMs = nowMs();
       ensureLoop();
     };

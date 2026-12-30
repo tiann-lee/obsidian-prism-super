@@ -1326,6 +1326,30 @@ test('Audit fixes: __agPrismT2OwnIg lifecycle, lazy getComputedStyle, syncPopupO
   assert.equal(mainAnchorMatch?.[1], hSel.thirdPartyMainAnchors);
   assert.equal(extSubMatch?.[1], hSel.externalPluginSubtreeMirrors);
   assert.equal(msgSubtreeMatch?.[1], hSel.conversationMessageSubtrees);
+
+  // 7) Hot-path perf: syncThirdPartyMutex only probes agy-claude-style (not all 33 providers), and matchProv prunes via querySelector
+  let qsaCalls = 0;
+  let qsCalls = 0;
+  const mutexDoc = {
+    documentElement: {
+      attrs: new Map(),
+      getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; },
+      hasAttribute(k) { return this.attrs.has(k); },
+      setAttribute(k, v) { this.attrs.set(k, String(v)); },
+      removeAttribute(k) { this.attrs.delete(k); },
+    },
+    getElementById() { return null; },
+    querySelector() { qsCalls += 1; return null; },
+    querySelectorAll() { qsaCalls += 1; return []; },
+  };
+  const mutexWin = {};
+  compiledApi.syncThirdPartyMutex({ doc: mutexDoc, win: mutexWin });
+  assert.equal(qsaCalls, 0, 'syncThirdPartyMutex must not call querySelectorAll when querySelector returns null');
+  assert.ok(qsCalls <= 2, `syncThirdPartyMutex must only probe agy-claude-style (got ${qsCalls} querySelector calls)`);
+  assert.equal(mutexDoc.documentElement.getAttribute('data-ag-prism-mutex'), null);
+  mutexWin.__agCsThemeEngine = {};
+  compiledApi.syncThirdPartyMutex({ doc: mutexDoc, win: mutexWin });
+  assert.equal(mutexDoc.documentElement.getAttribute('data-ag-prism-mutex'), 'agy-claude-style');
 });
 
 test('Issue #535: ui-runtime syncPopupOverlayMirrors skips/cleans scrollable overlays while stamping short non-scrolling menus', () => {

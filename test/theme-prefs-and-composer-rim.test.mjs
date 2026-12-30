@@ -54,9 +54,9 @@ test('v1.1.4 composerPrismRim upgrades to on/silver/off enum with legacy boolean
   assert.equal(dockStore.normCfgVal('composerPrismRim', 'silver'), 'silver');
   assert.equal(dockStore.normCfgVal('composerPrismRim', false), 'off');
 
-  const wsSrc = fs.readFileSync(path.join(ROOT, 'vendor', 'prism-dock', 'dock-tab-workspace.js'), 'utf8');
-  assert.match(wsSrc, /composerPrismRim\|wsComposerPrismRim\|1\|\|composer input rainbow accent silver glass prism rim/);
-  assert.match(wsSrc, /composerPrismRim:!rB\(cfg,'composerRestyle',true\)/);
+  const appSrc = fs.readFileSync(path.join(ROOT, 'vendor', 'prism-dock', 'dock-tab-appearance.js'), 'utf8');
+  assert.match(appSrc, /composerPrismRim\|1\|wsComposerPrismRim\|composer input rainbow accent silver glass prism rim/);
+  assert.match(appSrc, /composerPrismRim:compOff/);
 
   const cjk = require('../vendor/prism-dock/dock-i18n-v3-cjk.js');
   const latin = require('../vendor/prism-dock/dock-i18n-v3-latin.js');

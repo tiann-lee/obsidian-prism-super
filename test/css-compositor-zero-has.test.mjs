@@ -580,8 +580,8 @@ test('6. style.css bottom-0 fade overlay mask rule excludes [data-testid="conver
 
   // Confirm conversation-navigator pointer-events rule remains intact and no other opacity:0 rule targets it
   assert.ok(
-    flatStyleCss.includes('html[data-ag-cs-style] [data-testid="conversation-navigator"]{pointer-events:auto!important}'),
-    'flattened CSS must preserve [data-testid="conversation-navigator"]{pointer-events:auto!important}'
+    /html\[data-ag-cs-style\] \[data-testid="conversation-navigator"\]\{[^}]*pointer-events:auto\s*!important/.test(flatStyleCss),
+    'flattened CSS must preserve [data-testid="conversation-navigator"] pointer-events:auto!important'
   );
   for (const [, sel] of flatMatches) {
     assert.equal(

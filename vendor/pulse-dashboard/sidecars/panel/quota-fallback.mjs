@@ -18,7 +18,27 @@ export function toIsoResetTime(raw) {
 export const QUOTA_CLAUDE_RE = /claude|anthropic|sonnet|opus|haiku|gpt|openai|\bo[134]\b|(?:^|[-_\s])3p(?:$|[-_\s])|third[-_\s]?party/i;
 export const QUOTA_GEMINI_RE = new RegExp(`gemini|google|orchestrator|wtu|(?:^|[^a-z])(?:pro|flash|${ELEMENTS_90_SRC})(?:$|[^a-z])`, 'i');
 export const parseResetMs = (w) => { const ms = typeof w?.resetAt === 'string' ? Date.parse(w.resetAt) : NaN; return Number.isFinite(ms) ? ms : NaN; };
-export const isUsableWin = (w) => Boolean(w && w.available === true && w.disabled !== true && (w.remaining !== null || w.amount !== null));
+export const isUsableWin = (w) => Boolean(w && w.available === true && w.disabled !== true && (w.remaining != null || w.amount != null));
+
+export function liveWeekly(group, now) {
+  const win = group?.windows?.weekly;
+  return isUsableWin(win) && !win.expired && (!win.resetAt || parseResetMs(win) > now);
+}
+
+// Only inherit an absent window with a known, still-future reset. An explicit
+// disabled/expired window is authoritative even if the previous one looked live.
+export function carryWeekly(previous, incoming, now) {
+  if (!previous?.length) return incoming;
+  const byId = new Map(previous.filter(g => g?.id).map(g => [g.id, g]));
+  return incoming.map(group => {
+    const win = group?.windows?.weekly;
+    const prev = byId.get(group?.id);
+    if (win?.disabled || win?.expired || isUsableWin(win) || !liveWeekly(prev, now)) return group;
+    const weekly = prev.windows.weekly;
+    if (!(parseResetMs(weekly) > now)) return group;
+    return { ...group, windows: { ...group.windows, weekly } };
+  });
+}
 
 export const canonicalQuotaPoolKey = (g) => {
   if (!g || typeof g !== 'object') return '';

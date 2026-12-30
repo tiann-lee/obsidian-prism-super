@@ -227,13 +227,6 @@ export async function collectActiveWindowProtection(upd, _testOverrides = null, 
   return { ids, verified, failedWindows };
 }
 
-/**
- * Collect cascade/conversation UUIDs currently active in any connected Antigravity window.
- */
-export async function collectActiveWindowCascadeIds(upd, _testOverrides = null, opts = {}) {
-  return (await collectActiveWindowProtection(upd, _testOverrides, opts)).ids;
-}
-
 async function rebuildFreshStorageHealth({
   upd,
   arch,

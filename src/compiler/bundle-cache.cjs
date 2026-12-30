@@ -474,7 +474,7 @@ function createBundleCache({
     }
     if (_warmBaseCache.codeHash && _warmBaseCache.statSig) {
       try {
-        if (io.getBundleSourceStatSig() === _warmBaseCache.statSig) {
+        if (`${io.getBundleSourceStatSig()}|hb:${templates.getHostBridgeSig?.() || ''}` === _warmBaseCache.statSig) {
           return _warmBaseCache.codeHash;
         }
       } catch {}

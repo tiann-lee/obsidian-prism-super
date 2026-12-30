@@ -40,18 +40,6 @@ export function parseSemver(raw) {
   };
 }
 
-export function toThreePartNumeric(version) {
-  const p = parseSemver(version);
-  if (!p) throw new Error(`Invalid SemVer: "${version}"`);
-  return p.numeric3;
-}
-
-export function toFourPartWindowsVersion(version) {
-  const p = parseSemver(version);
-  if (!p) throw new Error(`Invalid SemVer: "${version}"`);
-  return p.windows4;
-}
-
 /**
  * Inspect CHANGELOG.md for:
  * 1. Presence of `## [<expectedVersion>]` heading;

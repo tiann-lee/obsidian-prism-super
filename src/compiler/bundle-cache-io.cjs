@@ -206,7 +206,7 @@ function createBundleCacheIo({ rootDir, pluginVersion, templates }) {
     for (const item of getBundleSourceFiles()) {
       try {
         const st = statFileWithSelfMemo(item.fullPath);
-        parts.push(`${item.rel}:${st.mtimeMs}:${st.size}`);
+        parts.push(`${item.rel}:${st.mtimeMs}:${st.size}:${st.ctimeMs ?? 0}:${st.ino ?? 0}`);
       } catch {
         parts.push(`${item.rel}:${item.optional ? 'MISSING' : '0:0'}`);
       }

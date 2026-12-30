@@ -1038,3 +1038,165 @@ test('Gallery preserves a host-owned direct blob URL during conversation reset',
   assert.equal(item.fullUrl, hostBlob);
   assert.equal(item.thumbUrl, hostBlob);
 });
+
+test('CodexMediaService permits images inside .gemini/antigravity/workspace/<project> while blocking credentials, logs, trailing-dot/case spoofing, kind mismatches, and symlink escapes', async (t) => {
+  const { isAuthorizedGeminiPathAllowed, isHardBlockedRawPath } = await import('../src/daemon/codex-media-service.mjs');
+
+  // 1) Cross-platform pure path-policy matrix (Windows & POSIX separators, case-insensitivity, trailing dots/spaces, matchedRoot.kind)
+  assert.equal(
+    isAuthorizedGeminiPathAllowed('C:\\Users\\Alice\\.GEMINI\\Antigravity\\Workspace\\DemoProj\\Renders\\Shot.PNG', { kind: 'workspace' }),
+    true,
+    'Windows mixed-case .gemini/antigravity/workspace path must be allowed for matchedRoot.kind === workspace'
+  );
+  assert.equal(
+    isAuthorizedGeminiPathAllowed('/home/alice/.gemini/antigravity/workspace/demo-proj/renders/shot.png', { kind: 'workspace' }),
+    true,
+    'POSIX .gemini/antigravity/workspace path must be allowed for matchedRoot.kind === workspace'
+  );
+  assert.equal(
+    isAuthorizedGeminiPathAllowed('/home/alice/.gemini/antigravity/workspace/demo-proj/renders/shot.png', { kind: 'brain' }),
+    false,
+    'matchedRoot.kind === brain must NOT authorize .gemini/antigravity/workspace'
+  );
+  for (const spoofed of [
+    'C:\\Users\\Alice\\.gemini.\\antigravity\\workspace\\demo-proj\\shot.png',
+    'C:\\Users\\Alice\\.gemini \\antigravity\\workspace\\demo-proj\\shot.png',
+    'C:\\Users\\Alice\\.gemini\\antigravity.\\workspace\\demo-proj\\shot.png',
+    'C:\\Users\\Alice\\.gemini\\antigravity\\workspace.\\demo-proj\\shot.png',
+    'C:\\Users\\Alice\\.gemini\\antigravity\\workspace \\demo-proj\\shot.png',
+    'C:\\Users\\Alice\\.gemini\\antigravity\\workspace\\demo-proj\\shot.png.',
+    'C:\\Users\\Alice\\.gemini\\antigravity\\workspace\\demo-proj\\shot.png ',
+    '/home/alice/.gemini./antigravity/workspace/demo-proj/shot.png',
+    '/home/alice/.gemini/antigravity/workspace./demo-proj/shot.png',
+    '/home/alice/.gemini/antigravity/workspace/demo-proj/.system_generated./logs /dump.png',
+    '/home/alice/.gemini/antigravity/workspace/demo-proj/conversations./conv1.png',
+    '/home/alice/.gemini/antigravity/workspace/demo-proj/state.db.',
+    '/home/alice/.gemini/antigravity/workspace/demo-proj/.env.png',
+    '/home/alice/.gemini/antigravity/workspace',
+    // P0 #1: .codex/.claude skills & media-security BLOCKED_DIR_SEGMENTS must NEVER be allowed by codex-media
+    '/home/alice/.codex/skills/demo/shot.png',
+    '/home/alice/.claude/skills/demo/shot.svg',
+    '/home/alice/.docker/shot.png',
+    '/home/alice/.cursor/shot.png',
+    '/home/alice/.antigravity/shot.png',
+    '/home/alice/.gpg/shot.png',
+    '/home/alice/1password/shot.png',
+    '/home/alice/bitwarden/shot.png',
+    '/home/alice/keychains/shot.png',
+    '/home/alice/workspace/proj/.git/shot.png',
+    // P0 #2: pure-dot segments & intermediate trailing-dot dirs
+    '/home/alice/.gemini/.../antigravity/workspace/demo-proj/shot.png',
+    '/home/alice/.gemini/antigravity/.../workspace/demo-proj/shot.png',
+    '/home/alice/.gemini/antigravity/workspace/demo-proj/.../shot.png',
+    '/home/alice/.gemini/antigravity/workspace/demo-proj/..../shot.png',
+    '/home/alice/.gemini/./antigravity/workspace/demo-proj/shot.png',
+    'C:\\Users\\Alice\\.gemini\\antigravity\\workspace\\demo-proj\\sub.\\shot.png',
+    '/home/alice/.gemini/antigravity/workspace/demo-proj/sub./shot.png',
+    'C:\\normal-ws\\sub.\\a.png',
+    '/home/alice/normal-ws/sub./a.png',
+    '/home/alice/normal-ws/sub /a.png',
+  ]) {
+    assert.equal(
+      isAuthorizedGeminiPathAllowed(spoofed, { kind: 'workspace' }),
+      false,
+      `Expected spoofed/sensitive path blocked by isAuthorizedGeminiPathAllowed: ${spoofed}`
+    );
+  }
+  for (const rawBlocked of [
+    'C:\\ws\\.system_generated.\\logs\\leak.png',
+    'C:\\ws\\conversations.\\c1.png',
+    'C:\\ws\\secret.db.',
+    'C:\\ws\\shot.png.',
+    'C:\\normal-ws\\sub.\\a.png',
+    '/home/alice/normal-ws/sub./a.png',
+    '/home/alice/normal-ws/sub /a.png',
+    'C:\\Users\\Alice\\.gemini.\\antigravity\\workspace\\demo\\shot.png',
+  ]) {
+    assert.equal(isHardBlockedRawPath(rawBlocked), true, `Expected hard-blocked raw path: ${rawBlocked}`);
+  }
+
+  // 2) Live filesystem verification: allowed workspace image vs sibling, config, .env*, and symlink/junction escape
+  const root = makeTmpDir('prism-codex-gemini-ws-');
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const homeDir = path.join(root, 'home');
+  const wsDir = path.join(homeDir, '.gemini', 'antigravity', 'workspace', 'demo-proj');
+  const siblingWs = path.join(homeDir, '.gemini', 'antigravity', 'workspace', 'other-proj');
+  const configDir = path.join(homeDir, '.gemini', 'config');
+
+  fs.mkdirSync(path.join(wsDir, 'renders'), { recursive: true });
+  fs.mkdirSync(siblingWs, { recursive: true });
+  fs.mkdirSync(configDir, { recursive: true });
+
+  const okPng = path.join(wsDir, 'renders', 'shot_01.png');
+  const siblingPng = path.join(siblingWs, 'other.png');
+  const cfgPng = path.join(configDir, 'leak.png');
+  const envPng = path.join(wsDir, '.env.png');
+
+  fs.writeFileSync(okPng, VALID_PNG);
+  fs.writeFileSync(siblingPng, VALID_PNG);
+  fs.writeFileSync(cfgPng, VALID_PNG);
+  fs.writeFileSync(envPng, VALID_PNG);
+
+  // Directory junction/symlink inside authorized workspace pointing out to .gemini/config
+  const escapeDirLink = path.join(wsDir, 'renders', 'escape-cfg');
+  fs.symlinkSync(configDir, escapeDirLink, process.platform === 'win32' ? 'junction' : 'dir');
+  const escapeCfgPng = path.join(escapeDirLink, 'leak.png');
+
+  const svc = new CodexMediaService({ homeDir });
+  t.after(() => svc.close());
+
+  const res = await svc.registerPaths({
+    workspaceRoot: wsDir,
+    paths: [okPng, siblingPng, cfgPng, envPng, escapeCfgPng],
+  });
+
+  assert.equal(res.ok, true);
+  assert.equal(res.items[0].ok, true, 'image under authorized .gemini/antigravity/workspace/<project> must be allowed');
+  assert.match(res.items[0].mediaId, /^[0-9a-f]{32}$/);
+  assert.equal(res.items[1].ok, false, 'sibling workspace outside authorized workspaceRoot must be blocked');
+  assert.equal(res.items[1].code, 'path-outside-root');
+  assert.equal(res.items[2].ok, false, '.gemini/config image must remain blocked');
+  assert.equal(res.items[3].ok, false, '.env* file inside workspace must remain blocked');
+  assert.equal(res.items[4].ok, false, 'junction/symlink escape from workspace to .gemini/config must be blocked');
+
+  // 3) Live registerPaths proof: .codex/skills, .claude/skills, .docker, .cursor & bare workspace container stay 100% blocked
+  const codexSkillDir = path.join(homeDir, '.codex', 'skills', 'demo');
+  const claudeSkillDir = path.join(homeDir, '.claude', 'skills', 'demo');
+  const dockerDir = path.join(homeDir, '.docker');
+  const cursorDir = path.join(homeDir, '.cursor');
+  for (const d of [codexSkillDir, claudeSkillDir, dockerDir, cursorDir]) fs.mkdirSync(d, { recursive: true });
+  const codexPng = path.join(codexSkillDir, 'a.png');
+  const claudePng = path.join(claudeSkillDir, 'a.png');
+  const dockerPng = path.join(dockerDir, 'a.png');
+  const cursorPng = path.join(cursorDir, 'a.png');
+  for (const f of [codexPng, claudePng, dockerPng, cursorPng]) fs.writeFileSync(f, VALID_PNG);
+
+  const resBlockedRoots = await svc.registerPaths({
+    workspaceRoots: [codexSkillDir, claudeSkillDir, dockerDir, cursorDir, path.join(homeDir, '.gemini', 'antigravity', 'workspace')],
+    paths: [codexPng, claudePng, dockerPng, cursorPng, okPng],
+  });
+  assert.equal(resBlockedRoots.ok, true);
+  for (let i = 0; i < 5; i += 1) {
+    assert.equal(resBlockedRoots.items[i].ok, false, `Blocked sensitive/bare root item[${i}] must NEVER be registered`);
+  }
+
+  // Also test sensitive subdir nested INSIDE a normal authorized workspace root (cannot bypass via L303 override!)
+  const normalWs = path.join(root, 'normal-proj');
+  const nestedDocker = path.join(normalWs, '.docker');
+  const nestedCursor = path.join(normalWs, '.cursor');
+  const nestedGit = path.join(normalWs, '.git');
+  for (const d of [nestedDocker, nestedCursor, nestedGit]) fs.mkdirSync(d, { recursive: true });
+  const nDockerPng = path.join(nestedDocker, 'a.png');
+  const nCursorPng = path.join(nestedCursor, 'a.png');
+  const nGitPng = path.join(nestedGit, 'a.png');
+  for (const f of [nDockerPng, nCursorPng, nGitPng]) fs.writeFileSync(f, VALID_PNG);
+  const resNested = await svc.registerPaths({
+    workspaceRoot: normalWs,
+    paths: [nDockerPng, nCursorPng, nGitPng],
+  });
+  assert.equal(resNested.ok, true);
+  for (let i = 0; i < 3; i += 1) {
+    assert.equal(resNested.items[i].ok, false, `Nested sensitive subdir item[${i}] inside normal workspace must be blocked`);
+  }
+});

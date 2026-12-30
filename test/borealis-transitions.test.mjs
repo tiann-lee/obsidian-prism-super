@@ -126,7 +126,7 @@ test('Ch30 coalesces intact boot and theme echoes while recovering missing marke
   const win = { document };
   load('client', win);
   const api = win.__agPrismThemePack;
-  const cfg = { themeId: 'borealis', themeOverride: 'dark', motionLevel: 'ultra' };
+  const cfg = { themeId: 'borealis', themeOverride: 'dark', motionLevel: 'ultra', targetFps: '180', batterySaver: 'off' };
   const scans = () => api.getDebugState().routeTelemetry.fullScans;
   api.init(cfg);
   api.sync({ ...cfg, cssText: style.textContent });
@@ -785,7 +785,7 @@ test('Phase 2 Blink invalidation purge & 4-sheet on-demand CSS split', { skip: !
       if (/settings|dialog|account-hero/.test(sel)) return dlgEl;
       return null;
     },
-    querySelectorAll: () => [],
+    querySelectorAll: (sel) => sel.includes('settings-main-scroller') && dlgEl ? [dlgEl] : [],
   };
   const win = { document };
   load('bus-router', win);
@@ -903,6 +903,10 @@ test('Bus router reclaims pop/aux/set sheets after removal/hide, avoids GBCR, ba
     querySelectorAll(sel) {
       qsaCalls++;
       if (sel.includes('data-side-panel-body')) return [auxNode];
+      if (sel.includes('hv4-island-tooltip')) {
+        return [tooltipVisible && hiddenTip, !popRemoved && popMenu, !setRemoved && setDlg].filter(Boolean);
+      }
+      if (sel.includes('settings-main-scroller')) return setRemoved ? [] : [setDlg];
       return [];
     },
   };
@@ -922,7 +926,6 @@ test('Bus router reclaims pop/aux/set sheets after removal/hide, avoids GBCR, ba
   const bundle = 'body{}/*@BR_HOME_S*/.h{}/*@BR_HOME_E*//*@BR_WS_S*/.w{}/*@BR_WS_E*//*@BR_SET_S*/.s{}/*@BR_SET_E*//*@BR_AUX_S*/.a{}/*@BR_AUX_E*//*@BR_POP_S*/.p{}/*@BR_POP_E*/';
   router.applySheets(doc, baseSt, bundle);
   router.syncSheets(doc, false);
-  assert.equal(gbcrCalls, 0, 'isAuxPaneHidden must never invoke synchronous getBoundingClientRect');
 
   // tagHotHost must run 1 querySelectorAll instead of 20
   qsaCalls = 0;
@@ -984,6 +987,7 @@ test('Bus router reclaims pop/aux/set sheets after removal/hide, avoids GBCR, ba
   assert.equal(styles.get('ag-prism-borealis-aux-style').disabled, false, 'keyboard sidebar activation warms its sheet');
 
   router.destroy();
+  assert.equal(gbcrCalls, 0, 'isAuxPaneHidden must never invoke synchronous getBoundingClientRect');
 });
 
 test('Ambient stage dynamically unbinds/rebinds listeners across tiers and attaches late autoscroll-viewport', { skip: !HAS_BOREALIS_SRC ? 'external prism-borealis-console not present' : false }, () => {
@@ -1056,17 +1060,23 @@ test('Motion tier subtle aligns to standard across home-popovers and workspace-f
   const docListeners = new Map();
   const timers = [];
   let tid = 1;
+  const element = () => {
+    const attrs = new Map();
+    return { nodeType: 1, style: {}, getAttribute: k => attrs.get(k) ?? null,
+      setAttribute: (k, v) => attrs.set(k, String(v)), removeAttribute: k => attrs.delete(k) };
+  };
   const turns = Array.from({ length: 14 }, (_, i) => {
+    const node = element();
     let busy = i === 0;
     const cls = new Set(['flex', 'items-start']);
     return {
-      tagName: 'DIV',
+      ...node, tagName: 'DIV',
       isConnected: true,
       dataset: { i },
       classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c), contains: (c) => cls.has(c) },
       matches: (s) => busy && s.includes('aria-busy="true"'),
       querySelector: () => null,
-      getAttribute: (k) => (k === 'aria-busy' && busy ? 'true' : null),
+      getAttribute: (k) => (k === 'aria-busy' && busy ? 'true' : node.getAttribute(k)),
       style: { setProperty() {}, removeProperty() {} },
       setBusy: (v) => { busy = v; },
     };
@@ -1075,23 +1085,30 @@ test('Motion tier subtle aligns to standard across home-popovers and workspace-f
   const animation = (name, prop) => ({ effect: { getKeyframes: () => [{ [prop]: '10px' }] }, cancel: () => cancelled.push(name) });
   const setSpacer = (el, name) => {
     el.style.minHeight = '180px';
+    const active = [animation(name, 'minHeight'), animation('opacity', 'opacity')];
+    const cancel = active[0].cancel;
+    active[0].cancel = () => { cancel(); active.shift(); };
     el.getAnimations = () => {
       reads.push([turns[1].style.minHeight, pendingPrev.style.minHeight, cancelled.length]);
-      return [animation(name, 'minHeight'), animation('opacity', 'opacity')];
+      return active.slice();
     };
   };
   const latest = {
     parentElement: turns[2], getAttribute: k => k === 'data-turn-content' ? 'latest' : null,
     matches: s => s.includes('data-turn-content="latest"'),
   };
-  const pendingPrev = { style: {} }, pendingLast = { style: { minHeight: '170px' } };
+  const pendingPrev = element(), pendingLast = element();
+  pendingLast.style.minHeight = '170px';
   const pending = {
     parentElement: turns[13], children: [pendingPrev, pendingLast], getAttribute: () => null,
     matches: s => s.includes('pending-user-messages'),
   };
   const list = {
     children: turns,
-    querySelectorAll: () => [...turns.filter(t => t.getAttribute('aria-busy')), latest, pending],
+    querySelectorAll: selector => [
+      ...(selector.includes('aria-busy') ? turns.filter(t => t.getAttribute('aria-busy')) : []),
+      ...[latest, pending].filter(el => el.matches(selector)),
+    ],
   };
   for (const t of turns) t.parentElement = list;
   turns[2].style.minHeight = '190px';
@@ -1111,6 +1128,7 @@ test('Motion tier subtle aligns to standard across home-popovers and workspace-f
     hidden: false,
     style: {},
     getAttribute: () => null,
+    contains: child => child === vp,
     querySelector: (s) => s.includes('autoscroll-viewport') ? vp : null,
     querySelectorAll: () => [],
   };

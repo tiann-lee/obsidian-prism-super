@@ -11,6 +11,7 @@ const ROOT = path.resolve(import.meta.dirname, '..', '..');
 // Adding new ad-hoc files to the repository root fails this gate.
 const ALLOWED_ROOT_FILES = new Set([
   // Repository & package metadata
+  '.editorconfig',
   '.gitattributes',
   '.gitignore',
   'AGENTS.md',
@@ -22,6 +23,7 @@ const ALLOWED_ROOT_FILES = new Set([
   'README.en.md',
   'THIRD_PARTY_NOTICES.md',
   'config.example.json',
+  'jsconfig.json',
   'package.json',
   'plugin.json',
   // Legacy runtime modules pending Phase 2 src/ consolidation

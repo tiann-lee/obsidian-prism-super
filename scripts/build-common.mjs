@@ -72,11 +72,6 @@ function createManifest() {
   };
 }
 
-function resolveActiveConfigFile(configPath) {
-  if (configPath) return configPath;
-  return path.join(ROOT_DIR, 'config.example.json');
-}
-
 function resolveActiveConfigPayload(configPath = null) {
   if (Buffer.isBuffer(configPath)) return configPath;
   if (typeof configPath === 'string' && configPath.trim()) {
@@ -184,12 +179,6 @@ function renderPrismIconPng(size) {
   }
   return encodePngRgba(size, size, rgba);
 }
-
-function collectOptionalSidebarTopEntries() { return collectRegistryChannelFiles('sidebar'); }
-function collectOptionalThoughtTopEntries() { return collectRegistryChannelFiles('thought'); }
-function collectOptionalInlineDiffTopEntries() { return collectRegistryChannelFiles('inlineDiff'); }
-function collectOptionalWallpaperTopEntries() { return collectRegistryChannelFiles('wallpaper'); }
-function collectOptionalSuggesterTopEntries() { return collectRegistryChannelFiles('suggester'); }
 
 // 打包期复用 cdp.CHANNEL_REGISTRY 静态预编译 Ch13-Ch16 兜底表达式至顶层 runtime-channels/<id>.js，
 // 供无 Node 原生 Watcher 按 config.json 开关条件直接读取注入（零 C#/Swift 手拼 JS 模板）。
@@ -505,14 +494,8 @@ export {
   cdp,
   VALIDATORS,
   createManifest,
-  resolveActiveConfigFile,
   resolveActiveConfigPayload,
   collectOptionalOmniTopEntries,
-  collectOptionalSidebarTopEntries,
-  collectOptionalThoughtTopEntries,
-  collectOptionalInlineDiffTopEntries,
-  collectOptionalWallpaperTopEntries,
-  collectOptionalSuggesterTopEntries,
   STATIC_RUNTIME_CHANNEL_IDS,
   collectStaticRuntimeChannelEntries,
   collectNativePluginEntries,

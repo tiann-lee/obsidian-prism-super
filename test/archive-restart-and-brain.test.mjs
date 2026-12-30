@@ -3429,6 +3429,22 @@ test('Campaign C: exit auto-archive immediate wake, detached dispatch, watcher-o
       true,
       'Linux antigravity-app host process must block archive while running'
     );
+    // PR #564 same-source parity: host-relaunch.cjs, archive-lock-guard.mjs, and update-storage-subsystem.mjs also recognize antigravity-app
+    const hostRelaunchMod = require(path.join(ROOT, 'src/platform/host-relaunch.cjs'));
+    assert.equal(hostRelaunchMod.isElectronHostBinaryPath('/opt/Antigravity/antigravity-app'), true, 'host-relaunch.cjs must treat Linux antigravity-app as Electron host binary');
+    assert.equal(hostRelaunchMod.isElectronHostBinaryPath('/usr/bin/node'), false, 'host-relaunch.cjs must not misclassify system node');
+    const { isArchiveOwnerProcessAlive } = await import('../sidecars/daemon/archive-lock-guard.mjs');
+    assert.equal(
+      isArchiveOwnerProcessAlive(43210, {
+        platform: 'linux',
+        isPidAliveFn: () => true,
+        queryPosixCommandFn: () => '/opt/Antigravity/antigravity-app --no-sandbox',
+      }),
+      true,
+      'archive-lock-guard.mjs POSIX owner check must recognize Linux antigravity-app'
+    );
+    const updateSubSrc = fs.readFileSync(path.join(ROOT, 'src/daemon/update-storage-subsystem.mjs'), 'utf8');
+    assert.match(updateSubSrc, /ELECTRON_HOST_BIN_RE\s*=\s*\/\^\(\?:[^/]*antigravity-app[^/]*\)/, 'update-storage-subsystem.mjs ELECTRON_HOST_BIN_RE must include antigravity-app');
 
     // 6) Win Junction trusted slot & macOS Antigravity-scoped language_server check
     const cdpCs = fs.readFileSync(path.join(ROOT, 'installer/common/CdpClient.cs'), 'utf8');

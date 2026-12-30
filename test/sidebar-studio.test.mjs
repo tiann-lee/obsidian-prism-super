@@ -4644,3 +4644,261 @@ test('[TH-003] sidebar-client discovers agentMgr via Fiber and overrides stale c
     sandbox.__agPrismSidebar?.destroy?.();
   }
 });
+
+test('Issue #585: passive host-route tolerates brand-new draft chats, flushes live catalog ahead of navigate, and silences spurious NOT_FOUND/STALE toasts while preserving strict explicit navigate', async () => {
+  // 1) Service + state-machine contract: explicit navigate stays strict NOT_FOUND, passive host-route tolerates unindexed draft (unless hidden/wrong-mode)
+  const env = makeTempEnv('ag-prism-i585-');
+  const service = new SidebarStudioService({
+    statePath: env.statePath,
+    sparkRoot: env.sparkRoot,
+    knowledgeRoot: env.knowledgeRoot,
+    hostAdapter: createLiveHostAdapter(),
+  });
+  try {
+    const syncRes = await service.handleRpc({
+      version: 2,
+      action: 'sync-catalog',
+      payload: {
+        catalog: {
+          health: 'ready',
+          items: [
+            { cascadeId: 'code-existing-1', title: 'Existing Code', updatedAt: 1000 },
+            { cascadeId: 'code-hidden-1', title: 'Hidden Code', hidden: true, updatedAt: 900 },
+          ],
+        },
+      },
+    });
+    assert.equal(syncRes.ok, true);
+    const st0 = await service.handleRpc({ version: 2, action: 'get-state', payload: {} });
+    assert.equal(st0.ok, true);
+    assert.equal(st0.snapshot.activeMode, 'code');
+
+    // Explicit navigate to unindexed conversation MUST still reject NOT_FOUND
+    const explicitMiss = await service.handleRpc({
+      version: 2,
+      action: 'navigate',
+      payload: { mode: 'code', view: '/c/brand-new-draft', navRev: st0.snapshot.navRev },
+    });
+    assert.equal(explicitMiss.ok, false);
+    assert.equal(explicitMiss.error.code, ERROR_CODES.NOT_FOUND);
+    assert.equal(explicitMiss.error.message, 'Conversation not found in host catalog');
+
+    // Passive host-route navigate to unindexed brand-new draft MUST succeed with pendingCatalog=true
+    const passiveDraft = await service.handleRpc({
+      version: 2,
+      action: 'navigate',
+      payload: { mode: 'code', view: '/c/brand-new-draft', navRev: st0.snapshot.navRev, source: 'host-route' },
+    });
+    assert.equal(passiveDraft.ok, true);
+    assert.equal(passiveDraft.result.pendingCatalog, true);
+    assert.equal(passiveDraft.result.view, '/c/brand-new-draft');
+    assert.equal(passiveDraft.snapshot.modeLastView.code, '/c/brand-new-draft');
+
+    // Once the draft appears in host catalog, currentView resolves cleanly to /c/brand-new-draft
+    const syncAfter = await service.handleRpc({
+      version: 2,
+      action: 'sync-catalog',
+      payload: {
+        catalog: {
+          health: 'ready',
+          items: [
+            { cascadeId: 'code-existing-1', title: 'Existing Code', updatedAt: 1000 },
+            { cascadeId: 'code-hidden-1', title: 'Hidden Code', hidden: true, updatedAt: 900 },
+            { cascadeId: 'brand-new-draft', title: 'New Draft', updatedAt: 1100 },
+          ],
+        },
+      },
+    });
+    assert.equal(syncAfter.ok, true);
+    assert.equal(syncAfter.snapshot.currentView, '/c/brand-new-draft');
+
+    // Passive host-route navigate to explicitly hidden conversation MUST still reject NOT_FOUND
+    const passiveHidden = await service.handleRpc({
+      version: 2,
+      action: 'navigate',
+      payload: { mode: 'code', view: '/c/code-hidden-1', navRev: passiveDraft.snapshot.navRev, source: 'host-route' },
+    });
+    assert.equal(passiveHidden.ok, false);
+    assert.equal(passiveHidden.error.code, ERROR_CODES.NOT_FOUND);
+  } finally {
+    service.dispose?.();
+    fs.rmSync(env.root, { recursive: true, force: true });
+  }
+
+  // 2) Client-side race elimination (sync-catalog before navigate when live store has cid) & 0 white toast on passive host-route NOT_FOUND/STALE_NAVIGATION
+  const clientSrc = fs.readFileSync(CLIENT_FILE, 'utf8');
+  let summariesState = {
+    'code-old-1': { cascadeId: 'code-old-1', summary: 'Old Chat', lastModifiedTime: { seconds: 1700000100 } },
+  };
+  let routerPathname = '/';
+  let onResolvedCb = null;
+  const rootEl = {
+    id: 'root',
+    __reactFiber$i585: {
+      tag: 10,
+      memoizedProps: {
+        value: {
+          store: {
+            getState: () => ({ trajectorySummaries: { summaries: summariesState } }),
+            subscribe: () => () => {},
+          },
+        },
+      },
+      child: {
+        tag: 10,
+        memoizedProps: {
+          value: {
+            navigate: () => {},
+            state: { get location() { return { pathname: routerPathname }; } },
+            subscribe: (ev, cb) => {
+              if (ev === 'onResolved') onResolvedCb = cb;
+              return () => { onResolvedCb = null; };
+            },
+          },
+        },
+      },
+    },
+  };
+
+  const rpcCalls = [];
+  const toastNodes = [];
+  let forceHostRouteReject = null;
+  const makeEl = (tag) => {
+    const node = {
+      tagName: String(tag || 'DIV').toUpperCase(),
+      className: '',
+      textContent: '',
+      style: {},
+      children: [],
+      setAttribute() {},
+      getAttribute() { return null; },
+      removeAttribute() {},
+      appendChild(c) { this.children.push(c); return c; },
+      remove() {},
+      addEventListener() {},
+      removeEventListener() {},
+      querySelector() { return null; },
+      querySelectorAll() { return []; },
+      classList: { contains: () => false, add: () => {}, remove: () => {} },
+    };
+    return node;
+  };
+  const bodyNode = makeEl('body');
+  bodyNode.appendChild = (c) => {
+    bodyNode.children.push(c);
+    if (String(c.className || '').includes('ag-prism-sidebar-toast')) toastNodes.push(c);
+    return c;
+  };
+  const doc = {
+    hidden: false,
+    documentElement: makeEl('html'),
+    body: bodyNode,
+    head: makeEl('head'),
+    getElementById: (id) => (id === 'root' ? rootEl : null),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    createElement: makeEl,
+    createElementNS: (_ns, tag) => makeEl(tag),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+  let curNavRev = 1;
+  let curView = '/';
+  const baseSnap = () => ({
+    schemaVersion: 2,
+    storeId: 's585',
+    rev: curNavRev,
+    navRev: curNavRev,
+    draftRev: 1,
+    activeMode: 'code',
+    currentView: curView === '/c/draft-pending' ? '/' : curView,
+    modeLastView: { code: curView, chat: '/' },
+    catalogHealth: 'ready',
+    capabilities: { projectPermissions: false, perCascadeIsolation: false },
+    assignments: {},
+    knowledgeFolders: [],
+    sparkProjects: [],
+    chatSidebar: { knowledge: { rootItems: [], folders: [] }, spark: { projects: [] }, archived: { items: [], totalCount: 0 } },
+  });
+  const sandbox = {
+    window: null,
+    globalThis: null,
+    document: doc,
+    navigator: { language: 'en' },
+    location: { href: 'http://127.0.0.1:8686/', pathname: '/' },
+    MutationObserver: class { observe() {} disconnect() {} },
+    setTimeout,
+    clearTimeout,
+    requestAnimationFrame: (fn) => setTimeout(fn, 0),
+    cancelAnimationFrame: (t) => clearTimeout(t),
+    __agPrismSidebarBridge: {
+      isOnline: () => true,
+      call: async (req) => {
+        rpcCalls.push({ action: req.action, payload: req.payload });
+        if (req.action === 'navigate' && forceHostRouteReject) {
+          return { ok: false, error: forceHostRouteReject, snapshot: baseSnap() };
+        }
+        if (req.action === 'navigate') {
+          curView = req.payload.view;
+          curNavRev += 1;
+        }
+        return { ok: true, snapshot: baseSnap() };
+      },
+    },
+    __agPrism: { getState: () => ({ cfg: { sidebarStudio: 'on' } }) },
+  };
+  sandbox.window = sandbox;
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(clientSrc, sandbox);
+  try {
+    for (let i = 0; i < 40 && !onResolvedCb; i += 1) await new Promise((r) => setTimeout(r, 15));
+    assert.ok(typeof onResolvedCb === 'function', 'sidebar-client must subscribe to router onResolved');
+    await new Promise((r) => setTimeout(r, 40));
+    rpcCalls.length = 0;
+
+    // Case A: new conversation is already in live Redux store before 280ms debounce -> sync-catalog MUST queue before navigate
+    summariesState = {
+      ...summariesState,
+      'code-fresh-1': { cascadeId: 'code-fresh-1', summary: 'Fresh Chat', lastModifiedTime: { seconds: 1700000200 } },
+    };
+    routerPathname = '/c/code-fresh-1';
+    onResolvedCb();
+    for (let i = 0; i < 40 && rpcCalls.length < 2; i += 1) await new Promise((r) => setTimeout(r, 15));
+    assert.equal(rpcCalls[0]?.action, 'sync-catalog', 'sync-catalog must flush ahead of navigate when live catalog already has the new cid');
+    assert.equal(rpcCalls[1]?.action, 'navigate');
+    assert.equal(rpcCalls[1]?.payload?.source, 'host-route');
+    assert.equal(toastNodes.length, 0);
+
+    // Return home before the host indexes a draft. The pending view must be cleared.
+    rpcCalls.length = 0;
+    routerPathname = '/c/draft-pending';
+    onResolvedCb();
+    for (let i = 0; i < 40 && curView !== routerPathname; i++) await new Promise(r => setTimeout(r, 10));
+    assert.equal(curView, routerPathname);
+    routerPathname = '/';
+    onResolvedCb();
+    for (let i = 0; i < 40 && curView !== '/'; i++) await new Promise(r => setTimeout(r, 10));
+    assert.equal(curView, '/');
+
+    // Case B: empty draft route not yet in live store AND daemon returns NOT_FOUND / STALE_NAVIGATION -> 0 white toast
+    rpcCalls.length = 0;
+    forceHostRouteReject = { code: 'NOT_FOUND', message: 'Conversation not found in host catalog' };
+    routerPathname = '/c/code-draft-2';
+    onResolvedCb();
+    for (let i = 0; i < 40 && rpcCalls.length < 1; i += 1) await new Promise((r) => setTimeout(r, 15));
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(rpcCalls[0]?.action, 'navigate');
+    assert.equal(rpcCalls[0]?.payload?.source, 'host-route');
+    assert.equal(toastNodes.length, 0, 'Passive host-route NOT_FOUND must NOT pop white toast');
+
+    rpcCalls.length = 0;
+    forceHostRouteReject = { code: 'STALE_NAVIGATION', message: 'Stale navRev on navigate' };
+    routerPathname = '/c/code-draft-3';
+    onResolvedCb();
+    for (let i = 0; i < 40 && rpcCalls.length < 1; i += 1) await new Promise((r) => setTimeout(r, 15));
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(toastNodes.length, 0, 'Passive host-route STALE_NAVIGATION must NOT pop white toast');
+  } finally {
+    sandbox.__agPrismSidebar?.destroy?.();
+  }
+});

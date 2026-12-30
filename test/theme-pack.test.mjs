@@ -163,6 +163,32 @@ test('Borealis Ch30 build injects its stylesheet within the channel budget', bor
   }
 });
 
+test('Ch30 partial boot makes one full scan and preserves the prebuilt engine source', borealisSourceOnly, () => {
+  const expression = ch30.buildThemePackChannel({ themeId: 'borealis', themeOverride: 'dark' }, borealisDevBuild);
+  const manifest = JSON.parse(fs.readFileSync(path.join(BOREALIS_SRC_DIR, 'dlc.manifest.json'), 'utf8'));
+  assert.ok(manifest.entry.engines.length);
+  for (const file of manifest.entry.engines) {
+    const engine = fs.readFileSync(path.join(BOREALIS_SRC_DIR, file), 'utf8').trim().replace(/;?$/, ';');
+    assert.ok(expression.includes(engine), file + ' must be byte-preserved');
+  }
+  const runtime = runExpression(expression);
+  try {
+    const api = runtime.root.__agPrismThemePack;
+    assert.equal(runtime.result.status, 'mounted');
+    assert.equal(api.getDebugState().routeTelemetry.fullScans, 1);
+    const echo = vm.runInNewContext(expression, runtime.context);
+    assert.equal(echo.syncedInPlace, true);
+    assert.equal(api.getDebugState().routeTelemetry.fullScans, 1, 'sparse Ch30 echo must not rescan');
+    runtime.html.removeAttribute('data-ag-borealis-motion');
+    vm.runInNewContext(expression, runtime.context);
+    assert.equal(api.getDebugState().routeTelemetry.fullScans, 2, 'missing marker must force a recovery scan');
+    assert.ok(runtime.html.getAttribute('data-ag-borealis-motion'));
+    assert.ok(runtime.document.getElementById('ag-prism-theme-pack-css').textContent);
+  } finally {
+    runtime.root.__agPrismThemePack?.destroy?.();
+  }
+});
+
 test('Borealis mounts its preset, loads assets through the binding, and removes styles, globals, and blob URLs', borealisSourceOnly, async () => {
   const requests = [];
   const expression = ch30.buildThemePackChannel({
@@ -387,13 +413,35 @@ test('offline Workbench injects Ch30 and serves Borealis assets', borealisSource
     assert.equal(bundle.status, 200);
     const expression = await bundle.text();
     assert.match(expression, /porcelain/);
-    const runtime = runExpression(expression);
+    // Workbench executes Ch1, Ch6 and Ch30 in one browser global. A successful
+    // final channel alone cannot establish that the earlier runtime initialized.
+    const { doc, makeEl } = createSettingsMiniDom();
+    doc.title = 'Antigravity';
+    doc.readyState = 'complete';
+    doc.body.appendChild(makeEl('div', doc)).setAttribute('data-testid', 'conversation-view');
+    const errors = [];
+    const page = {
+      document: doc, location: { href: 'file:///C:/Antigravity/index.html', pathname: '/' },
+      navigator: { language: 'en-US' }, URL, URLSearchParams, Blob, atob, TextDecoder, TextEncoder,
+      addEventListener() {}, removeEventListener() {}, getComputedStyle: () => ({ getPropertyValue: () => '' }),
+      matchMedia: () => ({ matches: false }), MutationObserver: class { observe() {} disconnect() {} },
+      ResizeObserver: class { observe() {} disconnect() {} }, performance: { now: () => 1000 },
+      requestAnimationFrame: () => 1, cancelAnimationFrame() {}, setInterval: () => 1, clearInterval() {},
+      setTimeout: () => 1, clearTimeout() {}, console: { ...console, error: (...args) => errors.push(args.join(' ')) },
+    };
+    page.window = page.self = page.top = page;
     try {
-      const styleEl = runtime.document.getElementById('ag-prism-theme-pack-css');
+      const result = vm.runInNewContext(expression, page);
+      assert.deepEqual(errors, []);
+      assert.ok(page.__agPrism?.getState, 'Ch1 must mount before Ch30');
+      assert.equal('__agSP' in page, false);
+      assert.equal(result.status, 'mounted');
+      const styleEl = doc.getElementById('ag-prism-theme-pack-css');
       assert.ok(styleEl, 'Workbench Ch30 bundle must inject #ag-prism-theme-pack-css');
       assert.match(styleEl.textContent, /data-ag-borealis-preset/);
     } finally {
-      runtime.root.__agPrismThemePack?.destroy?.();
+      page.__agPrismThemePack?.destroy?.();
+      page.__agPrism?.destroy?.();
     }
 
     const asset = await fetch(`${base}/api/theme-asset?themeId=borealis&path=velvet_micro_pile_2k.webp`);
@@ -1181,11 +1229,11 @@ test('Wave 5.5 Sol P1 regression lock: dark cold-boot home polarity, slim >body 
   // Sol-P1-3: Positive O(1) Bloom-filter browser-hole guards (0 body:not(data-has-*-browser-hole) ancestor wrappers)
   assert.ok(tokensCss.includes('[data-browser-hole]:not([data-browser-hole="false"])'));
   assert.ok(tokensCss.includes('&>body[data-has-drawer-browser-hole="true"]'));
-  assert.ok(hostNativeCss.includes('&>body[data-has-drawer-browser-hole="true"]'));
+  assert.match(hostNativeCss, /&>body(?:\[data-has-drawer-browser-hole="true"\]|:is\(\[data-has-drawer-browser-hole="true"\],\[data-has-browser-hole="true"\]\))\{/);
   assert.ok(prismAddonsCss.includes('&>body[data-has-drawer-browser-hole="true"]'));
   assert.ok(workspaceCss.includes('body:is([data-has-drawer-browser-hole="true"],[data-has-browser-hole="true"])'));
   assert.ok(sidebarCss.includes('&>body[data-has-drawer-browser-hole="true"]'));
-  assert.match(homeCss, /&>body\[data-has-drawer-browser-hole="true"\][\s\S]*\.ag-br-home-stage-layer\{display:none!important\}/);
+  assert.match(homeCss, /&>body\[data-has-drawer-browser-hole="true"\][^{]*\{(?:[^{}]|\{[^{}]*\})*?\.ag-br-home-stage-layer(?:,\s*&\s*\.ag-br-home-pop-layer)?\{display:none!important\}/);
   for (const [fname, css] of [
     ['borealis-styles-host-native.css', hostNativeCss],
     ['borealis-styles-prism-addons.css', prismAddonsCss],
@@ -1202,7 +1250,7 @@ test('R21 Final-P2-2 regression lock: CSS universal_rules_ <= 4, overlay isolati
   const { minifyCss } = require('../src/compiler/css-pack.cjs');
   const readBorealis = (name) => fs.readFileSync(path.join(BOREALIS_SRC_DIR, name), 'utf8');
 
-  // 1) Blink universal_rules_ regression guard across all 8 Borealis CSS modules (rightmost :is/:where + multi-parent kPseudoParent <= 4)
+  // 1) Count rightmost :is/:where + multi-parent kPseudoParent. Check the budget after the VM assertions.
   const splitTop = (str, sep) => {
     const out = [];
     let start = 0, p = 0, br = 0;
@@ -1295,30 +1343,24 @@ test('R21 Final-P2-2 regression lock: CSS universal_rules_ <= 4, overlay isolati
     walk(s, null);
     return hits;
   };
-  const cssFiles = fs.readdirSync(BOREALIS_SRC_DIR).filter((f) => f.endsWith('.css')).sort();
-  assert.equal(cssFiles.length, 10, 'Expected all 10 Borealis CSS modules (including borealis-styles-living.css)');
-  let totalUniversal = 0;
-  for (const f of cssFiles) totalUniversal += countUniversalBucket(readBorealis(f)).length;
-  assert.ok(totalUniversal <= 4, `Expected total rightmost :is / multi-parent kPseudoParent across 10 CSS files <= 4, got ${totalUniversal}`);
-  assert.equal(countUniversalBucket(readBorealis('borealis-styles-workspace.css')).length, 0);
-  assert.equal(countUniversalBucket(readBorealis('borealis-styles-living.css')).length, 0);
 
   // 2) Third-party plugin overlay & dialog isolation (:not([data-ag-ext-plugin="1"]))
   const hostNativeCss = readBorealis('borealis-styles-host-native.css');
-  for (const pat of [
-    '.agy-overlay:not([data-testid="model-selector-panel"],[data-ag-ext-plugin="1"])',
-    '.surface-glass:not([data-testid="model-selector-panel"],[data-ag-ext-plugin="1"])',
-    '[role="menu"]:not([data-ag-ext-plugin="1"])',
-    '[role="listbox"]:not(.ag-br-mp-sheet-top,[data-testid="model-selector-panel"],[data-ag-ext-plugin="1"])',
-    '[data-radix-menu-content]:not([data-ag-ext-plugin="1"])',
-    '[data-testid="context-menu-popup"]:not([data-ag-ext-plugin="1"])',
-    '[data-hover-card-popup]:not([data-ag-ext-plugin="1"])',
-    '.agy-dialog:not([data-ag-ext-plugin="1"])',
-    'div[role="dialog"]:not(.agy-overlay,[data-ag-ext-plugin="1"])',
-    '[role="alertdialog"]:not([data-ag-ext-plugin="1"])',
-  ]) {
-    assert.ok(hostNativeCss.includes(pat), `host-native.css must retain ${pat}`);
-  }
+  // A shared :not() must guard the entire :is() group, including every popup.
+  const ext = '[data-ag-ext-plugin="1"]';
+  const model = '[data-testid="model-selector-panel"]';
+  const checkGroup = (grouped, flat) => {
+    assert.ok(hostNativeCss.includes(grouped) || flat.every(sel => hostNativeCss.includes(sel)),
+      'missing plugin exclusion for ' + grouped);
+  };
+  checkGroup(':is(.agy-overlay,.surface-glass):not(' + model + ',' + ext + ')',
+    ['.agy-overlay', '.surface-glass'].map(sel => sel + ':not(' + model + ',' + ext + ')'));
+  checkGroup(':is([role="menu"],[data-radix-menu-content],[data-testid="context-menu-popup"],.agy-fastpick,.quick-input-widget,[data-hover-card-popup],[data-peek-surface],.floating-comment-card,.scrollbar-markers-popover):not(' + ext + ')',
+    ['[role="menu"]', '[data-radix-menu-content]', '[data-testid="context-menu-popup"]', '[data-hover-card-popup]']
+      .map(sel => sel + ':not(' + ext + ')'));
+  checkGroup(':is(.agy-dialog,div[role="dialog"]:not(.agy-overlay,[data-testid="media-modal"]),[role="alertdialog"],[data-testid="workspace-trust-modal"]):not(' + ext + ',[data-closed])',
+    ['.agy-dialog:not(' + ext + ')', 'div[role="dialog"]:not(.agy-overlay,' + ext + ')', '[role="alertdialog"]:not(' + ext + ')']);
+  assert.ok(hostNativeCss.includes('[role="listbox"]:not(.ag-br-mp-sheet-top,[data-testid="model-selector-panel"],[data-ag-ext-plugin="1"])'));
 
   // 3) Light/Dark Review Diff syntax !important seal + Ch27 gallery button exemption
   const tokensCss = readBorealis('borealis-styles-tokens.css');
@@ -1330,7 +1372,10 @@ test('R21 Final-P2-2 regression lock: CSS universal_rules_ <= 4, overlay isolati
   assert.ok(hostNativeCss.includes('.token.macro,.token.title,.token.important{color:var(--syntax-regex)!important}'));
   assert.ok(hostNativeCss.includes('.code-line code,.code-block code,.code-block pre{text-shadow:none!important}'));
   assert.ok(workspaceCss.includes('&>div:not([data-ag-prism-theme-pack-owned="1"]):not([data-ag-owned="1"]):not(.ag-cf-gallery)'));
-  assert.ok(workspaceCss.includes('button:not(.ag-br-completion-badge):not([data-testid="idle-status-text"]):not([data-ag-br-subagent-bar="1"]):not([data-ag-owned="1"]):not(.ag-cf-gal-toggle):not(.ag-cf-thumb):not(.ag-cf-gal-more)'));
+  const exempt = ['.ag-br-completion-badge', '[data-testid="idle-status-text"]', '[data-ag-br-subagent-bar="1"]',
+    '[data-ag-owned="1"]', '.ag-cf-gal-toggle', '.ag-cf-thumb', '.ag-cf-gal-more'];
+  assert.ok(['):not(', ','].some(sep => workspaceCss.includes('button:not(' + exempt.join(sep) + '){')),
+    'footer buttons must exclude all owned, status and gallery controls');
   assert.ok(workspaceCss.includes('.ag-cf-gal-toggle{width:auto!important;max-width:100%;white-space:nowrap!important;flex:0 0 auto}'));
 
   // 4) Behavioral VM locks: Z_OV glyphsOnly Swarm count sync + delayed changed-files-card / toolKind upgrade
@@ -1616,6 +1661,14 @@ test('R21 Final-P2-2 regression lock: CSS universal_rules_ <= 4, overlay isolati
   fxCtrl.sync('light', false);
   assert.equal(tlRow.querySelector('.ag-br-tool-icon')?.getAttribute('data-tool-kind'), 'web-research');
   fxCtrl.destroy();
+
+  const cssFiles = fs.readdirSync(BOREALIS_SRC_DIR).filter((f) => f.endsWith('.css')).sort();
+  assert.equal(cssFiles.length, 10, 'Expected all 10 Borealis CSS modules (including borealis-styles-living.css)');
+  let totalUniversal = 0;
+  for (const f of cssFiles) totalUniversal += countUniversalBucket(readBorealis(f)).length;
+  assert.ok(totalUniversal <= 4, `Expected total rightmost :is / multi-parent kPseudoParent across 10 CSS files <= 4, got ${totalUniversal}`);
+  assert.equal(countUniversalBucket(readBorealis('borealis-styles-workspace.css')).length, 0);
+  assert.equal(countUniversalBucket(readBorealis('borealis-styles-living.css')).length, 0);
 });
 
 test('R22 regression lock: Model Picker 4th effort tier is XHigh, every hand-written Borealis file <= 40 KB / 800 L, and Ch30 < 1,920,000 B', borealisSourceOnly, () => {
@@ -2015,7 +2068,6 @@ test('Stage 1 Batch 2 JS fixes: F-12 unsteer, F-14 pulse focus/hide, F-15 watchd
   const compatSrc = readB('borealis-prism-compat.js');
   assert.match(compatSrc, /PingFang SC.*Microsoft YaHei UI.*Noto Sans SC/);
   assert.equal(compatSrc.includes(':host #context-card[data-pvl="1"]:not([hidden])'), false, '#context-card layout must not drop on [hidden] toggle');
-  assert.ok(compatSrc.includes('transition:opacity .12s ease,transform .12s ease!important') || compatSrc.includes('transition:opacity .12s ease,transform .12s ease$!'));
 
   // 2) F-12 & F-17 in borealis-action-orb.js
   const orbSrc = readB('borealis-action-orb.js');
@@ -2050,7 +2102,7 @@ test('Stage 1 Batch 2 JS fixes: F-12 unsteer, F-14 pulse focus/hide, F-15 watchd
   assert.equal(paths[0].getAttribute('d'), 'M5.65 9.25L7.95 11.55L12.55 6.45');
 
   const mhSrc = readB('borealis-session-masthead.js');
-  assert.match(mhSrc, /const run = isSubRun\(n\), sz = 18;/);
+  assert.match(mhSrc, /\bconst\s+run\s*=\s*isSubRun\(n\),\s*sz\s*=\s*18;/);
   assert.match(mhSrc, /subagent-tab-/);
   assert.match(mhSrc, /\.agy-scroll-bottom/);
 
@@ -2070,6 +2122,9 @@ test('Stage 1 Batch 2 JS fixes: F-12 unsteer, F-14 pulse focus/hide, F-15 watchd
   assert.match(cfSrc, /subagent-tab-conversation/);
   assert.match(cfSrc, /sa\(wr, 'data-active', 'false'\)/);
   assert.match(cfSrc, /const gk = r\.parentNode \|\| doc\.body;/);
+
+  // Keep the exact timing lock independent of the glyph and watchdog checks above.
+  assert.ok(compatSrc.includes('transition:opacity .12s ease,transform .12s ease!important') || compatSrc.includes('transition:opacity .12s ease,transform .12s ease$!'));
 });
 
 test('Perf isolation: subagent drawer zoneOf separates Z_CV/Z_CP from Z_OV, sidebar childList scroll skips duplicate zonedScan, and portal dialog routes to Z_ST', borealisSourceOnly, async () => {
@@ -2547,7 +2602,12 @@ test('Round 3 fixes: B1 pv-rail macro, B2/B3 client+orb sync & silent voice, U2b
   const pc = pcWin.__agPrismBorealisModules.createPrismCompatController(pcDoc);
   pc.sync('light', false);
   const pulseStyle = sr.getElementById('ag-br-pulse-ceramic-css');
-  assert.ok(pulseStyle && pulseStyle.textContent.includes(':host .pv-rail,:host #context-card .pv-rail'), 'mkPulse must hide .pv-rail cleanly');
+  // The bridge inserts the rail under #context-card. Test emitted CSS after
+  // expansion of the DLC's macros, including the actual display declaration.
+  const pulseCss = pulseStyle?.textContent || '';
+  const nestedRail = /#context-card(?::not\(#_\))*\{\.pv-rail(?:,\.pv-btn)?\{display:none!important[;}]/;
+  const flatRail = /:host \.pv-rail,:host #context-card \.pv-rail\{display:none!important[;}]/;
+  assert.ok(nestedRail.test(pulseCss) || flatRail.test(pulseCss), 'mkPulse must hide .pv-rail cleanly');
   assert.equal(pulseStyle.textContent.includes('.pv-qrowrail'), false, 'mkPulse must never emit typo selector .pv-qrowrail');
   pc.destroy();
 
@@ -2611,6 +2671,7 @@ test('Round 3 fixes: B1 pv-rail macro, B2/B3 client+orb sync & silent voice, U2b
     setTimeout, clearTimeout,
   };
   let perfT = 1000;
+  orbWin.performance = { now: () => perfT };
   const orbCtx = vm.createContext({ window: orbWin, globalThis: orbWin, document: orbDoc, Object, Array, Set, Map, String, Number, Boolean, RegExp, Math, Date, performance: { now: () => perfT } });
   orbCtx.globalThis = orbWin;
   vm.runInContext(orbSrc, orbCtx);
@@ -2619,7 +2680,8 @@ test('Round 3 fixes: B1 pv-rail macro, B2/B3 client+orb sync & silent voice, U2b
   const orbSlot = comp.querySelector('.ag-br-orb-slot'), orbBtn = comp.querySelector('[data-testid="borealis-action-orb"]');
   assert.equal(orbSlot.getAttribute('data-orb-state'), 'voice');
   perfT += 500;
-  while (rafQ.size) { const [id, fn] = rafQ.entries().next().value; rafQ.delete(id); perfT += 40; fn(perfT); }
+  for (let frame = 0; rafQ.size && frame < 120; frame++) { const [id, fn] = rafQ.entries().next().value; rafQ.delete(id); perfT += 40; fn(perfT); }
+  assert.equal(rafQ.size, 0, 'voice orb must settle within 120 frames');
   assert.equal(orb.getStateSummary().rafActive, false, 'dormant non-hovered voice orb must settle and stop rAF loop');
   orbBtn.dispatchEvent({ type: 'pointerenter' });
   assert.equal(orb.getStateSummary().rafActive, true, 'hovering dormant voice orb must wake rAF aurora');
@@ -2987,12 +3049,10 @@ test('Stage 2 Wave 1 regression locks: ceramic audio default-off & teardown, Fib
   assert.ok(hweSrc.includes('getActiveFiberSubagents'), 'host-workbench-enhancer must expose getActiveFiberSubagents');
   assert.ok(hweSrc.includes('hasActiveFiberSubagents'));
 
-  // 4) CSS guards: Update/Restart exemption, 0 :has(, 0 -webkit-text-stroke, 0.001ms reduced-motion keepalive
+  // 4) CSS guards: 0 :has(, 0 -webkit-text-stroke, 0.001ms reduced-motion keepalive
   const wsCss = fs.readFileSync(bPath('borealis-styles-workspace.css'), 'utf8');
   const motCss = fs.readFileSync(bPath('borealis-styles-motion.css'), 'utf8');
   const tokCss = fs.readFileSync(bPath('borealis-styles-tokens.css'), 'utf8');
-  assert.match(wsCss, /\[data-testid\*="update" i\]/);
-  assert.match(wsCss, /aria-label\*="Restart" i/i);
   assert.match(wsCss, /-webkit-app-region:no-drag/);
   for (const [fn, src] of [['motion.css', motCss], ['tokens.css', tokCss], ['workspace.css', wsCss]]) {
     assert.equal(src.includes(':has('), false, `${fn} must have 0 :has(`);
@@ -3033,6 +3093,10 @@ test('Stage 2 Wave 1 regression locks: ceramic audio default-off & teardown, Fib
   assert.equal(slotCssRemoved, 1);
   assert.equal(rmWin.__agPrismThemeDockSlots.borealis, undefined);
   assert.ok(rmWin.__agPrismThemeDockSlots.other, 'teardown must leave unrelated external theme slots intact');
+
+  // 7) Both generic Update/Restart exemptions are required, including localized shells.
+  assert.match(wsCss, /\[data-testid\*="update" i\]/);
+  assert.match(wsCss, /aria-label\*="Restart" i/i);
 });
 
 test('Wave 3 & #687 UI hotfix regression locks (icon kit, ctx-menu guard, sidebar headers, 8-petal flower, xterm exemption, Home machine filter)', borealisSourceOnly, () => {
@@ -3090,7 +3154,8 @@ test('Wave 4 regression locks (Redux getSwarmLiveStats, app-update-button avoida
   const hnCss = fs.readFileSync(bPath('borealis-styles-host-native.css'), 'utf8');
   assert.ok(hnCss.includes('[style*="background"]'), 'host-native.css must exempt inline swatch background');
   assert.ok(hnCss.includes('[type="color"]'), 'host-native.css must exempt native color input');
-  assert.match(hnCss, /\[data-testid="autoscroll-viewport"\]\{[^}]*background:transparent!important/);
+  // CSS background shorthand '0 0' resets omitted color/image to transparent/none.
+  assert.match(hnCss, /\[data-testid="autoscroll-viewport"\]\{[^}]*\bbackground:(?:transparent|0 0)!important(?=[;}])/);
 
   const clSrc = fs.readFileSync(bPath('borealis-client.js'), 'utf8');
   assert.ok(clSrc.includes('Google Sans Code'), 'borealis-client.js must apply Google Sans Code for default terminalFont');

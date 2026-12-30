@@ -853,14 +853,34 @@ test('Omni path security guards malformed file:// URIs, sensitive-path-rules.jso
     ? `file:///${safeFile.replace(/\\/g, '/')}#L2-L4`
     : `file://${safeFile}#L2-L4`;
   const parsedValid = parseRawPathInput(fileUri);
+  assert.equal(parseRawPathInput(path.join(tmpDir, 'literal%20name.md')).cleanPath, path.join(tmpDir, 'literal%20name.md'));
+  assert.equal(parseRawPathInput(fileUri.replace('notes.md', 'literal%2520name.md')).cleanPath, path.join(tmpDir, 'literal%20name.md'));
   assert.equal(parsedValid.cleanPath, safeFile);
   assert.equal(parsedValid.lineStart, 2);
   assert.equal(parsedValid.lineEnd, 4);
 
-  for (const badUri of ['file:///C:/broken/%E0%A4%A', 'file:///tmp/%ZZbad#L3']) {
+  for (const badUri of [
+    'file:///C:/broken/%E0%A4%A',
+    'file:///tmp/%ZZbad#L3',
+    '/tmp/a%00.txt',
+    'file:///tmp/a%00.txt',
+    'C:\\Users\\alice\\workspace\\%2e%2e\\%2e%2e\\secret.txt',
+    'file:///C:/Users/alice/workspace/%2e%2e/secret.txt',
+    '/tmp/workspace/../secret.txt',
+  ]) {
     const parsedBad = parseRawPathInput(badUri);
-    assert.equal(parsedBad.cleanPath, '');
+    assert.equal(parsedBad.cleanPath, '', `Expected bad URI/path to be rejected: ${badUri}`);
     assert.equal(parsedBad.blockedUnc, false);
+  }
+
+  for (const badUnc of [
+    '/GLOBALROOT/Device/Mup/evil/share/a.txt',
+    '/GLOBAL/UNC/evil/share/a.txt',
+    '/?/UNC/evil/share/a.txt',
+  ]) {
+    const parsedUnc = parseRawPathInput(badUnc);
+    assert.equal(parsedUnc.cleanPath, '', `Expected NT device/object path to be rejected: ${badUnc}`);
+    assert.equal(parsedUnc.blockedUnc, true);
   }
 
   // 2) sensitive-path-rules.json alignment & .gemini strict subpath allowlist
@@ -895,6 +915,16 @@ test('Omni path security guards malformed file:// URIs, sensitive-path-rules.jso
     path.join(home, '.gemini', 'config', 'plugins', 'obsidian-prism', 'module-memory.json'),
     path.join(home, '.gemini', 'config', 'plugins', 'obsidian-prism', 'project-partitions.json'),
     path.join(home, '.gemini', 'config', 'plugins', 'obsidian-prism', 'backups', 'snapshots', 's.json'),
+    path.join(home, '.gemini.', 'antigravity', 'workspace', 'demo-proj', 'render.png'),
+    path.join(home, '.gemini', 'antigravity.', 'workspace', 'demo-proj', 'render.png'),
+    path.join(home, '.gemini', 'antigravity', 'workspace.', 'demo-proj', 'render.png'),
+    path.join(home, '.gemini', '...', 'antigravity', 'workspace', 'demo-proj', 'render.png'),
+    path.join(home, '.gemini', 'antigravity', '...', 'workspace', 'demo-proj', 'render.png'),
+    path.join(home, '.gemini', 'antigravity', 'workspace', 'demo-proj', 'sub.', 'render.png'),
+    path.join(home, '.gemini', 'antigravity', 'workspace', 'demo-proj', 'render.png.'),
+    path.join(tmpDir, '...', 'notes.md'),
+    path.join(tmpDir, '....', 'notes.md'),
+    path.join(tmpDir, 'proj', '.git', 'config'),
   ];
   for (const p of blockedPaths) {
     assert.equal(isSensitiveFilePath(p), true, `Expected sensitive path to be blocked: ${p}`);
@@ -903,6 +933,7 @@ test('Omni path security guards malformed file:// URIs, sensitive-path-rules.jso
   const allowedGeminiPaths = [
     path.join(home, '.gemini', 'antigravity', 'brain', 'conv-1', 'task.md'),
     path.join(home, '.gemini', 'antigravity', 'worktrees', 'feat-a', 'index.js'),
+    path.join(home, '.gemini', 'antigravity', 'workspace', 'demo-proj', 'render.png'),
     path.join(home, '.gemini', 'config', 'skills', 'demo-skill', 'SKILL.md'),
     path.join(home, '.gemini', 'config', 'rules', 'custom-rule.md'),
     path.join(home, '.gemini', 'config', 'plugins', 'obsidian-prism', 'style.css'),
@@ -930,5 +961,90 @@ test('Omni path security guards malformed file:// URIs, sensitive-path-rules.jso
       () => resolveSafeFileRealPath(shortTarget),
       (err) => err?.statusCode === 403
     );
+  }
+
+  // 4) resolvePath masks sensitive existence/size, revealInFolder blocks sensitive & symlinks, and /sandbox/ blocks %2f, control chars & leaf symlinks
+  const secDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-omni-sec-rpc-'));
+  const htmlEntry = path.join(secDir, 'index.html');
+  const assetTxt = path.join(secDir, 'note.txt');
+  const envFile = path.join(secDir, '.env');
+  fs.writeFileSync(htmlEntry, '<!doctype html><h1>ok</h1>', 'utf8');
+  fs.writeFileSync(assetTxt, '0123456789abcdef', 'utf8');
+  fs.writeFileSync(envFile, 'SECRET_KEY=super_secret_value\n', 'utf8');
+
+  const secServer = new OmniServer({ rootDir: secDir });
+  t.after(async () => {
+    await secServer.stop();
+    fs.rmSync(secDir, { recursive: true, force: true });
+  });
+  const secInfo = await secServer.start();
+
+  // resolvePath must never leak exists/size/isDir for sensitive files
+  const envResolved = await secServer.handleRpcAction('resolvePath', { rawPath: envFile });
+  assert.equal(envResolved.ok, true);
+  assert.equal(envResolved.isSensitive, true);
+  assert.equal(envResolved.exists, false);
+  assert.equal(envResolved.size, 0);
+  assert.equal(envResolved.isDir, false);
+
+  // revealInFolder must reject sensitive paths before touching disk
+  const envReveal = await secServer.handleRpcAction('revealInFolder', { path: envFile });
+  assert.equal(envReveal.ok, false);
+  assert.equal(envReveal.code, 'BLOCKED_SENSITIVE');
+
+  // Single-fd _serveFileStream serves range 206 & full 200 cleanly
+  const rangeRes = await httpGetRaw(
+    `${secInfo.baseUrl}/stream?token=${secInfo.token}&path=${encodeURIComponent(assetTxt)}`,
+    { Range: 'bytes=2-7' }
+  );
+  assert.equal(rangeRes.statusCode, 206);
+  assert.equal(rangeRes.text, '234567');
+
+  // /sandbox/ rejects encoded %2f slash & control characters in segments
+  const sbInit = JSON.parse(
+    (await httpGetRaw(`${secInfo.baseUrl}/sandbox-init?token=${secInfo.token}&path=${encodeURIComponent(htmlEntry)}`)).text
+  );
+  const sbPrefix = new URL(sbInit.sandboxUrl).pathname.replace(/\/index\.html$/, '');
+  const sbEncodedSlash = await httpGetRawPath(secInfo.port, `${sbPrefix}/sub%2fnote.txt`);
+  assert.equal(sbEncodedSlash.statusCode, 403);
+  const sbControl = await httpGetRawPath(secInfo.port, `${sbPrefix}/note%0a.txt`);
+  assert.equal(sbControl.statusCode, 403);
+
+  // Leaf symlink inside sandbox (even pointing to benign file in same dir) and in revealInFolder must be blocked
+  const innerLink = path.join(secDir, 'inner-link.txt');
+  let madeInnerLink = false;
+  try {
+    fs.symlinkSync(assetTxt, innerLink, 'file');
+    madeInnerLink = true;
+  } catch {}
+  if (madeInnerLink) {
+    const sbInnerSym = await httpGetRaw(`${secInfo.baseUrl}${sbPrefix}/inner-link.txt`);
+    assert.equal(sbInnerSym.statusCode, 403);
+    const revSym = await secServer.handleRpcAction('revealInFolder', { path: innerLink });
+    assert.equal(revSym.ok, false);
+    assert.equal(revSym.code, 'SYMLINK_BLOCKED');
+  }
+});
+
+test('cancelled preview releases the descriptor before asynchronous open/stat handoff', async t => {
+  const { EventEmitter } = await import('node:events');
+  const server = new OmniServer();
+  const realTarget = path.resolve('CHANGELOG.md');
+  const stat = fs.statSync(realTarget);
+  const open = fs.promises.open;
+  let phase, res, handle;
+  t.mock.method(fs.promises, 'open', async (...args) => {
+    handle = await open(...args);
+    const originalStat = handle.stat.bind(handle);
+    const cancel = () => { res.destroyed = true; res.emit('close'); };
+    if (phase === 'open') cancel();
+    else handle.stat = async () => { const result = await originalStat(); cancel(); return result; };
+    return handle;
+  });
+  for (phase of ['open', 'stat']) {
+    const req = Object.assign(new EventEmitter(), { headers: {}, method: 'GET' });
+    res = Object.assign(new EventEmitter(), { writeHead() { assert.fail('already closed'); } });
+    await server._serveFileStream(req, res, realTarget, { resolved: { realTarget, stat } });
+    assert.equal(handle.fd, -1);
   }
 });

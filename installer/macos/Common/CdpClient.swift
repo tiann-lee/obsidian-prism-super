@@ -98,7 +98,7 @@ final class PluginManifest {
         if let rawDef = raw["defaultConfig"]?.objectValue { for (k, v) in rawDef { if case .null = v { continue }; defaultConfig[k] = v } }
         var validators = CdpHelper.createDefaultValidators()
         if let rawVal = raw["validators"]?.objectValue { for (k, v) in rawVal { if case .null = v { continue }; validators[k] = v } }
-        let version = raw["version"]?.stringValue ?? "1.1.7-beta.2-superman.4"
+        let version = raw["version"]?.stringValue ?? "1.1.7-beta.3-superman.1"
         return PluginManifest(
             version: version,
             styleId: raw["styleId"]?.stringValue ?? "ag-prism-css",
@@ -1438,8 +1438,10 @@ enum CdpHelper {
         let normalizedAppPath = normalizeAntigravityAppPath(host.appPath)
         let appBaseName = (normalizedAppPath as NSString).lastPathComponent
 
-        // Prefer native terminate(); fallback to AppleScript/SIGTERM.
+        // Silent recovery is PID-specific and never escalates a declined or stalled quit.
+        if abortIfStillAlive && !isCurrentBareInstance(host) { return false }
         var quitSent = requestNativeGracefulQuit(pid: host.pid)
+        if abortIfStillAlive && !quitSent { return false }
         if !quitSent {
             let quitScript: String
             if normalizedAppPath == "/Applications/Antigravity.app" ||
@@ -1475,7 +1477,7 @@ enum CdpHelper {
             lockHeld = isSingletonLockHeld(lockPath: lockPath)
         }
 
-        if !aliveFamilyPids.isEmpty {
+        if !aliveFamilyPids.isEmpty && !abortIfStillAlive {
             for pid in aliveFamilyPids {
                 if pid > 0 && pid != getpid() && pid != getppid() && kill(pid, 0) == 0 {
                     _ = kill(pid, SIGTERM)

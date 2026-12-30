@@ -52,7 +52,7 @@ function matchesCachedStatTuples(cachedStats, fileSpecs, statFn = fs.statSync) {
     try {
       const st = statFn(item.fullPath);
       if (st.mtimeMs !== exp[1] || st.size !== exp[2] || st.ctimeMs !== exp[3]) return { ok: false, statSig: '' };
-      sigParts.push(`${item.rel}:${st.mtimeMs}:${st.size}`);
+      sigParts.push(`${item.rel}:${st.mtimeMs}:${st.size}:${st.ctimeMs ?? 0}:${st.ino ?? 0}`);
     } catch {
       if (!item.optional || exp[1] !== -1 || exp[2] !== -1 || exp[3] !== -1) return { ok: false, statSig: '' };
       sigParts.push(`${item.rel}:MISSING`);

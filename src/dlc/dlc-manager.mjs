@@ -48,7 +48,6 @@ export {
 const MAX_DLC_ROOT_ENTRIES = 512;
 
 export const DLC_MANIFEST_URL = 'https://rmvdesi.github.io/obsidian-prism/dlc/manifest.json';
-export const PERIODIC_CONSOLE_UPSTREAM = Object.freeze({ repo: 'RMvdesi/prism-periodic-console', license: 'GPL-3.0-only' });
 
 export const CLASSIC_THEME_MANIFEST = Object.freeze({
   id: 'classic', kind: 'theme', name: 'Obsidian Classic', version: '1.0.0', minPrismVersion: '1.0.9', license: 'GPL-3.0-only', builtin: true,

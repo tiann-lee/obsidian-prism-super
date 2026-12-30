@@ -26,7 +26,7 @@
   const G = typeof globalThis !== 'undefined' ? globalThis : (typeof window !== 'undefined' ? window : {});
   const _urlPathMod = G.__agPrismOmniUrlPath || (typeof module === 'object' && typeof require === 'function' ? require('./omni-url-path.js') : null);
   const _auxOverlayMod = G.__agPrismOmniAuxOverlay || (typeof module === 'object' && typeof require === 'function' ? require('./omni-aux-overlay.js') : null);
-  const VERSION = '1.1.7-beta.2-superman.4';
+  const VERSION = '1.1.7-beta.3-superman.1';
   const STYLE_EL_ID = 'ag-prism-omni-css';
   const HL_URL_NAME = 'ag-omni-url';
   const HL_PATH_NAME = 'ag-omni-path';
@@ -285,7 +285,7 @@
     let enabled = true;
     let linkTarget = 'builtin';
     let serverMeta = null;
-    let cachedWorkspaceRoot = '';
+    let cachedWorkspaceRoot = '', workspaceRoute = '';
     let mounted = false;
     let destroyed = false;
 
@@ -742,7 +742,10 @@
     }
 
     function discoverWorkspaceRoot() {
-      if (cachedWorkspaceRoot || !D) return cachedWorkspaceRoot;
+      const route = W?.location?.pathname || '';
+      if (route !== workspaceRoute) { workspaceRoute = route; cachedWorkspaceRoot = ''; }
+      if (!D) return cachedWorkspaceRoot;
+      let found = '';
       try {
         const composer = D.querySelector('[data-testid="agent-input-box"]');
         if (composer) {
@@ -752,16 +755,21 @@
             if (typeof wsScripts === 'string' && wsScripts.startsWith('file://')) {
               const decoded = parseFileUriToPath(wsScripts).filePath;
               const trimmed = decoded.replace(/[\\/]\.(?:agents|gemini)(?:[\\/]agents)?$/i, '');
-              if (trimmed && trimmed !== decoded) return (cachedWorkspaceRoot = trimmed);
+              if (trimmed && trimmed !== decoded) { found = trimmed; break; }
             }
           }
         }
-        const st = discoverHostBridge().reduxStore?.getState?.();
-        const firstUri = st?.vcsWorkspaceState?.byWorkspaceUri && Object.keys(st.vcsWorkspaceState.byWorkspaceUri)[0];
-        if (firstUri && (cachedWorkspaceRoot = parseFileUriToPath(firstUri).filePath)) return cachedWorkspaceRoot;
-        const selUri = st?.settingsScreen?.selectedWorkspaceUri;
-        if (typeof selUri === 'string' && selUri && (cachedWorkspaceRoot = parseFileUriToPath(selUri).filePath)) return cachedWorkspaceRoot;
+        if (!found) {
+          const st = discoverHostBridge().reduxStore?.getState?.();
+          const roots = Object.keys(st?.vcsWorkspaceState?.byWorkspaceUri || {});
+          const selected = st?.settingsScreen?.selectedWorkspaceUri;
+          const active = typeof selected === 'string' && selected && (!roots.length || roots.includes(selected))
+            ? selected : roots.length === 1 ? roots[0] : '';
+          if (!active && roots.length > 1) return (cachedWorkspaceRoot = '');
+          if (active) found = parseFileUriToPath(active).filePath || '';
+        }
       } catch (_) {}
+      if (found) cachedWorkspaceRoot = found;
       return cachedWorkspaceRoot;
     }
 
@@ -1052,6 +1060,7 @@
       const isInlineMermaid = opts.kind === 'mermaid' && !finalPath;
       if (finalPath && !isInlineMermaid && !/^[A-Za-z]:[\\/]/.test(finalPath) && !finalPath.startsWith('/')) {
         const wsHint = discoverWorkspaceRoot();
+        if (!wsHint) return false;
         const res = await callOmniRpc('resolvePath', { rawPath: finalPath, workspaceHint: wsHint });
         if (res?.ok && res.absPath) finalPath = res.absPath;
         else if (wsHint) finalPath = normalizeSlashes(wsHint).replace(/\/$/, '') + '/' + finalPath.replace(/^\.\//, '');
@@ -2332,7 +2341,7 @@ broadcastThemeAndLocaleSync();
         linkTarget,
         hasServerMeta: Boolean(serverMeta?.baseUrl && serverMeta?.token),
         serverMeta: serverMeta ? { ...serverMeta } : null,
-        workspaceRoot: cachedWorkspaceRoot || discoverWorkspaceRoot() || '',
+        workspaceRoot: discoverWorkspaceRoot() || '',
         dockOpen: false,
         lastOpenedTab: lastOpenedTab ? { ...lastOpenedTab } : null,
         openedTabsCount: openedNativeTabs.length,

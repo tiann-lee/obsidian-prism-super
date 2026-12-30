@@ -119,3 +119,25 @@ test('Issue #444: run-tests.mjs separates heavy & timing-sensitive tests into se
   assert.equal(gatesPlan.stage2Files.length, 0);
   assert.ok(gatesPlan.stage1Files.length >= 3);
 });
+
+test('LCOV preserves separate same-name functions across stages and Windows paths', async t => {
+  const { mergeLcovFiles, resolveStage1Concurrency } = await import('../scripts/run-tests.mjs');
+  assert.equal(resolveStage1Concurrency({ cpus: 1 }), 1);
+  const { tmpdir } = await import('node:os');
+  const dir = fs.mkdtempSync(path.join(tmpdir(), 'prism-lcov-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const files = ['stage1', 'stage2'].map((name, stage) => {
+    const file = path.join(dir, name);
+    fs.writeFileSync(file, ['TN:', stage ? 'SF:src/test.js' : 'SF:src\\test.js',
+      'FN:11,finish', 'FN:24,finish', 'FN:24,finish', 'FNDA:1,finish',
+      'FNDA:' + stage + ',finish', 'FNDA:0,finish', 'DA:1,1', 'end_of_record'].join('\n'));
+    return file;
+  });
+  const out = path.join(dir, 'lcov.info');
+  mergeLcovFiles(files, out, dir);
+  const content = fs.readFileSync(out, 'utf8');
+  assert.match(content, /FNF:3\nFNH:2/);
+  assert.match(content, /FNDA:2,finish@11\.1/);
+  assert.match(content, /FNDA:0,finish@24\.2/);
+  assert.match(content, /DA:1,2/);
+});

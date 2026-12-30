@@ -1,7 +1,6 @@
 // Antigravity 宿主 UI 弹性选择器契约注册表（L0 纯数据与只读求值叶子模块，0 副作用、0 外部依赖）
 'use strict';
 
-const CONTRACT_TIERS = Object.freeze({ CRITICAL: 'critical', MAJOR: 'major', OPTIONAL: 'optional' });
 const PROBE_STATUSES = Object.freeze({ OK: 'OK', FALLBACK_ONLY: 'FALLBACK_ONLY', BROKEN_CRITICAL: 'BROKEN_CRITICAL' });
 
 const mkContract = (id, tier, scope, sinceHostVersion, affectedModules, primary, fallback, structural, deferOn) =>
@@ -342,7 +341,6 @@ const HOST_INTERACTION_SELECTORS = Object.freeze({
 });
 
 module.exports = {
-  CONTRACT_TIERS,
   PROBE_STATUSES,
   HOST_SELECTOR_CONTRACTS,
   HOST_INTERACTION_SELECTORS,

@@ -719,25 +719,81 @@
         reset();
       }
     };
-
     return { onEnter, onOver, onOut, onMove, onLeave, onPointerDown, onKeyDown, syncOpen, reset, destroy: reset };
   }
+  const orchTintMap = typeof WeakMap === 'function' ? new WeakMap() : null;
+  const originalTint = new WeakMap();
+  const rememberTint = (el) => {
+    if (originalTint.has(el)) return;
+    const { color, opacity, fontWeight } = el.style;
+    originalTint.set(el, { color, opacity, fontWeight, marker: getAttr(el, 'data-ces-part') });
+  };
+  const setEffStyle = (el, col) => {
+    const st = el?.style;
+    if (!st) return;
+    const op = col ? '1' : '', fw = col ? '600' : '';
+    if (st.color !== col) st.color = col;
+    if (st.opacity !== op) st.opacity = op;
+    if (st.fontWeight !== fw) st.fontWeight = fw;
+  };
+  const dropOrchL1 = (doc, prev) => {
+    if (!prev) return;
+    if (prev.text.nodeValue === prev.base) prev.text.nodeValue = prev.full;
+    prev.badge.remove();
+    orchTintMap?.delete(doc);
+  };
+  const clearOrchTint = (doc) => {
+    dropOrchL1(doc, doc && orchTintMap?.get(doc));
+    for (const b of doc?.querySelectorAll?.('[data-ces-part="orch-effort"]') || []) b.remove();
+    for (const sp of doc?.querySelectorAll?.('[data-ces-part="orch-l2-effort"]') || []) {
+      const old = originalTint.get(sp);
+      if (!old) continue;
+      for (const key of ['color', 'opacity', 'fontWeight']) if (sp.style[key] === old.applied[key]) sp.style[key] = old[key] || '';
+      if (old.marker == null) sp.removeAttribute?.('data-ces-part'); else sp.setAttribute('data-ces-part', old.marker);
+      originalTint.delete(sp);
+    }
+  };
+  const tintOrchL1 = (doc, oRow, h) => {
+    const om = oRow?.querySelector?.('[data-testid="model-selector-orchestrator-model"]'), t = om?.childNodes?.length === 1 && om.firstChild;
+    let prev = orchTintMap?.get(doc);
+    if (prev && (prev.text !== t || t.nodeValue !== prev.base)) { dropOrchL1(doc, prev); prev = null; }
+    if (!t || t.nodeType !== 3) return;
+    if (!prev) {
+      const full = t.nodeValue, m = h.parse(full), eff = m ? h.norm(m[2]) : '';
+      if (!m || !eff || h.order.indexOf(eff) < 0) return;
+      const base = m[1].trim(), badge = doc.createElement('span');
+      badge.className = 'shrink-0 text-sm';
+      badge.setAttribute('data-ces-part', 'orch-effort');
+      badge.setAttribute('data-ag-owned', '1');
+      h.markNoTr?.(badge);
+      badge.textContent = m[2].trim();
+      prev = { text: t, full, base, eff, badge };
+      orchTintMap?.set(doc, prev);
+      t.nodeValue = base;
+    }
+    if (om.nextSibling !== prev.badge) om.parentNode.insertBefore(prev.badge, om.nextSibling);
+    setEffStyle(prev.badge, h.color(prev.base, prev.eff, true));
+  };
+  const tintOrchL2 = (row, base, h) => {
+    for (const sp of row?.querySelectorAll?.('span') || []) {
+      const ch = sp.parentNode?.children;
+      if (sp.children?.length || getAttr(sp, 'data-ces-has-icon') === '1' || !ch || Array.prototype.indexOf.call(ch, sp) <= 0) continue;
+      const eff = h.norm(sp.textContent);
+      if (!eff || h.order.indexOf(eff) < 0) continue;
+      if (!sp.style) continue;
+      rememberTint(sp);
+      sp.setAttribute('data-ces-part', 'orch-l2-effort');
+      setEffStyle(sp, h.color(base, eff, false));
+      const { color, opacity, fontWeight } = sp.style;
+      originalTint.get(sp).applied = { color, opacity, fontWeight };
+      return;
+    }
+  };
 
   return {
-    isPanelOpenCandidate,
-    findOpenPanel,
-    readScope,
-    areLinkedTriggers,
-    resolveActiveTrigger,
-    syncTriggerBtnVisual,
-    syncAllVisibleTriggers,
-    observeMultiSeats,
-    findPanelShell,
-    syncPanelShell,
-    hasVisibleNestedSubmenu,
-    releasePanelInertLock,
-    closeSubmenuStore,
-    dismissNestedSubmenu,
-    createUsageHoverGuard,
+    isPanelOpenCandidate, findOpenPanel, readScope, areLinkedTriggers, resolveActiveTrigger,
+    syncTriggerBtnVisual, syncAllVisibleTriggers, observeMultiSeats, findPanelShell, syncPanelShell,
+    hasVisibleNestedSubmenu, releasePanelInertLock, closeSubmenuStore, dismissNestedSubmenu,
+    createUsageHoverGuard, clearOrchTint, tintOrchL1, tintOrchL2,
   };
 });

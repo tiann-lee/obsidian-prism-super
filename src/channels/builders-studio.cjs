@@ -586,7 +586,7 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
       channelName: 'homeStudio',
       sig,
       fileEntries,
-      extraTag: `hs-v6-${locTag}`,
+      extraTag: `hs-v7-${locTag}`,
       opts,
       compileFn: () => {
         const stripNodeCjs = (src) =>
@@ -611,7 +611,20 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
         }
         if (hasStorage) parts.push(stripNodeCjs(fs.readFileSync(storagePath, 'utf8')));
         if (hasExpand) parts.push(stripNodeCjs(minifyEmbeddedCssTemplate(fs.readFileSync(expandPath, 'utf8'))));
-        if (hasModelsChart) parts.push(stripNodeCjs(minifyEmbeddedCssTemplate(fs.readFileSync(modelsChartPath, 'utf8'))));
+        if (hasModelsChart) {
+          // Ch12 remounts on locale change. English is also the canonical tier order.
+          const chart = fs.readFileSync(modelsChartPath, 'utf8').replace(
+            /(const MODELS_CHART_I18N = Object\.freeze\(Object\.fromEntries\(\s*`)([^`]+)/,
+            (original, prefix, table) => {
+              const rows = table.split(/\r?\n/);
+              const byLang = new Map(rows.map(row => [row.split('|', 1)[0], row]));
+              const required = [...new Set(['en', ...keepLangs])];
+              return required.every(lang => byLang.has(lang))
+                ? prefix + required.map(lang => byLang.get(lang)).join('\n') : original;
+            }
+          );
+          parts.push(stripNodeCjs(minifyEmbeddedCssTemplate(chart)));
+        }
         let studioSrc = stripNodeCjs(minifyEmbeddedCssTemplate(fs.readFileSync(studioPath, 'utf8')))
           .replace(
             "const loadRuntimeMod = (key, relPath) => G[key] || (typeof require === 'function' ? (() => { try { return require(relPath); } catch { return null; } })() : null);",

@@ -171,7 +171,7 @@ function createCh1Compiler({
           const varNames = activeItems.map((x) => x.varName);
           bindings = activeItems;
           const bodySep = bodyCode.endsWith(';') || bodyCode.endsWith('}') ? bodyCode : bodyCode + ';';
-          return `{let[${varNames.join(',')}]=__agSP.slice(${pool.length},${pool.length + activeItems.length});${bodySep}}`;
+          return `{let[${varNames.join(',')}]=globalThis.__agSP.slice(${pool.length},${pool.length + activeItems.length});${bodySep}}`;
         });
         const usePool = bindings && Buffer.byteLength(pooledCode) < Buffer.byteLength(plainMin);
         if (usePool) for (const item of bindings) pool.push(item.strVal);

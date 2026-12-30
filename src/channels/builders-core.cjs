@@ -627,7 +627,6 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
 }
 
 module.exports = {
-  normalizeCanonicalLocale: normalizeSidebarLocale9,
   isSafeV2SidebarClientSource,
   createCoreChannelBuilders,
 };

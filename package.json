@@ -1,6 +1,6 @@
 {
   "name": "obsidian-prism",
-  "version": "1.1.7-beta.2-superman.4",
+  "version": "1.1.7-beta.3-superman.1",
   "description": "Obsidian Prism (黑曜棱镜) — Optical UI & Motion Suite for Antigravity. Unified 4-tier spring choreography, daylight crystal themes, 512K telemetry vial, reasoning effort slider, and dual-mode thought translator.",
   "license": "GPL-3.0-only",
   "author": "RMvdesi",
@@ -29,6 +29,7 @@
     "test": "node --max-old-space-size=1536 --test --test-concurrency=4 test/*.test.mjs test/gates/*.test.mjs",
     "test:gates": "node scripts/run-tests.mjs --gates",
     "test:fast": "node scripts/run-tests.mjs --fast",
+    "test:coverage": "node scripts/run-tests.mjs --fast --coverage",
     "version:check": "node scripts/bump-version.mjs --check",
     "compat:probe": "node scripts/probe-host-compat.mjs",
     "workbench": "node workbench/server.cjs",

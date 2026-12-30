@@ -1586,3 +1586,96 @@ test('DaemonLoop poll timer counts _tick() rejections and rate-limits redacted w
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('RelaunchGuard: macOS silent recovery belongs only to the native watcher', async () => {
+  const { RelaunchGuard } = await import('../src/daemon/relaunch-guard.mjs');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ag-rg-mac-auto-'));
+  const mirrorDir = path.join(tmpDir, 'mirror');
+  fs.mkdirSync(mirrorDir, { recursive: true });
+  const missingPortFile = path.join(tmpDir, 'DevToolsActivePort');
+  try {
+    const makeGuard = ({ host, cfg = {}, platform = 'darwin', env = {} } = {}) => {
+      fs.writeFileSync(path.join(tmpDir, 'config.json'), JSON.stringify(cfg, null, 2));
+      const logs = [];
+      const prompts = [];
+      const spawns = [];
+      const rg = new RelaunchGuard({
+        rootDir: tmpDir,
+        portFile: missingPortFile,
+        noPortRelaunchThresholdMs: 50,
+        getCdp: () => cdp,
+        isRunning: () => true,
+        hasLoopTimer: () => true,
+        log: (m) => logs.push(m),
+        relaunchHooks: {
+          platform,
+          env,
+          stateExtraDirs: [mirrorDir],
+          detectHost: async () => host,
+          syncShortcuts: async () => ({ matched: 0, patched: [], skipped: [], alreadySet: [] }),
+          promptUser: async (o) => {
+            prompts.push(o);
+            return false;
+          },
+          spawnRelaunch: async (t) => {
+            spawns.push(t);
+            return { spawned: true, method: 'mock-nohup' };
+          },
+        },
+      });
+      rg._noPortSinceMs = Date.now() - 10000;
+      return { rg, logs, prompts, spawns };
+    };
+
+    const freshHost = {
+      pid: 475,
+      startMs: Date.now() - 18000,
+      exePath: '/Applications/Antigravity.app',
+      commandLine: '/Applications/Antigravity.app/Contents/MacOS/Antigravity',
+      hasDebugPortSwitch: false,
+      hasDebugPipeSwitch: false,
+    };
+    const r1 = makeGuard({ host: freshHost });
+    await r1.rg.handleMissingCdpPort();
+    assert.equal(r1.prompts.length, 1);
+    assert.equal(r1.spawns.length, 0);
+    const repeat = makeGuard({ host: freshHost });
+    await repeat.rg.handleMissingCdpPort();
+    assert.equal(repeat.prompts.length, 0, 'remember a declined prompt across restarts');
+    assert.equal(repeat.spawns.length, 0);
+    const switched = makeGuard({ host: { ...freshHost, pid: 476 } });
+    switched.rg._relaunchHooks.promptUser = async () => {
+      switched.rg._relaunchHooks.detectHost = async () => ({ ...freshHost, pid: 999 });
+      return true;
+    };
+    await switched.rg.handleMissingCdpPort();
+    assert.equal(switched.spawns.length, 0, 'never relaunch a replaced instance');
+
+    // 4) Config opt-out (autoRelaunchOnBareLaunch: false) falls back to prompt
+    const rOptOut = makeGuard({ host: { ...freshHost, pid: 477 }, cfg: { autoRelaunchOnBareLaunch: false } });
+    await rOptOut.rg.handleMissingCdpPort();
+    assert.equal(rOptOut.spawns.length, 0);
+    assert.equal(rOptOut.prompts.length, 1);
+
+    // 5) Env opt-out (AG_PRISM_NO_AUTO_RELAUNCH=1) falls back to prompt
+    const rEnvOut = makeGuard({ host: { ...freshHost, pid: 478 }, env: { AG_PRISM_NO_AUTO_RELAUNCH: '1' } });
+    await rEnvOut.rg.handleMissingCdpPort();
+    assert.equal(rEnvOut.spawns.length, 0);
+    assert.equal(rEnvOut.prompts.length, 1);
+
+    // 6) Active session older than cold-start window (>45s) never auto-relaunches silently
+    const oldHost = { ...freshHost, pid: 479, startMs: Date.now() - 60000 };
+    const rOld = makeGuard({ host: oldHost });
+    await rOld.rg.handleMissingCdpPort();
+    assert.equal(rOld.spawns.length, 0);
+    assert.equal(rOld.prompts.length, 1);
+
+    // 7) Non-macOS platform never runs macOS silent auto-relaunch path
+    const rLinux = makeGuard({ host: { ...freshHost, pid: 480 }, platform: 'linux' });
+    await rLinux.rg.handleMissingCdpPort();
+    assert.equal(rLinux.spawns.length, 0);
+    assert.equal(rLinux.prompts.length, 1);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});

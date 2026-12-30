@@ -2990,3 +2990,62 @@ test('revealInFolder retires host revealInFilePicker bomb, distinguishes REMOTE_
     clientOff.destroy();
   }
 });
+
+test('discoverWorkspaceRoot refreshes workspaceRoot across in-place workspace switches and preserves last known root during transient unmounts', async () => {
+  const { window, document } = createFakeDomEnvironment();
+  const composerA = document.createElement('div');
+  composerA.setAttribute('data-testid', 'agent-input-box');
+  composerA.__reactFiber$host = {
+    return: {
+      memoizedProps: {
+        agentScripts: {
+          workspaceScriptsDir: 'file:///C:/Users/alice/.gemini/antigravity/workspace/proj-a/.agents',
+        },
+      },
+    },
+  };
+  document.body.appendChild(composerA);
+
+  const client = omniMod.createOmniClient({ window, document });
+  try {
+    client.sync({ omniModule: 'on' });
+    assert.equal(
+      client.getState().workspaceRoot.replace(/\\/g, '/'),
+      'C:/Users/alice/.gemini/antigravity/workspace/proj-a',
+      'initial workspaceRoot resolves from composer fiber'
+    );
+
+    // Switch conversation to another workspace without changing window.location
+    composerA.__reactFiber$host = {
+      return: {
+        memoizedProps: {
+          agentScripts: {
+            workspaceScriptsDir: 'file:///C:/Users/alice/.gemini/antigravity/workspace/proj-b/.agents',
+          },
+        },
+      },
+    };
+    assert.equal(
+      client.getState().workspaceRoot.replace(/\\/g, '/'),
+      'C:/Users/alice/.gemini/antigravity/workspace/proj-b',
+      'workspaceRoot must update immediately when switching workspaces in the same window'
+    );
+
+    // Transient unmount during navigation preserves last valid workspaceRoot as fallback
+    composerA.remove();
+    assert.equal(
+      client.getState().workspaceRoot.replace(/\\/g, '/'),
+      'C:/Users/alice/.gemini/antigravity/workspace/proj-b',
+      'transient composer unmount falls back to last discovered workspaceRoot'
+    );
+    const a = 'file:///C:/proj-a', b = 'file:///C:/proj-b';
+    const state = { vcsWorkspaceState: { byWorkspaceUri: { [a]: {}, [b]: {} } }, settingsScreen: { selectedWorkspaceUri: b } };
+    document.body.__reactContainer$roots = { memoizedProps: { store: { dispatch() {}, getState: () => state } } };
+    assert.equal(client.getState().workspaceRoot.replace(/\\/g, '/'), 'C:/proj-b');
+    state.settingsScreen.selectedWorkspaceUri = '';
+    assert.equal(client.getState().workspaceRoot, '');
+    assert.equal(await client.openFile('notes.md'), false);
+  } finally {
+    client.destroy();
+  }
+});

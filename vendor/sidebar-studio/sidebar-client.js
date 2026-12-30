@@ -685,8 +685,25 @@
             const pathname = host.router?.state?.location?.pathname || '';
             if (pathname && pathname !== lastNavigatedRoute) {
               lastNavigatedRoute = pathname;
-              if (snapshot.activeMode === 'code' && (pathname === '/' || pathname.startsWith('/c/')) && snapshot.currentView !== pathname) {
-                void callDaemonRpc('navigate', { mode: 'code', view: pathname, navRev: snapshot.navRev });
+              // currentView can be '/' while a draft is waiting for the next catalog.
+              const recorded = snapshot.modeLastView?.code ?? snapshot.currentView;
+              if (snapshot.activeMode === 'code' && (pathname === '/' || pathname.startsWith('/c/')) && recorded !== pathname) {
+                const cidMatch = pathname.match(/^\/c\/([^/?#]+)/);
+                if (cidMatch) {
+                  let cid = '';
+                  try { cid = decodeURIComponent(cidMatch[1]); } catch { cid = cidMatch[1]; }
+                  const liveCat = readLiveCatalogSnapshot();
+                  if (cid && liveCat.items.some((it) => it && it.cascadeId === cid)) {
+                    void syncCatalogNow();
+                  }
+                }
+                const syncRoute = () => callDaemonRpc('navigate', { mode: 'code', view: pathname, navRev: snapshot.navRev, source: 'host-route' });
+                void syncRoute().then(async result => {
+                  if (result?.error?.code !== 'STALE_NAVIGATION' || destroyed) return;
+                  if (!result.snapshot) await callDaemonRpc('get-state', {});
+                  if (!destroyed && snapshot?.activeMode === 'code' && host.router?.state?.location?.pathname === pathname &&
+                      (snapshot.modeLastView?.code ?? snapshot.currentView) !== pathname) await syncRoute();
+                }).catch(() => { if (lastNavigatedRoute === pathname) lastNavigatedRoute = ''; });
               }
             }
             renderChatHome();
@@ -1959,7 +1976,11 @@
         if (res && res.snapshot) {
           snapshot = res.snapshot;
         }
-        if (res && !res.ok && res.error && res.error.message && action !== 'sync-catalog' && action !== 'get-state') {
+        const silentHostRouteErr =
+          action === 'navigate' &&
+          payload?.source === 'host-route' &&
+          (res?.error?.code === 'NOT_FOUND' || res?.error?.code === 'STALE_NAVIGATION');
+        if (res && !res.ok && res.error && res.error.message && action !== 'sync-catalog' && action !== 'get-state' && !silentHostRouteErr) {
           showToast(res.error.message);
         }
         if (action !== 'sync-catalog' && snapshot && doesDaemonNeedSync(getLiveCapabilities())) {

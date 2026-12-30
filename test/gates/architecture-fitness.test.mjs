@@ -67,12 +67,15 @@ function resolveLocalSpecifier(fromRel, spec) {
   return null;
 }
 
-// Legacy monolith ratchet (Constitution Law 2):
-// Any file NOT in this table MUST stay <= 800 lines AND <= 40,960 bytes (40 KB).
-// Legacy files listed here may shrink or stay flat, NEVER grow above baseline.
-// (+16 B byte-tolerance solely accommodates future SemVer string length variance like beta.10; line counts are strictly 0-growth.)
+// Legacy monolith ratchet (Constitution Law 2 — readability-first reform):
+// Structural cohesion is governed by line count (<= 800 lines for new/normal modules; legacy monoliths
+// may shrink or stay flat in lines, NEVER grow). Raw-source byte ceilings are set strictly as generous
+// anti-blob/anti-binary guards (128 KiB for normal modules; >=160 B/line allowance on legacy monoliths)
+// so readable formatting, descriptive identifiers, and JSDoc are NEVER penalized.
+// Compiled/injected CDP payload byte limits remain strictly enforced by Law 4 (bundle-budget.test.mjs).
 const NEW_FILE_MAX_LINES = 800;
-const NEW_FILE_MAX_BYTES = 40960;
+const NEW_FILE_MAX_BYTES = 131072; // 128 KiB anti-blob ceiling (~160 B/line, never forces hand-golfing)
+const LEGACY_READABILITY_BYTES_PER_LINE = 160;
 const VERSION_LEN_SLACK_BYTES = 16;
 
 const LEGACY_SIZE_RATCHET = Object.freeze({
@@ -302,7 +305,7 @@ test('Law 1: Zero external runtime node_modules dependencies, 0 static/Worker cy
   assert.deepEqual(cycles, [], `Static/Worker circular dependencies detected:\n${cycles.join('\n')}`);
 });
 
-test('Law 2: Module size & monolith ratchet (new files <= 800 lines / 40 KB; legacy monoliths non-growing)', () => {
+test('Law 2: Module structural cohesion & monolith line ratchet (new files <= 800 lines / 128 KiB anti-blob; legacy monoliths non-growing in lines)', () => {
   const violations = [];
   for (const f of ALL_FILES) {
     if (!/\.(?:mjs|cjs|js|css|cs|swift)$/.test(f) || f.startsWith('test/')) continue;
@@ -315,13 +318,17 @@ test('Law 2: Module size & monolith ratchet (new files <= 800 lines / 40 KB; leg
       if (lines > baseline.maxLines) {
         violations.push(`${f}: grew from ${baseline.maxLines} -> ${lines} lines (legacy monolith must not grow)`);
       }
-      if (bytes > baseline.maxBytes + VERSION_LEN_SLACK_BYTES) {
-        violations.push(`${f}: grew from ${baseline.maxBytes} -> ${bytes} bytes (legacy monolith must not grow)`);
+      const legacyBlobCeiling = Math.max(
+        baseline.maxBytes + VERSION_LEN_SLACK_BYTES,
+        baseline.maxLines * LEGACY_READABILITY_BYTES_PER_LINE
+      );
+      if (bytes > legacyBlobCeiling) {
+        violations.push(`${f}: grew to ${bytes} bytes exceeding anti-blob ceiling ${legacyBlobCeiling} B`);
       }
     } else {
       if (lines > NEW_FILE_MAX_LINES || bytes > NEW_FILE_MAX_BYTES) {
         violations.push(
-          `${f}: ${lines} lines / ${bytes} B exceeds new-module cap (${NEW_FILE_MAX_LINES} lines / ${NEW_FILE_MAX_BYTES} B)`
+          `${f}: ${lines} lines / ${bytes} B exceeds module cap (${NEW_FILE_MAX_LINES} lines / ${NEW_FILE_MAX_BYTES} B anti-blob)`
         );
       } else if (f.endsWith('.js') && bytes / NEW_FILE_MAX_BYTES >= 0.98) {
         console.warn(`[size-headroom] ${f} is at ${((bytes / NEW_FILE_MAX_BYTES) * 100).toFixed(1)}% of ${NEW_FILE_MAX_BYTES} B cap; prefer extracting shared helpers over compressing formatting.`);

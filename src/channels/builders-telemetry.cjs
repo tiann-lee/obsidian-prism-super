@@ -78,7 +78,7 @@ function unwrapConfigAndOpts(config, opts, cfgKeys) {
 
 // 纯数据静态压缩：复用共享 L1 packDeflateBase91Expr，优先调用 Ch1 __agB91 并对比 LZSS 择优
 function packDataPoolExpr(text) {
-  return packDeflateBase91Expr(text, { lzThreshold: 760, sharedGlobal: true, vmTimeoutMs: 6000 });
+  return packDeflateBase91Expr(text, { lzThreshold: 760, sharedGlobal: true, memLevel: 6, vmTimeoutMs: 6000 });
 }
 
 function stripNamedFunction(src, name, replacement) {
@@ -504,13 +504,13 @@ if((needDomMarkerOnReady||!doc.documentElement)&&doc.addEventListener)return doc
       if (t.type !== 'lit' || (t.val[0] !== "'" && t.val[0] !== '"')) continue;
       if (p?.val === '?' && nx?.val === ':') {
         const s = decodeSimpleJsString(t.val);
-        if (s && !s.includes('\x7f') && Buffer.byteLength(s, 'utf8') >= 10) {
+        if (s && !s.includes('\x7f') && Buffer.byteLength(s, 'utf8') >= 5) {
           if (!occurrences.has(s)) occurrences.set(s, []);
           occurrences.get(s).push({ kind: 'str', startIdx: i, endIdx: i, origBytes: Buffer.byteLength(t.val, 'utf8') });
         }
       } else if (nx?.val !== ':' && (!p || !['case', 'import', 'export', 'from'].includes(p.val))) {
         const s = decodeSimpleJsString(t.val);
-        if (s && !s.includes('\x7f') && Buffer.byteLength(s, 'utf8') >= 12) {
+        if (s && !s.includes('\x7f') && Buffer.byteLength(s, 'utf8') >= 5) {
           const list = occurrences.get(s) || [];
           if (!list.some((x) => x.startIdx === i)) {
             list.push({ kind: 'str', startIdx: i, endIdx: i, origBytes: Buffer.byteLength(t.val, 'utf8') });
@@ -527,7 +527,7 @@ if((needDomMarkerOnReady||!doc.documentElement)&&doc.addEventListener)return doc
       const hasStrLit = list.some((x) => x.kind === 'str');
       const replEst = list.reduce((s, x) => s + (x.kind === 'str' ? 2 : 4), 0);
       const netGain = totalOrig - replEst;
-      if ((count >= 2 && netGain > valBytes * 0.72 + 3) || (hasStrLit && valBytes >= 8)) {
+      if ((count >= 2 && netGain > valBytes * 0.42 + 3) || (hasStrLit && valBytes >= 5)) {
         selected.push({ strVal, list, totalOrig, netGain });
       }
     }
@@ -642,7 +642,7 @@ function createTelemetryChannelBuilders({ rootDir, readConfig, bundleCache }) {
       return { sig: '', minRuntime: '', codeHash: '' };
     }
 
-    const sig = `v2|${sigParts.join('|')}`;
+    const sig = `v3|${sigParts.join('|')}`;
     const cachePath = resolveBundleCachePathOption(opts);
     const hasCache = Boolean(
       bundleCache &&
@@ -668,6 +668,13 @@ function createTelemetryChannelBuilders({ rootDir, readConfig, bundleCache }) {
     });
   }
 
+  // Mirror the renderer CSV semantics before serializing user preferences.
+  function bootList(value, allowed) {
+    const tokens = (Array.isArray(value) ? value : String(value || '').split(','))
+      .map(item => String(item).trim().toLowerCase()).filter(item => allowed.includes(item));
+    return [...new Set(tokens)].join(',');
+  }
+
   function buildTelemetryChannelExpression(config = null, opts = null) {
     const { resolvedCfg, resolvedOpts } = unwrapConfigAndOpts(config, opts, TELEMETRY_CFG_KEYS);
     const cfg = resolveCfg(resolvedCfg);
@@ -675,12 +682,14 @@ function createTelemetryChannelBuilders({ rootDir, readConfig, bundleCache }) {
     const { minRuntime, codeHash } = readCompiledTelemetryAssets(resolvedOpts);
     if (!minRuntime || !codeHash) return '';
 
+    const metrics = bootList(cfg.telemetryMetrics, ['auto', 'five', 'week', 'speed', 'ttft', 'cache', 'tokens', 'context']);
+    const order = bootList(cfg.telemetryCardOrder, ['ctx', 'perf', 'quota']);
     const bootCfgJson = serializeJsonForEval({
       telemetryModule: cfg.telemetryModule,
       telemetryQuotaMode: cfg.telemetryQuotaMode,
-      ...(typeof cfg.telemetryMetrics === 'string' && cfg.telemetryMetrics ? { telemetryMetrics: cfg.telemetryMetrics } : {}),
+      ...(metrics ? { telemetryMetrics: metrics } : {}),
       ...(cfg.telemetrySpeedCard === true ? { telemetrySpeedCard: true } : {}),
-      ...(cfg.telemetryCardOrder !== undefined ? { telemetryCardOrder: cfg.telemetryCardOrder } : {}),
+      ...(order ? { telemetryCardOrder: order } : {}),
       ...(cfg.telemetryVialMode !== undefined ? { telemetryVialMode: cfg.telemetryVialMode } : {}),
       language: cfg.language,
       ...(cfg.__fallbackDelayMs !== undefined ? { __fallbackDelayMs: cfg.__fallbackDelayMs } : {}),

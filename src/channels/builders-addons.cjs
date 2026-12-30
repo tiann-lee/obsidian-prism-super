@@ -24,6 +24,9 @@ const {
   applyModulePoolReplacements,
 } = require('../compiler/js-string-pool.cjs');
 const { packDeflateBase91Expr } = require('../compiler/pack-deflate-b91.cjs');
+const { packChannelSourceWithB91 } = require('../compiler/channel-b91-pack.cjs');
+const { CHANNEL_STATIC_SPECS } = require('./channel-specs.cjs');
+const PARTITION_BUDGET = CHANNEL_STATIC_SPECS.find(ch => ch.id === 'projectPartitions').budgetBytes;
 const { CHANNEL_MAIN_FRAME_HOST_GUARD } = require('./host-guard.cjs');
 const { tagChannelExpressionHash } = require('./channel-spec.cjs');
 const { buildMascotStageBundleExpression } = require('./builders-prism-dock.cjs');
@@ -482,7 +485,7 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
     ];
     const absPaths = rels.map((rel) => path.join(rootDir, ...rel.split('/')));
     if (absPaths.some((p) => !fs.existsSync(p))) return { sig: '', minRuntime: '', codeHash: '' };
-    const sig = absPaths.map((p) => getFileSig(p)).join('|');
+    const sig = `v3|${absPaths.map((p) => getFileSig(p)).join('|')}`;
     const cachePath = resolveBundleCachePathOption(opts);
     const curMem = bundleCache.getChannelMemCache('projectPartitions');
     if (!cachePath && curMem && curMem.sig === sig && curMem.codeHash) return curMem;
@@ -494,8 +497,15 @@ ${CHANNEL_MAIN_FRAME_HOST_GUARD}
       opts,
       compileFn: () => {
         const rawBody = absPaths.map((p) => fs.readFileSync(p, 'utf8')).join(';\n');
-        const minBody = minifySingleSource(rawBody, { allowMemberProps: true });
-        const wTpl = `(() => {try{${CHANNEL_MAIN_FRAME_HOST_GUARD}
+        const baselineBody = minifySingleSource(rawBody, { allowMemberProps: true });
+        const minBody = packChannelSourceWithB91(rawBody, {
+          baseline: baselineBody,
+          allowMemberProps: true,
+          sharedGlobal: true,
+          memLevel: 6,
+          filename: 'project-partitions-bundle.js',
+        });
+        const wTpl = `(() => {'use strict';try{${CHANNEL_MAIN_FRAME_HOST_GUARD}
 const D=document,W=window,T=(f)=>{try{return f();}catch{}},gP=(k)=>W[k]||globalThis[k],P='__agPrismProjectPartitions',PK=P+'Pending';
 const clr=()=>{T(()=>gP(PK)?.());T(()=>gP(P)?.destroy?.());T(()=>D.documentElement?.removeAttribute?.('data-ag-prism-project-partitions'));for(const id of['ag-prism-project-partitions-css','ag-prism-part-hide-css','ag-prism-partitions-dnd-css'])T(()=>D.getElementById?.(id)?.remove?.());T(()=>D.querySelectorAll?.('.ag-pp-drop-line,.ag-pp-drag-ghost,.ag-pp-sec-expall,.ag-pp-sec-addproj')?.forEach?.((n)=>n.remove?.()));for(const k of[P,P+'Factory',P+'Ui',P+'Host',P+'I18n',P+'Icons','__agPrismPartitionsDnd',PK]){T(()=>{delete W[k];});T(()=>{delete globalThis[k];});}};
 const bootCfg=__BC__,th=__TH__,bp=__BP__,bpe=__BPE__,pb=__PB__;
@@ -534,19 +544,21 @@ if((needDomMarkerOnReady||!D.documentElement)&&typeof D.addEventListener==='func
     const bootCfgJson = serializeJsonForEval({ projectPartitions: cfg.projectPartitions, language: cfg.language || cfg.lang || 'auto' });
     const hashJson = serializeJsonForEval(codeHash);
     const persisted = typeof readProjectPartitionsData === 'function' ? readProjectPartitionsData() : { exists: false, data: null };
-    const bootPartitionsJson = serializeJsonForEval(persisted && persisted.exists ? persisted.data : null);
-    const bootPartitionsExists = Boolean(persisted && persisted.exists);
-    const persistBindingJson = serializeJsonForEval(PARTITIONS_BINDING);
-
-    return tagChannelExpressionHash(
-      minRuntime
-        .replace('__BC__', () => bootCfgJson)
-        .replace('__TH__', () => hashJson)
-        .replace('__BP__', () => bootPartitionsJson)
-        .replace('__BPE__', () => (bootPartitionsExists ? 'true' : 'false'))
-        .replace('__PB__', () => persistBindingJson),
-      codeHash
-    );
+    const boot = {
+      __BC__: bootCfgJson, __TH__: hashJson, __PB__: serializeJsonForEval(PARTITIONS_BINDING),
+      __BP__: 'null', __BPE__: 'false',
+    };
+    const render = () => minRuntime.replace(/__BC__|__TH__|__BP__|__BPE__|__PB__/g, key => boot[key]);
+    if (persisted?.exists) {
+      // A binding load always follows mount. Keep oversized user state off the wire at boot.
+      boot.__BP__ = serializeJsonForEval(persisted.data);
+      boot.__BPE__ = 'true';
+      const inline = tagChannelExpressionHash(render(), codeHash);
+      if (Buffer.byteLength(inline) <= PARTITION_BUDGET) return inline;
+      boot.__BP__ = 'null';
+      boot.__BPE__ = 'false';
+    }
+    return tagChannelExpressionHash(render(), codeHash);
   }
 
   function shouldEnableConvReorder(config = null) {

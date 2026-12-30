@@ -428,12 +428,12 @@
       lastSig = renderSig; host.syncScrollMargin(listEl, rootEl); syncHideCss();
     }
 
-    let rafIsTm = false, vtResumeOff = null;
+    let renderRafIsTimer = false, vtResumeOff = null;
     function clrVtWait() { if (vtResumeOff) { safe(vtResumeOff); vtResumeOff = null; } }
     function cxlRaf() {
       clrVtWait();
       if (!renderRaf) return;
-      const id = renderRaf, isT = rafIsTm; renderRaf = 0; rafIsTm = false;
+      const id = renderRaf, isT = renderRafIsTimer; renderRaf = 0; renderRafIsTimer = false;
       if (isT) safe(() => clearTimeout(id));
       else safe(() => (isFn(win?.cancelAnimationFrame) ? win.cancelAnimationFrame(id) : cancelAnimationFrame(id)));
     }
@@ -449,14 +449,14 @@
           doc.addEventListener('ag-br:vt-resume', wake, { once: true });
           vtResumeOff = () => doc.removeEventListener?.('ag-br:vt-resume', wake);
         }
-        rafIsTm = true; renderRaf = after(wake, vt ? 900 : 200);
+        renderRafIsTimer = true; renderRaf = after(wake, vt ? 900 : 200);
         return;
       }
       let ran = 0;
       const raf = win?.requestAnimationFrame || ((fn) => setTimeout(fn, 16));
-      rafIsTm = !win?.requestAnimationFrame;
-      renderRaf = raf(() => { ran = 1; renderRaf = 0; rafIsTm = false; if (!destroyed) safe(renderPartitions); });
-      if (ran) { renderRaf = 0; rafIsTm = false; }
+      renderRafIsTimer = !win?.requestAnimationFrame;
+      renderRaf = raf(() => { ran = 1; renderRaf = 0; renderRafIsTimer = false; if (!destroyed) safe(renderPartitions); });
+      if (ran) { renderRaf = 0; renderRafIsTimer = false; }
     }
 
     function recordProjectTriggerFromEvent(target) {

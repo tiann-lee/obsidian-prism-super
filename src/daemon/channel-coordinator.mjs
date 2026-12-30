@@ -55,7 +55,7 @@ export function readCdpTreeSig(rootDir) {
   const recordFile = (rel, abs) => {
     try {
       const st = fs.lstatSync(abs);
-      if (!st.isSymbolicLink() && st.isFile()) parts.push(`${rel}:${st.mtimeMs}:${st.size}`);
+      if (!st.isSymbolicLink() && st.isFile()) parts.push(`${rel}:${st.mtimeMs}:${st.size}:${st.ctimeMs ?? 0}:${st.ino ?? 0}`);
     } catch {}
   };
   recordFile('cdp.js', path.join(rootDir, 'cdp.js'));

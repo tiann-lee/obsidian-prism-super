@@ -1640,10 +1640,10 @@ test('Issue #2/#4/#5 regressions: RLE fillRect batching pixel-equivalence, tier-
     const seenWriteFrames = new Set([
       stage.getLayoutSnapshot().actors.find((a) => a.id === 'cat').renderCache.frameIdx,
     ]);
-    await new Promise((r) => setTimeout(r, 240));
-    seenWriteFrames.add(stage.getLayoutSnapshot().actors.find((a) => a.id === 'cat').renderCache.frameIdx);
-    await new Promise((r) => setTimeout(r, 110));
-    seenWriteFrames.add(stage.getLayoutSnapshot().actors.find((a) => a.id === 'cat').renderCache.frameIdx);
+    for (let i = 0; i < 35 && seenWriteFrames.size < 2; i += 1) {
+      await new Promise((r) => setTimeout(r, 40));
+      seenWriteFrames.add(stage.getLayoutSnapshot().actors.find((a) => a.id === 'cat').renderCache.frameIdx);
+    }
     assert.ok(seenWriteFrames.size >= 2, 'write pose at streamTier===3 must alternate frames smoothly instead of freezing');
     assert.equal(getCtxCalls, initialCtxCalls, 'Cached _ctx must avoid redundant canvas.getContext("2d") calls across ticks');
 
@@ -1651,10 +1651,28 @@ test('Issue #2/#4/#5 regressions: RLE fillRect batching pixel-equivalence, tier-
     stage.setState({ streaming: false });
     stage.triggerDemo('doze');
     assert.equal(stage.getLayoutSnapshot().perf.timerIntervalMs, 400);
-    const catClearsAtSleepStart = catClears;
     const skipsAtSleepStart = stage.getLayoutSnapshot().perf.canvasSkips;
-    await new Promise((r) => setTimeout(r, 860)); // ~2 doze ticks within same Zzz phase
-    assert.equal(catClears, catClearsAtSleepStart, 'Cat sleep must hit static frame cache with 0 Canvas clearRect redraws');
+    let sleepSnap = stage.getLayoutSnapshot();
+    let lastSleepTick = sleepSnap.actors[0].tick;
+    let lastSleepFrame = sleepSnap.actors.find((a) => a.id === 'cat').renderCache.frameIdx;
+    let lastCatClears = catClears;
+    let samePhaseSleepTicks = 0;
+    for (let i = 0; i < 45 && samePhaseSleepTicks < 2; i += 1) {
+      await new Promise((r) => setTimeout(r, 50));
+      sleepSnap = stage.getLayoutSnapshot();
+      const curTick = sleepSnap.actors[0].tick;
+      if (curTick === lastSleepTick) continue;
+      const curCat = sleepSnap.actors.find((a) => a.id === 'cat');
+      const curFrame = curCat.renderCache.frameIdx;
+      if (curCat.renderCache.poseKey === 'sleep' && curFrame === lastSleepFrame) {
+        assert.equal(catClears, lastCatClears, 'Cat sleep must hit static frame cache with 0 Canvas clearRect redraws');
+        samePhaseSleepTicks += 1;
+      }
+      lastSleepTick = curTick;
+      lastSleepFrame = curFrame;
+      lastCatClears = catClears;
+    }
+    assert.ok(samePhaseSleepTicks >= 2, 'Cat sleep must observe at least 2 consecutive same-phase doze ticks');
     assert.ok(stage.getLayoutSnapshot().perf.canvasSkips >= skipsAtSleepStart + 2, 'Cat & Clawd sleep must increment canvasSkips');
 
     // macOS data-ag-cs-win-blur="1" -> pauses heartbeat to 0fps even from doze state, and removal restores 100ms TICK!

@@ -689,6 +689,11 @@ test('Ch1 contiguous string pool keeps module bindings, standalone output and re
     vm.runInNewContext(source, sandbox);
     assert.deepEqual(JSON.parse(JSON.stringify(sandbox.rows)), expected);
     assert.equal('__agSP' in sandbox, false);
+    // Workbench may expose a window object distinct from the VM global scope.
+    const root = { rows: [] };
+    vm.runInNewContext(source, { window: root, globalThis: root, _U: sandbox._U });
+    assert.deepEqual(JSON.parse(JSON.stringify(root.rows)), expected);
+    assert.equal('__agSP' in root, false);
   }
   fs.appendFileSync(path.join(rootDir, RUNTIME_PARTS.at(-1)), 'globalThis.changed = true;');
   assert.notEqual(compiler.compileUnifiedBundle().codeHash, bundle.codeHash);

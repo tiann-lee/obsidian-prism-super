@@ -5,6 +5,20 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 本项目遵循语义化版本（SemVer）规范，记录各正式版本的新增功能、架构变更、安全加固与缺陷修复。
 
+## [1.1.7-beta.2-superman.4] - 2026-12-30
+
+### English Summary
+- **Classic Rainbow Rim Fix**: Kept `composerPrismRim="on"` locked to the classic rainbow palette (`#4285F4 / #EA4335`) regardless of accent theme or active wallpaper tint (`data-ag-wp-tint="1"`), with a shared `attachStrokeStopSpy` matrix regression test in `test/prism-rim-canvas.test.mjs`.
+- **Duplicate Daemon Guard**: Added `findCompetingDaemons()` to `scripts/daemon-reload.mjs` so it refuses to spawn a second `daemon/main.mjs` when Antigravity's installed plugin sidecar is already running (unless `--force` is passed).
+- **Wallpaper Optics & Teardown Cleanup**: Removed dead wallpaper code (`isWpActive`, `WP_MICA_D`, `S_BD`), aligned `channel-teardowns.cjs` cleanup, fixed `home-ripple-host.js` press guard, and stabilized wallpaper selector tests.
+- **Maintenance Docs**: Added `install:plugin` vs `daemon:reload` and release tag preflight pointers to `docs/host-compat/gotchas.md`.
+
+### 中文更新摘要
+- **经典彩虹光边修复**：确保 `composerPrismRim="on"`（经典彩虹）在任意强调色及壁纸取色（`data-ag-wp-tint="1"`）下都保持经典彩虹配色不被替换，并补齐矩阵回归测试。
+- **双守护进程互斥保护**：`scripts/daemon-reload.mjs` 新增 `findCompetingDaemons()` 检查，防止在 Antigravity 已安装插件守护进程运行时误起第二个进程导致画面闪烁（可加 `--force` 绕过）。
+- **壁纸光学与清理精简**：移除无用分支（`isWpActive`、`WP_MICA_D`、`S_BD`），补齐 `channel-teardowns.cjs` 回收，修正 `home-ripple-host.js` 按压过滤并稳定相关用例。
+- **维护文档**：在 `docs/host-compat/gotchas.md` 补充 `install:plugin` / `daemon:reload` 区别与发版 tag 预检清单。
+
 ## [1.1.7-beta.2-superman.3] - 2026-12-29
 
 ### English Summary

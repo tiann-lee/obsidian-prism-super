@@ -109,7 +109,12 @@ out vec4 fragColor;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p){
   vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), u.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), u.x), u.y);
+  // Factor h21 at the four corners. Each x and y term is shared by two corners.
+  vec4 c = fract((i.xyxy + vec4(0.0,0.0,1.0,1.0)) * vec4(123.34,456.21,123.34,456.21));
+  vec4 d = c * (c + 45.32);
+  vec4 s = d.xzxz + d.yyww;
+  vec4 h = fract((c.xzxz + s) * (c.yyww + s));
+  return mix(mix(h.x,h.y,u.x),mix(h.z,h.w,u.x),u.y);
 }
 float ign(highp vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
@@ -158,13 +163,14 @@ void main(){
       bHit = uBurstAmp * bk * bk;
     }
   }
-  // Conservative bounding-dome early out: skips both value-noise octaves outside the dome (safe margin above max ~1.42).
+  // At maximum breath the outer radius is at most 1.16 + 0.12 * 0.26.
+  // Keep a margin up to 1.20 for rounding and the small residual burst shift.
   float invB = 1.0 / 1.045;
   float dxE = (cUv.x - 0.5) * (asp / 1.35) * invB;
   float dyE = (cUv.y + rhCap * 0.20) / (rhCap * 1.02) * invB;
-  if (bHit <= 0.001 && (dxE * dxE + dyE * dyE) > 1.72) { fragColor = vec4(0.0); return; }
+  if (bHit <= 0.001 && (dxE * dxE + dyE * dyE) > 1.44) { fragColor = vec4(0.0); return; }
   float field = shapeField(cUv - vec2(0.0, bHit * 0.035), t, asp, rhCap);
-  float effField = clamp(field + bHit * 0.24 * smoothstep(rhCap, max(0.01, rhCap * 0.45), fullUv.y), 0.0, 1.0);
+  float effField = bHit == 0.0 ? field : clamp(field + bHit * 0.24 * smoothstep(rhCap, max(0.01, rhCap * 0.45), fullUv.y), 0.0, 1.0);
   if (effField <= 0.004) { fragColor = vec4(0.0); return; }
 
   vec2 dPtrV = (cUv - uPointer) * vec2(asp, 1.0);
@@ -175,7 +181,9 @@ void main(){
   float litF = clamp(effField * wave + scram * 0.28 + bHit * 0.52, 0.0, 1.0);
 
   vec3 cellCol = evalPalette(litF);
-  float washA = (pow(field, 1.45) * 0.25 * wave + bHit * 0.20 * smoothstep(0.004, 0.18, field)) * topFade * uIntensity;
+  float washA = pow(field, 1.45) * 0.25 * wave;
+  if (bHit > 0.0) washA += bHit * 0.20 * smoothstep(0.004, 0.18, field);
+  washA = washA * topFade * uIntensity;
   float cellRnd = h21(cell * 1.17 + vec2(3.1, 7.3));
   float alive = smoothstep(1.0 - uDensity - 0.12, 1.0 - uDensity + 0.18, litF * 1.06 + cellRnd * 0.34 + bHit * 0.35);
   float gA = 0.0;

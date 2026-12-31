@@ -1,5 +1,5 @@
 // Obsidian Prism — Ch33 ambientFx Controller (Gradient ASCII)
-// Exact Aura architecture: Main-thread VSync rAF wall-clock -> OffscreenCanvas WebGL2 Worker (0 main-thread GL calls).
+// VSync for input, paced deadlines for calm frames -> OffscreenCanvas WebGL2 Worker (0 main-thread GL calls).
 // Crisp Retina-sharp Rise dome (adjustable 15%–60%, default 20%) + single unified full-screen click burst overlay.
 // Strict 0 B when ambientGlowStyle==='aura' or motionLevel==='off' or ambientIntensity==='0'.
 (function (root) {
@@ -14,7 +14,7 @@
   const OVERRIDE_KEYS = ['ambientGlowStyle', 'ambientGlowColor', 'ambientGlowCustomHex', 'ambientGlowHeight', 'ambientGlowCellSize', 'ambientGlowDensity', 'ambientGlowSpeed', 'ambientGlowClickBurst', 'ambientIntensity', 'motionLevel', 'performanceMode'];
   const DEFAULT_RISE_H = 0.2, BURST_DUR_S = 2.15;
   const CFG_TTL_MS = 250, PTR_HOT_MS = 450, RAF_JITTER_MS = 1.5;
-  const GAP_60FPS_MS = 16.67, GAP_30FPS_MS = 33.33, GAP_IDLE_PERF_MS = 41.67;
+  const GAP_60FPS_MS = 16.67, GAP_30FPS_MS = 1000 / 30, GAP_IDLE_PERF_MS = 41.67;
   const safeCall = (fn) => { try { return fn(); } catch { return undefined; } };
   const clampNum = (v, lo, hi, fb) => { const n = Number(v); return Number.isFinite(n) ? cl(n, lo, hi) : fb; };
 
@@ -451,6 +451,12 @@
       if (bShown && !ctx2d) drawFrame(nowMs());
       else hideBurst();
     }
+    function wakeWorker() {
+      wakeTimer = 0;
+      // Preserve phase across fractional timer delays, but never replay missed frames.
+      const deadline = lastDraw + GAP_30FPS_MS;
+      tick(nowMs() - deadline < 8 ? deadline : undefined);
+    }
     function tick(ms) {
       rafId = 0;
       const n = nowMs(), c = readLiveCfg();
@@ -468,10 +474,13 @@
       if (gap > 0 && lastDraw && tickAt - lastDraw < gap - RAF_JITTER_MS) return requestTick();
       lastDraw = tickAt;
       drawFrame(n, c);
-      // Wake just before the next ambient deadline. Input cancels the timer immediately.
-      const delay = gap - 8 - (nowMs() - tickAt);
-      if (gap >= GAP_30FPS_MS && delay > 0 && win.setTimeout && win.clearTimeout) {
-        wakeTimer = win.setTimeout(requestTick, delay);
+      // OffscreenCanvas submits independently. Avoid waking the main compositor
+      // for a second callback on each calm frame. Input still preempts via rAF.
+      const remaining = gap - (nowMs() - tickAt);
+      if (gap >= GAP_30FPS_MS && remaining > 8 && win.setTimeout && win.clearTimeout) {
+        wakeTimer = workerReady && gap === GAP_30FPS_MS
+          ? win.setTimeout(wakeWorker, remaining)
+          : win.setTimeout(requestTick, remaining - 8);
       } else requestTick();
     }
     function updateState(force) {

@@ -493,6 +493,33 @@ test('Ch33 skips empty high-refresh callbacks between calm frames and wakes on t
   assert.equal(fx.getDebugState().running, false);
 });
 
+test('Ch33 calm Worker wakes once per frame, skips missed deadlines and cancels on blur', () => {
+  const { fx, win, doc, step, timers, calls } = ambientHarness(true);
+  step(1000);
+  const before = fx.getDebugState().drawCount;
+  for (let ms = 1001; ms <= 2001; ++ms) step(ms);
+  assert.equal(fx.getDebugState().drawCount - before, 30);
+  assert.equal(calls(), 31, 'one initial rAF and one timer per frame');
+  step(2400);
+  step(2401);
+  assert.equal(fx.getDebugState().drawCount - before, 31, 'no catch-up burst');
+  assert.equal(timers.size, 1);
+  doc.setFocused(false);
+  win.emit('blur');
+  assert.equal(timers.size, 0);
+  step(2800);
+  assert.equal(fx.getDebugState().drawCount - before, 31);
+  doc.setFocused(true);
+  win.emit('focus');
+  step(2850);
+  assert.equal(timers.size, 1);
+  doc.emit('pointerdown', { clientX: 600, clientY: 240 });
+  assert.equal(timers.size, 0);
+  step(2854);
+  assert.equal(fx.getDebugState().burstVisible, true);
+  fx.destroy();
+});
+
 test('Ch33 static glow coalesces pointer moves near the visible dome, clears on exit and ignores hidden or distant moves', () => {
   const { doc, fx, step } = ambientHarness(true);
   fx.sync({ ambientGlowSpeed: '0' });

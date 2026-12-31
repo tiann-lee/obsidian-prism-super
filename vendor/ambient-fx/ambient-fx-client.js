@@ -32,10 +32,10 @@
     let host = null, cv = null, bCv = null, bCtx = null, gl = null, ctx2d = null, vbo = null, atlasTex = null, prog = null, mode = 'none';
     let worker = null, workerUrl = '', workerReady = false, workerFailed = false, workerTimer = 0;
     let targetEl = null, prevTargetPos = '', hasSavedPos = false, ro = null, mo = null, moTimer = 0;
-    let rafId = 0, lastDraw = 0, drawCount = 0, startAt = 0, lastTimeSec = 0;
+    let rafId = 0, wakeTimer = 0, lastDraw = 0, drawCount = 0, startAt = 0, lastTimeSec = 0;
     let destroyed = false, lost = false, blurred = false, listenersBound = false, mqReduced = null, mqMatches = false;
     let ptrUv = [-2, -2], ptrDirty = false, burstPt = [0, 0], burstAtMs = -99999, bShown = false, lastBurstActive = false;
-    let cachedW = 0, cachedH = 0, cachedRect = null, cachedRectAt = 0, cachedPalKey = '', cachedPal = null, lastCrop = -1, lastStateSig = '', lastFastKey = '';
+    let cachedW = 0, cachedH = 0, cachedRect = null, cachedRectAt = 0, cachedPalKey = '', cachedPal = null, lastCrop = -1, lastFastKey = '';
     let ptrActiveAt = -99999, cachedCfg = null, cachedCfgAt = -99999;
     const cfg = {
       ambientGlowStyle: 'ascii', ambientGlowColor: 'auto', ambientGlowCustomHex: '#7c3aed',
@@ -84,8 +84,9 @@
       if (c.ambientGlowColor !== 'follow') return base;
       const ha = h?.getAttribute?.('data-ag-cs-host-accent') || '';
       const pl = h?.getAttribute?.('data-ag-cs-palette') || '';
-      const inA = h?.style?.getPropertyValue?.('--ag-cs-accent') || h?.style?.getPropertyValue?.('--primary') || '';
-      return `${base}|${ha}|${pl}|${inA}|${M.floor(nowMs() / 1000)}`;
+      const inA = h?.style?.getPropertyValue?.('--ag-cs-accent') || '';
+      const primary = h?.style?.getPropertyValue?.('--primary') || '';
+      return `${base}|${ha}|${pl}|${inA}|${primary}|${M.floor(nowMs() / 1000)}`;
     };
     const resolveLivePalette = (c) => {
       const pk = buildPalKey(c);
@@ -93,13 +94,14 @@
     };
     const computeBurst = (now, c) => {
       const red = isReduced(c), bAge = (red || !isBurstOn(c)) ? -1 : (now - burstAtMs) / 1000;
-      if (red || bAge < 0 || bAge >= BURST_DUR_S) return { active: false, bx: 0, by: 0, br: 0, bb: 0, ba: 0 };
+      if (red || bAge < 0 || bAge >= BURST_DUR_S) return { active: false, ring: false, bx: 0, by: 0, br: 0, bb: 0, ba: 0 };
       const rw = cachedW || targetEl?.clientWidth || 1280, rh = cachedH || targetEl?.clientHeight || 720;
       const cx = burstPt[0], cy = burstPt[1];
       const maxR = M.hypot(M.max(cx, rw - cx), M.max(cy, rh - cy));
       const p = bAge / BURST_DUR_S, ease = 1 - M.pow(1 - p, 1.55);
       const rad = ease * maxR * 1.04, band = M.max(56, M.min(rw, rh) * 0.115), amp = M.pow(1 - p, 1.25);
-      return { active: true, bAge, rad, band, amp, cx, cy, rw, rh, bx: cx / M.max(1, rw), by: 1 - cy / M.max(1, rh), br: rad / M.max(1, rh), bb: band / M.max(1, rh), ba: amp };
+      const ring = amp * clampNum(c.ambientIntensity, 0, 100, 100) * 0.0094 >= 0.05;
+      return { active: true, ring, bAge, rad, band, amp, cx, cy, rw, rh, bx: cx / rw, by: 1 - cy / rh, br: rad / rh, bb: band / rh, ba: amp };
     };
     const buildRenderState = (c, bs) => {
       const rw = cachedW || targetEl?.clientWidth || 1280;
@@ -110,7 +112,6 @@
       const scale = isPerf ? 1.0 : (isBal ? M.min(dpr, 1.5) : dpr);
       const maxW = isPerf ? 1920 : (isBal ? 2880 : 3840);
       const maxH = isPerf ? 1080 : (isBal ? 1620 : 2160);
-      const palKey = buildPalKey(c);
       const cols = resolveLivePalette(c);
       const cw = cl(M.round(rw * scale), 320, maxW);
       const fullCh = cl(M.round(rh * scale), 240, maxH);
@@ -120,10 +121,8 @@
       const spd = clampNum(c.ambientGlowSpeed, 0.0, 2.0, 0.5);
       const amb = clampNum(c.ambientIntensity, 0, 100, 100) / 100;
       const red = isReduced(c);
-      const b = bs || { bx: 0, by: 0, br: 0, bb: 0, ba: 0 };
-      return { cw, fullCh, ch, riseH, cs, dens, spd, amb, red, cols, px: ptrUv[0], py: ptrUv[1], palKey, bx: b.bx, by: b.by, br: b.br, bb: b.bb, ba: b.ba };
+      return { cw, fullCh, ch, riseH, cs, dens, spd, amb, red, cols, px: ptrUv[0], py: ptrUv[1], ring: bs.ring, bx: bs.bx, by: bs.by, br: bs.br, bb: bs.bb, ba: bs.ba };
     };
-    const stateSigOf = (st) => `${st.cw}|${st.fullCh}|${st.riseH}|${st.cs.toFixed(2)}|${st.dens}|${st.spd}|${st.amb}|${st.red}|${st.palKey}`;
     const notifyAura = (active) => safeCall(() => {
       const ca = win.__agPrismConvAura || G.__agPrismConvAura;
       const inst = ca?.getInstance?.();
@@ -156,11 +155,13 @@
     }
 
     const hideBurst = () => {
-      if (!bShown || !bCv) return;
-      bShown = false; bCv.style.display = 'none';
+      if (!bShown) return;
+      bShown = false;
+      if (!bCv) return;
+      bCv.style.display = 'none';
       safeCall(() => { bCv.width = bCv.height = 0; });
     };
-    // Single unified full-screen ASCII click burst (palette-accurate, smooth wave to furthest corner, synced with bottom glow impact; 0 B when idle)
+    // Canvas2D fallback only. Reject cells outside the annulus before taking a square root.
     function drawBurst(bs, c) {
       if (!host || !bs || !bs.active) return hideBurst();
       if (!bCv && doc?.createElement) {
@@ -180,6 +181,8 @@
       const pal = resolveLivePalette(c);
       const mxC = (a, b, k) => `${M.round((a[0] + (b[0] - a[0]) * k) * 255)},${M.round((a[1] + (b[1] - a[1]) * k) * 255)},${M.round((a[2] + (b[2] - a[2]) * k) * 255)}`;
       const cA = mxC(pal[0], pal[1], 0.72), cB = mxC(pal[1], pal[2], 0.85), cC = mxC(pal[2], pal[3], 0.35), fade = amp * amb * 0.94;
+      const visibleBand = band * (1 - M.sqrt(0.05 / fade));
+      const inner = M.max(0, rad - visibleBand) ** 2, outer = (rad + visibleBand) ** 2;
       const i0 = M.max(0, M.floor((cx - rad - band) / cs)), i1 = M.min(M.ceil(rw / cs), M.ceil((cx + rad + band) / cs));
       const j0 = M.max(0, M.floor((cy - rad - band) / cs)), j1 = M.min(M.ceil(rh / cs), M.ceil((cy + rad + band) / cs));
       bCtx.font = `600 ${M.max(7, M.round(cs * 0.92))}px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace`;
@@ -187,8 +190,9 @@
       for (let j = j0; j <= j1; j++) {
         const py = j * cs + cs * 0.5, dy = py - cy;
         for (let i = i0; i <= i1; i++) {
-          const px = i * cs + cs * 0.5, dist = M.abs(M.hypot(px - cx, dy) - rad);
-          if (dist >= band) continue;
+          const px = i * cs + cs * 0.5, d2 = (px - cx) ** 2 + dy * dy;
+          if (d2 < inner || d2 > outer) continue;
+          const dist = M.abs(M.sqrt(d2) - rad);
           const k = 1 - dist / band, w = k * k * fade;
           if (w < 0.05) continue;
           const gi = 1 + (M.abs(M.imul(i + 7, 374761393) + M.imul(j + 13, 668265263) + M.floor(bAge * 10) * 1442695041) % 15);
@@ -288,7 +292,7 @@
           const d = ev?.data; if (!d || destroyed) return;
           if (d.type === 'ready') {
             if (workerTimer && win.clearTimeout) { safeCall(() => win.clearTimeout(workerTimer)); workerTimer = 0; }
-            workerReady = true; lastStateSig = ''; updateState(true);
+            workerReady = true; updateState(true);
           } else if (d.type === 'crop') setCropCss(d.yScale);
           else if (d.type === 'painted') { if (cv) cv.style.opacity = '1'; }
           else if (d.type === 'lost' || d.type === 'error') failW();
@@ -303,30 +307,22 @@
       }
     }
     const isTransitionGuarded = () => Boolean((win.__agPrismDomBus || G.__agPrismDomBus)?.isTransitionGuarded?.());
-    function postWorkerDraw(now, c, force, bs) {
+    function postWorkerDraw(now, c, force, b) {
       if (!worker || !workerReady || destroyed) return false;
-      const b = bs || computeBurst(now, c);
       const red = isReduced(c), t = red ? 0 : getWallTimeSec(now);
       const fastKey = `${cachedW}|${cachedH}|${c.ambientGlowColor || ''}|${c.ambientGlowCustomHex || ''}|${c.ambientGlowHeight || ''}|${c.ambientGlowCellSize || ''}|${c.ambientGlowDensity || ''}|${c.ambientGlowSpeed || ''}|${c.ambientIntensity || ''}|${c.performanceMode || ''}|${red ? 1 : 0}|${c.ambientGlowColor === 'follow' ? M.floor(now / 1000) : 0}`;
-      if (!force && !b.active && !lastBurstActive && lastStateSig && fastKey === lastFastKey) {
-        const msg = { type: 'draw', t };
-        if (ptrDirty) { msg.px = ptrUv[0]; msg.py = ptrUv[1]; ptrDirty = false; }
-        safeCall(() => worker.postMessage(msg));
-        drawCount += 1;
-        return true;
-      }
-      const st = buildRenderState(c, b), sig = stateSigOf(st);
-      lastFastKey = fastKey;
-      if (force || sig !== lastStateSig) {
-        lastStateSig = sig;
-        lastBurstActive = Boolean(b.active);
-        safeCall(() => worker.postMessage({ type: 'state', state: st, t }));
+      if (force || fastKey !== lastFastKey) {
+        lastFastKey = fastKey;
+        const state = buildRenderState(c, b);
+        safeCall(() => worker.postMessage({ type: 'state', state, t }));
       } else {
         const msg = { type: 'draw', t };
-        if (ptrDirty) { msg.px = ptrUv[0]; msg.py = ptrUv[1]; ptrDirty = false; }
-        if (b.active || lastBurstActive) { msg.bx = b.bx; msg.by = b.by; msg.br = b.br; msg.bb = b.bb; msg.ba = b.ba; lastBurstActive = Boolean(b.active); }
+        if (ptrDirty) { msg.px = ptrUv[0]; msg.py = ptrUv[1]; }
+        if (b.active || lastBurstActive) { msg.bx = b.bx; msg.by = b.by; msg.br = b.br; msg.bb = b.bb; msg.ba = b.ba; msg.ring = b.ring; }
         safeCall(() => worker.postMessage(msg));
       }
+      ptrDirty = false;
+      lastBurstActive = b.active;
       drawCount += 1;
       return true;
     }
@@ -348,7 +344,7 @@
         if (t.firstChild) t.insertBefore(host, t.firstChild); else t.appendChild(host);
         if (ro) safeCall(() => { ro.disconnect(); ro.observe(t); });
         cachedW = t.clientWidth || cachedW || 1280; cachedH = t.clientHeight || cachedH || 720; cachedRect = null;
-        lastStateSig = '';
+        lastFastKey = '';
         return true;
       }
       unmountHost();
@@ -385,10 +381,11 @@
       disposeGpu();
       if (host) safeCall(() => host.remove());
       restoreTargetPos(); setAuraSuppress(false);
-      host = cv = bCv = bCtx = targetEl = null; bShown = false; mode = 'none'; lastStateSig = '';
+      host = cv = bCv = bCtx = targetEl = null; bShown = false; mode = 'none'; lastFastKey = '';
+      burstAtMs = -99999; lastBurstActive = false;
     }
 
-    function drawFrame(now, cOpt) {
+    function drawFrame(now, cOpt, force = false) {
       if (destroyed || !host || !cv || !targetEl) return false;
       const c = cOpt || readLiveCfg();
       if (isOffCfg(c)) {
@@ -399,12 +396,18 @@
         return false;
       }
       const bs = computeBurst(now, c);
-      if (bs.active) drawBurst(bs, c);
-      else if (bShown) hideBurst();
-      if (mode === 'worker-webgl2') return postWorkerDraw(now, c, false, bs);
-      const st = buildRenderState(c, bs), t = bs.active || !isReduced(c) ? (isReduced(c) ? 0 : getWallTimeSec(now)) : 0;
-      setCropCss(st.riseH);
-      if (cv.width !== st.cw || cv.height !== st.ch) { cv.width = st.cw; cv.height = st.ch; }
+      if (ctx2d) {
+        if (bs.ring) drawBurst(bs, c);
+        else hideBurst();
+      } else bShown = bs.ring;
+      if (mode === 'worker-webgl2') return postWorkerDraw(now, c, force, bs);
+      ptrDirty = false;
+      const st = buildRenderState(c, bs), t = st.red ? 0 : getWallTimeSec(now);
+      const full = gl && bs.ring;
+      setCropCss(full ? 1 : st.riseH);
+      if (cv.width !== st.cw) cv.width = st.cw;
+      const height = full ? st.fullCh : st.ch;
+      if (cv.height !== height) cv.height = height;
       if (mode === 'webgl2' && gl && !lost && prog) {
         SH.drawAsciiQuad(gl, prog, vbo, atlasTex, st, st.riseH, t);
         cv.style.opacity = '1'; drawCount += 1; return true;
@@ -420,41 +423,53 @@
       return false;
     }
 
+    function cancelWake() {
+      if (wakeTimer) { win.clearTimeout(wakeTimer); wakeTimer = 0; }
+    }
+    function requestTick() {
+      cancelWake();
+      if (!rafId && win.requestAnimationFrame) rafId = win.requestAnimationFrame(tick);
+    }
     function stopLoop() {
+      cancelWake();
       if (rafId && win.cancelAnimationFrame) safeCall(() => win.cancelAnimationFrame(rafId));
       rafId = 0;
+    }
+    function pause() {
+      stopLoop();
+      burstAtMs = ptrActiveAt = -99999;
+      if (bShown && !ctx2d) drawFrame(nowMs());
+      else hideBurst();
     }
     function tick(ms) {
       rafId = 0;
       const n = nowMs(), c = readLiveCfg();
-      if (shouldPause(c)) { hideBurst(); return; }
+      if (shouldPause(c)) return pause();
       const spd = clampNum(c.ambientGlowSpeed, 0, 2, 0.5);
       const hasB = isBurstOn(c) && burstAtMs >= 0 && n >= burstAtMs && (n - burstAtMs) < BURST_DUR_S * 1000;
-      if (spd <= 0 && !hasB) { hideBurst(); return; }
-      if (!hasB && isTransitionGuarded()) { if (win.requestAnimationFrame) rafId = win.requestAnimationFrame(tick); return; }
+      if (spd <= 0 && !hasB) { drawFrame(n, c); return; }
+      if (!hasB && isTransitionGuarded()) return requestTick();
       // Adaptive pacing: keep 60fps cap in performance mode even while hot; calm breathing paces at 30fps
       // (41.67ms in performance mode => 20fps@60Hz / 24fps@120Hz), and lifts when speed > 1.0 so fast flow stays smooth.
       const perf = c.performanceMode === 'performance';
       const ptrHot = ptrActiveAt >= 0 && n >= ptrActiveAt && (n - ptrActiveAt) < PTR_HOT_MS;
       const gap = (hasB || ptrHot) ? (perf ? GAP_60FPS_MS : 0) : (spd > 1.0 ? (perf ? GAP_30FPS_MS : GAP_60FPS_MS) : (perf ? GAP_IDLE_PERF_MS : GAP_30FPS_MS));
       const tickAt = typeof ms === 'number' && n >= ms - 16 && n - ms < 1000 ? ms : n;
-      if (gap > 0 && lastDraw && tickAt - lastDraw < gap - RAF_JITTER_MS) { if (win.requestAnimationFrame) rafId = win.requestAnimationFrame(tick); return; }
+      if (gap > 0 && lastDraw && tickAt - lastDraw < gap - RAF_JITTER_MS) return requestTick();
       lastDraw = tickAt;
       drawFrame(n, c);
-      if (win.requestAnimationFrame) rafId = win.requestAnimationFrame(tick);
-    }
-    function ensureLoop() {
-      const c = readLiveCfg();
-      if (shouldPause(c)) { stopLoop(); hideBurst(); return; }
-      if (clampNum(c.ambientGlowSpeed, 0, 2, 0.5) <= 0 && (!isBurstOn(c) || (nowMs() - burstAtMs) >= BURST_DUR_S * 1000)) { stopLoop(); hideBurst(); return; }
-      if (!rafId && win.requestAnimationFrame) rafId = win.requestAnimationFrame(tick);
+      // Wake just before the next ambient deadline. Input cancels the timer immediately.
+      const delay = gap - 8 - (nowMs() - tickAt);
+      if (gap >= GAP_30FPS_MS && delay > 0 && win.setTimeout && win.clearTimeout) {
+        wakeTimer = win.setTimeout(requestTick, delay);
+      } else requestTick();
     }
     function updateState(force) {
       const n = nowMs(), c = readLiveCfg(true);
-      if (shouldPause(c)) { stopLoop(); hideBurst(); return; }
-      if (mode === 'worker-webgl2') postWorkerDraw(n, c, Boolean(force));
-      else drawFrame(n, c);
-      ensureLoop();
+      if (!host || mode === 'none' || shouldPause(c)) return pause();
+      drawFrame(n, c, force);
+      if (clampNum(c.ambientGlowSpeed, 0, 2, 0.5) > 0 || n - burstAtMs < BURST_DUR_S * 1000) requestTick();
+      else stopLoop();
     }
 
     const readCachedRect = () => {
@@ -463,19 +478,19 @@
       return cachedRect;
     };
     const onPtrMove = (ev) => {
-      if (!targetEl) return;
+      if (!targetEl || blurred || doc.hidden || isReduced(readLiveCfg())) return;
       const r = readCachedRect();
       if (!r || r.width <= 0 || r.height <= 0) return;
       const ux = (ev.clientX - r.left) / r.width, uy = 1 - (ev.clientY - r.top) / r.height;
-      ptrUv = [ux, uy]; ptrDirty = true;
-      const c = readLiveCfg();
-      // Only boost back to full 60fps when pointer hovers near the visible ASCII rise dome
-      if (uy >= 0 && uy <= resolveRiseH(c) + 0.08 && ux >= 0 && ux <= 1) ptrActiveAt = nowMs();
-      if (!rafId && clampNum(c.ambientGlowSpeed, 0, 2, 0.5) <= 0) drawFrame(nowMs(), c);
+      const near = uy >= 0 && uy <= resolveRiseH(cachedCfg) + 0.08 && ux >= 0 && ux <= 1;
+      if (!near && ptrUv[0] < 0) return;
+      ptrUv[0] = near ? ux : -2; ptrUv[1] = near ? uy : -2; ptrDirty = true;
+      if (near) ptrActiveAt = nowMs();
+      if (!rafId) requestTick();
     };
     const onPtrDown = (ev) => {
       const c = readLiveCfg();
-      if (!targetEl || isReduced(c) || !isBurstOn(c)) return;
+      if (!targetEl || shouldPause(c) || !isBurstOn(c)) return;
       if (ev?.target?.closest?.('aside,[data-testid="conversation-list-sidebar"],[data-testid="conversation-row-sidebar"]')) return;
       const r = readCachedRect();
       if (!r || r.width <= 0 || r.height <= 0) return;
@@ -483,10 +498,10 @@
       if (cx < r.left || cx > r.left + r.width || cy < r.top || cy > r.top + r.height) return;
       burstPt = [cx - r.left, cy - r.top];
       burstAtMs = nowMs();
-      ensureLoop();
+      requestTick();
     };
     const onVis = () => { if (!destroyed) updateState(true); };
-    const onBlur = () => { blurred = true; stopLoop(); };
+    const onBlur = () => { blurred = true; pause(); };
     const onFocus = () => { blurred = false; if (!destroyed) { ensureMounted(); updateState(true); } };
 
     function bindListeners() {
@@ -523,7 +538,6 @@
       if (!isBurstOn(c)) { burstAtMs = -99999; hideBurst(); }
       bindListeners();
       ensureMounted();
-      setCropCss(resolveRiseH(c));
       updateState(true);
       return { ok: true, status: 'active', mode, style: 'ascii' };
     }
@@ -547,8 +561,8 @@
 
     return {
       sync, destroy,
-      getStatus: () => ({ status: destroyed ? 'destroyed' : (host ? 'active' : 'off'), mode, style: readLiveCfg().ambientGlowStyle, running: Boolean(rafId) }),
-      getDebugState: () => ({ destroyed, mode, hasHost: Boolean(host), workerReady, running: Boolean(rafId), tS: +lastTimeSec.toFixed(2), drawCount, burstVisible: bShown }),
+      getStatus: () => ({ status: destroyed ? 'destroyed' : (host ? 'active' : 'off'), mode, style: readLiveCfg().ambientGlowStyle, running: Boolean(rafId || wakeTimer) }),
+      getDebugState: () => ({ destroyed, mode, hasHost: Boolean(host), workerReady, running: Boolean(rafId || wakeTimer), tS: +lastTimeSec.toFixed(2), drawCount, burstVisible: bShown }),
     };
   }
 

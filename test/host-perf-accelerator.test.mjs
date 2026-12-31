@@ -623,6 +623,85 @@ test('Ch26 bidirectional offscreen reconciliation & status-task-running via incr
   ctrl.destroy();
 });
 
+test('Ch26 skips turn enumeration on text-only batches and visibility changes that need no active-turn check', () => {
+  const { doc, html, body, makeEl, MockIntersectionObserver, MockMutationObserver, observerRecords } = createMockHostDom();
+  const view = body.appendChild(makeEl('div'));
+  view.setAttribute('data-testid', 'conversation-view');
+  for (let i = 0; i < 500; i++) {
+    const turn = view.appendChild(makeEl('div'));
+    turn.setAttribute('data-testid', 'agent-response');
+  }
+  const first = view.children[0], last = view.children.at(-1);
+  const oldSpinner = first.appendChild(makeEl('span'));
+  const newSpinner = last.appendChild(makeEl('span'));
+  oldSpinner.className = newSpinner.className = 'animate-spin';
+  const textParent = last.appendChild(makeEl('span'));
+  const textChange = {
+    type: 'childList', target: textParent,
+    addedNodes: [{ nodeType: 3, parentElement: textParent }], removedNodes: [{ nodeType: 3 }],
+  };
+  // Measure actual element visits. Counting selector calls misses Array.from(liveCollection).
+  let turnReads = 0, viewQueries = 0, onBus;
+  view.children = new Proxy(view.children, {
+    get(target, key) {
+      if (typeof key === 'string' && /^\d+$/.test(key)) turnReads++;
+      return target[key];
+    },
+  });
+  const query = doc.querySelector;
+  doc.querySelector = (selector) => {
+    if (selector === '[data-testid="conversation-view"]') viewQueries++;
+    return query(selector);
+  };
+  const win = {
+    document: doc,
+    IntersectionObserver: MockIntersectionObserver,
+    MutationObserver: MockMutationObserver,
+    __agPrismDomBus: { subscribe(_id, cb) { onBus = cb; return () => { onBus = null; }; } },
+  };
+  const ctrl = hostPerf.mountHostPerfAccelerator({ doc, root: win, config: cdp.DEFAULT_CONFIG });
+  try {
+    assert.equal(viewQueries, 1, 'idle mount should share a single container lookup');
+    turnReads = 0;
+    for (let i = 0; i < 40; i++) {
+      ctrl._onIntersect([{ target: newSpinner, isIntersecting: false }]);
+      ctrl._onIntersect([{ target: oldSpinner, isIntersecting: true }]);
+      onBus([textChange]);
+    }
+    assert.equal(turnReads, 0, 'idle scroll and text replacements should not enumerate history');
+    assert.equal(newSpinner.getAttribute('data-ag-hp-offscreen'), '1');
+
+    html.setAttribute('data-ag-cs-stream-active', '1');
+    onBus([textChange]);
+    assert.equal(ctrl.getStatus().histTurnsCount, 498, 'a stream transition still needs a turn scan');
+    observerRecords.moInstances.find((m) => m.target === html).trigger();
+    assert.equal(ctrl.getStatus().histTurnsCount, 498);
+    assert.equal(newSpinner.getAttribute('data-ag-hp-offscreen'), null, 'active tail resumes even offscreen');
+    turnReads = 0;
+    for (let i = 0; i < 40; i++) {
+      ctrl._onIntersect([{ target: oldSpinner, isIntersecting: true }]);
+      onBus([textChange]);
+    }
+    assert.equal(turnReads, 0, 'streaming text and visible entries need no history scan');
+    ctrl._onIntersect([{ target: oldSpinner, isIntersecting: false }, { target: newSpinner, isIntersecting: false }]);
+    assert.equal(oldSpinner.getAttribute('data-ag-hp-offscreen'), '1');
+    assert.equal(newSpinner.getAttribute('data-ag-hp-offscreen'), null);
+
+    const running = first.appendChild(makeEl('div'));
+    running.setAttribute('data-testid', 'status-task-running');
+    onBus([textChange, { type: 'childList', target: first, addedNodes: [running], removedNodes: [] }]);
+    assert.equal(ctrl.getStatus().histTurnsCount, 497, 'mixed batches must still lift running turns');
+    const placeholder = view.appendChild(makeEl('div'));
+    onBus([{ type: 'childList', target: view, addedNodes: [placeholder], removedNodes: [] }]);
+    assert.equal(ctrl.getStatus().histTurnsCount, 497);
+    placeholder.textContent = 'New response';
+    onBus([{ type: 'childList', target: placeholder, addedNodes: [{ nodeType: 3 }], removedNodes: [] }]);
+    assert.equal(ctrl.getStatus().histTurnsCount, 498, 'text can turn a direct placeholder into a real turn');
+  } finally {
+    ctrl.destroy();
+  }
+});
+
 test('Ch26 handles node remove/re-insert observedSet lifecycle, destroy->sync re-observation, stale IO guard & viewMo cleanup', () => {
   const { doc, html, body, makeEl, MockMutationObserver } = createMockHostDom();
   const ioInstances = [];

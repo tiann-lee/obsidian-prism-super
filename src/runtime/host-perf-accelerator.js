@@ -186,7 +186,8 @@ const reconcileAll=(tc)=>{const em=new WeakMap();for(const n of tracked)reconcil
 const resolveTc=(c)=>resolveTurnContainerAndTurns(doc,c?.isConnected?c:null,{meta:turnMeta,dirty:dirtyTurns});
 function onIntersect(entries){
 if(!isAct()||state.yieldedToTheme||!Array.isArray(entries))return;
-const tc=resolveTc(lastTC),em=new WeakMap();
+const needsTurns=ga(docRoot(),A_SACT)==='1'&&entries.some(e=>!e?.isIntersecting);
+const tc=needsTurns?resolveTc(lastTC):null,em=new WeakMap();
 for(const e of entries){const t=e?.target;if(!t||!tracked.has(t))continue;lastInt.set(t,Boolean(e.isIntersecting));reconcileOne(t,tc,em);}
 }
 function ensureIo(){
@@ -199,7 +200,7 @@ return io;
 const clrAttr=(list,a)=>{for(const n of list)ra(n,a);},discMo=(mo)=>{if(mo)safe(()=>mo.disconnect?.());return null;};
 const clrView=()=>{if(viewRaf){safe(()=>win?.cancelAnimationFrame?.(viewRaf));viewRaf=0;}if(viewTmr){safe(()=>cT(viewTmr));viewTmr=0;}};
 const pickTC=(tc)=>(tc.turns.length?(tc.container||tc.convView||null):null);
-const resyncTurns=()=>{const t=resolveTc(null);syncStream(t);return t;};
+const resyncTurns=(forceFull=false)=>{const tc=resolveTc(null);syncStream(tc,forceFull);return tc;};
 const isGuarded=()=>Boolean(busOf()?.isTransitionGuarded?.());
 const flushView=()=>{
 viewRaf=viewTmr=0;if(!isAct())return;
@@ -218,16 +219,16 @@ if(tracked.size){clrAttr(tracked,A_OFF);offSet.clear();tracked.clear();lastInt=n
 if(histSet.size||state.streamingActive)clearHistMarks();
 resetTurnCache(true);lastTC=null;syncCounts();
 }
-function syncStream(tcArg=null,forceFull=false){
-if(!isAct()||!doc)return null;
-if(extCv()){yieldScan();return null;}
-const r=docRoot();if(ga(r,A_SACT)!=='1'){clearHistMarks();return null;}
+function syncStream(tc,forceFull=false){
+if(!isAct()||!doc)return;
+if(extCv()){yieldScan();return;}
+const r=docRoot();if(ga(r,A_SACT)!=='1'){clearHistMarks();return;}
 state.streamingActive=true;syncFlag(r,A_STR,true);
-const tc=tcArg||resolveTc(lastTC),target=tc.container||tc.convView||null;
+const target=tc.container||tc.convView||null;
 attachViewMo(target);
-if(!target){clearHistSet();state.histTurnsCount=0;return tc;}
+if(!target){clearHistSet();state.histTurnsCount=0;return;}
 const turns=tc.turns,len=turns.length,keep=Math.max(0,len-2),head=turns[0]||null,tail=turns[len-1]||null;
-if(!forceFull&&target===lastStrC&&len===lastTLen&&head===lastHead&&tail===lastTail&&(histSet.size>0||len<=2)){
+if(!forceFull&&target===lastStrC&&tc.rawLen===lastRawLen&&len===lastTLen&&head===lastHead&&tail===lastTail&&(histSet.size>0||len<=2)){
 const liveTail=new Set();
 for(let i=keep;i<len;i++){const t=turns[i];liveTail.add(t);if(histSet.delete(t))ra(t,A_HIST);prevStrSet.add(t);}
 for(const t of[...prevStrSet,...dirtyTurns]){
@@ -236,7 +237,7 @@ if(t.parentElement!==target){histSet.delete(t);prevStrSet.delete(t);continue;}
 if(hasRunCached(t)){if(histSet.delete(t))ra(t,A_HIST);prevStrSet.add(t);}
 else{prevStrSet.delete(t);histSet.add(t);syncFlag(t,A_HIST,true);}
 }
-dirtyTurns.clear();state.histTurnsCount=histSet.size;return tc;
+dirtyTurns.clear();state.histTurnsCount=histSet.size;return;
 }
 const next=new Set(),nextStr=new Set();
 for(let i=0;i<keep;i++){const t=turns[i];if(t){if(hasRunCached(t))nextStr.add(t);else next.add(t);}}
@@ -246,15 +247,14 @@ for(let i=keep;i<len;i++){syncFlag(turns[i],A_HIST,false);nextStr.add(turns[i]);
 histSet.clear();for(const n of next)histSet.add(n);
 prevStrSet.clear();for(const n of nextStr)prevStrSet.add(n);
 lastStrC=target;lastTLen=len;lastRawLen=tc.rawLen??len;lastHead=head;lastTail=tail;dirtyTurns.clear();state.histTurnsCount=histSet.size;
-return tc;
 }
 const obsEl=(obs,el)=>{if(obs&&!obsSet.has(el))safe(()=>{obs.observe(el);obsSet.add(el);});};
 const getMo=()=>win?.MutationObserver||(typeof MutationObserver!=='undefined'?MutationObserver:null);
 const syncCounts=()=>{state.observedCount=tracked.size;state.offscreenCount=offSet.size;};
-function scanAnims(tArg=null,scoped=false){
+function scanAnims(tc,scoped=false){
 if(!isAct()||!doc)return;
 if(extCv()){yieldScan();return;}
-const obs=ensureIo(),tc=tArg||resolveTc(lastTC);lastTC=pickTC(tc);hasInit=true;
+const obs=ensureIo();lastTC=pickTC(tc);hasInit=true;
 const live=new Set([...qsa(scoped&&tc.convView?tc.convView:doc,ANIM_SELECTOR),...qsa(tc.convView||doc,'[aria-expanded="false"]')].filter(isTrackEl)),em=new WeakMap();
 for(const p of[...tracked])if(!live.has(p)||p.isConnected===false)untrack(p,obs);
 for(const el of live){tracked.add(el);reconcileOne(el,tc,em);obsEl(obs,el);}
@@ -264,7 +264,7 @@ function scanNow(){
 if(!isAct())return getStatus();
 ensureStyle();const r=docRoot();syncFlag(r,A_HP,true);syncFlag(r,A_PUB,true);syncBlur();
 if(extCv()){yieldScan();return getStatus();}
-state.yieldedToTheme=false;resetTurnCache(true);scanAnims(syncStream(resolveTc(null),true));return getStatus();
+state.yieldedToTheme=false;resetTurnCache(true);scanAnims(resyncTurns(true));return getStatus();
 }
 function attachViewMo(target){
 if(!target||!isAct()||state.yieldedToTheme){detachViewMo();return;}
@@ -281,14 +281,19 @@ viewMo.observe(target,{childList:true});observedView=target;
 });
 }
 const collectSub=(n,out)=>{if(!n||(n.nodeType&&n.nodeType!==1))return;if(isTrackEl(n))out.add(n);for(const el of qsa(n,TRACK_SEL))if(isTrackEl(el))out.add(el);};
+const textOnly=(nodes)=>{for(const n of nodes||[])if(n.nodeType!==3)return false;return true;};
 function onBusRecs(recs){
 if(!isAct()||!doc)return;
 if(extCv()){yieldScan();return;}
 if(!hasInit){scanNow();return;}
 const b=busOf();
 if(isGuarded()){if(isFn(b?.scheduleTask))b.scheduleTask('hp:route-scan',()=>isAct()&&!isGuarded()&&!extCv()&&scanAnims(resolveTc(lastTC),true),{priority:'background',delay:180});return;}
-const list=Array.isArray(recs)?recs:[],obs=ensureIo(),toAdd=new Set(),toRem=new Set(),toRec=new Set();
+const list=Array.isArray(recs)?recs:[],streaming=ga(docRoot(),A_SACT)==='1';
 const cachedC=lastTC?.isConnected?lastTC:null;let resync=false,needStream=false;
+// Direct turns can gain content and stop being empty placeholders.
+if(cachedC&&streaming===state.streamingActive&&list.length&&list.every(m=>
+  m?.type==='childList'&&m.target!==cachedC&&m.target?.parentElement!==cachedC&&textOnly(m.addedNodes)&&textOnly(m.removedNodes)))return;
+const obs=ensureIo(),toAdd=new Set(),toRem=new Set(),toRec=new Set();
 for(const m of list){
 if(!m)continue;
 if(m.type==='childList'){
@@ -307,11 +312,11 @@ if(state.streamingActive&&STR_ATTRS.has(m.attributeName)){resync=true;needStream
 }
 const tc=resolveTc(cachedC),nextC=pickTC(tc);
 if(nextC!==lastTC){
-lastTC=nextC;if(state.streamingActive||ga(docRoot(),A_SACT)==='1')syncStream(tc,true);
+lastTC=nextC;if(state.streamingActive||streaming)syncStream(tc,true);
 if(isFn(b?.scheduleTask))b.scheduleTask('hp:route-scan',()=>isAct()&&!extCv()&&scanAnims(resolveTc(lastTC),true),{priority:'background'});else scanAnims(tc,true);
 return;
 }
-if((state.streamingActive||ga(docRoot(),A_SACT)==='1')&&(needStream||dirtyTurns.size||!prevStrSet.size||tc.rawLen!==lastRawLen))syncStream(tc);
+if((state.streamingActive||streaming)&&(needStream||dirtyTurns.size||!prevStrSet.size||tc.rawLen!==lastRawLen))syncStream(tc);
 for(const p of[...tracked])if((p.isConnected===false||toRem.has(p))&&!toAdd.has(p))untrack(p,obs);
 const em=new WeakMap();
 for(const el of toAdd)if(el.isConnected!==false){tracked.add(el);obsEl(obs,el);toRec.add(el);}

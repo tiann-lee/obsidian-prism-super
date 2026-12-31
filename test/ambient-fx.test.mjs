@@ -395,3 +395,128 @@ test('Ch33 ambientFx 12-locale dictionary completeness', () => {
     }
   }
 });
+
+function ambientHarness(worker = false) {
+  const { doc, win, main } = makeFakeDoc();
+  for (const name of ['shader', 'client']) {
+    vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'vendor/ambient-fx/ambient-fx-' + name + '.js'), 'utf8'), win);
+  }
+  let time = 1000, next = 0, frames = 0, timerCalls = 0, raf, workerRef;
+  const timers = new Map(), messages = [];
+  win.performance.now = () => time;
+  win.requestAnimationFrame = (fn) => { assert.ok(!raf, 'single RAF'); raf = fn; return ++next; };
+  win.cancelAnimationFrame = () => { raf = null; };
+  win.setTimeout = (fn, delay) => { timers.set(++next, { fn, due: time + delay }); return next; };
+  win.clearTimeout = id => timers.delete(id);
+  if (worker) {
+    const create = doc.createElement;
+    doc.createElement = tag => {
+      const el = create(tag);
+      if (tag === 'canvas') el.transferControlToOffscreen = () => ({});
+      return el;
+    };
+    win.URL = { createObjectURL: () => 'local', revokeObjectURL() {} };
+    win.Blob = class {};
+    win.Worker = class {
+      constructor() { workerRef = this; }
+      postMessage(msg) { messages.push(msg); }
+      terminate() {}
+    };
+  }
+  const fx = win.__agPrismAmbientFxFactory.createAmbientFxController({ window: win, document: doc });
+  fx.sync({ performanceMode: 'balanced' });
+  if (worker) workerRef.onmessage({ data: { type: 'ready' } });
+  const step = (ms) => {
+    time = ms;
+    for (const [id, { due, fn }] of timers) if (due <= time) { timers.delete(id); timerCalls++; fn(); }
+    if (raf) { const fn = raf; raf = null; frames++; fn(time); }
+  };
+  return { fx, win, doc, main, step, timers, messages, calls: () => frames + timerCalls };
+}
+
+test('Ch33 Worker draws click glyphs on the same GL canvas, returning to the cropped glow after blur or zero-speed completion', () => {
+  const { doc, win, fx, main, step, messages } = ambientHarness(true);
+  const host = main.children[0];
+  const click = () => doc.emit('pointerdown', { clientX: 600, clientY: 240 });
+  click();
+  step(1100);
+  assert.equal(host.children.length, 1, 'no second full-screen 2D overlay or main-thread glyph painting');
+  assert.equal(fx.getDebugState().burstVisible, true);
+  assert.ok((messages.at(-1).state || messages.at(-1)).ba > 0);
+  doc.setFocused(false);
+  win.emit('blur');
+  assert.equal(fx.getDebugState().running, false);
+  assert.equal(fx.getDebugState().burstVisible, false);
+  assert.equal((messages.at(-1).state || messages.at(-1)).ba, 0);
+  doc.setFocused(true);
+  win.emit('focus');
+  fx.sync({ ambientGlowSpeed: '0' });
+  click();
+  step(1200);
+  assert.equal(fx.getDebugState().burstVisible, true);
+  step(3300);
+  assert.equal(fx.getDebugState().running, false);
+  assert.equal(fx.getDebugState().burstVisible, false);
+  assert.equal((messages.at(-1).state || messages.at(-1)).ba, 0);
+  fx.destroy();
+});
+
+test('Ch33 skips empty high-refresh callbacks between calm frames and wakes on the very next pointer frame', () => {
+  const { doc, fx, step, timers, calls } = ambientHarness(true);
+  const before = fx.getDebugState().drawCount;
+  for (let i = 0; i < 300; ++i) step(1000 + i * (1000 / 300));
+  const draws = fx.getDebugState().drawCount - before;
+  assert.ok(draws >= 29 && draws <= 31, 'keep existing 30fps breathing rate');
+  assert.ok(calls() <= 155, 'avoid spinning at display rate during calm frames');
+  step(2000);
+  doc.emit('pointermove', { clientX: 640, clientY: 650 });
+  const prev = fx.getDebugState().drawCount;
+  for (let i = 1; i <= 20; ++i) step(2000 + i * (1000 / 300));
+  assert.equal(fx.getDebugState().drawCount, prev + 20, 'all hot frames must reach the Worker');
+  step(2700);
+  fx.destroy();
+  assert.equal(timers.size, 0);
+  assert.equal(fx.getDebugState().running, false);
+});
+
+test('Ch33 static glow coalesces pointer moves near the visible dome, clears on exit and ignores hidden or distant moves', () => {
+  const { doc, fx, step } = ambientHarness(true);
+  fx.sync({ ambientGlowSpeed: '0' });
+  const count = () => fx.getDebugState().drawCount;
+  const before = count();
+  const moves = (y) => {
+    for (let x = 200; x < 500; ++x) doc.emit('pointermove', { clientX: x, clientY: y });
+  };
+  moves(120);
+  step(1100);
+  assert.equal(count(), before, 'moving above the dome must do nothing');
+  moves(670);
+  step(1200);
+  assert.equal(count(), before + 1);
+  moves(100);
+  step(1300);
+  assert.equal(count(), before + 2, 'pointer exit clears the last highlight once');
+  doc.hidden = true;
+  doc.emit('visibilitychange');
+  moves(670);
+  step(1400);
+  assert.equal(count(), before + 2);
+  fx.destroy();
+});
+
+test('Ch33 fallback releases a visible burst bitmap immediately on blur and does not schedule frames without a mount', () => {
+  const { doc, win, main, fx, step } = ambientHarness();
+  doc.emit('pointerdown', { clientX: 600, clientY: 240 });
+  step(1200);
+  const overlay = main.children[0].children[1];
+  assert.ok(overlay.width > 0);
+  doc.setFocused(false);
+  win.emit('blur');
+  assert.equal(overlay.width, 0);
+  assert.equal(overlay.height, 0);
+  doc.querySelector = () => null;
+  doc.setFocused(true);
+  win.emit('focus');
+  assert.equal(fx.getDebugState().running, false);
+  fx.destroy();
+});

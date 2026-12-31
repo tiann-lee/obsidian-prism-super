@@ -160,7 +160,11 @@
     const isPpOpen = () => ga(PP_OPEN) === '1' && isPerf();
     const isH = () => !!(getD()?.hidden);
     const isP = () => !!(isH() || isAB() || wb || isPpOpen());
-    const isMoOff = () => ga(MO_A) === 'off';
+    const isMoOff = () => {
+      const tier = ga(MO_A);
+      // Only an explicit tier distinguishes a retained subtle snapshot from motion disabled.
+      return tier ? tier === 'off' : !isMS();
+    };
     const wpA = () => {
       const h = getHtml(), l = ga(WA[0]) || '';
       if (!l) return (wD = 0, wC = WZ);

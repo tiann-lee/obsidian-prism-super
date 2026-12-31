@@ -1,4 +1,4 @@
-// Obsidian Prism — Ch33 ambientFx Shader, Palette & Worker Source (L1/L2 pure helper, < 20 KB)
+// Obsidian Prism — Ch33 ambientFx Shader, Palette & Worker Source (L1/L2 pure helper)
 // Single source of truth for GLYPHS, FX_PALETTES, GLSL ES 3.00 shaders, host-accent parsing,
 // glyph atlas builder, WebGL2 program compiler, and OffscreenCanvas Worker source.
 (function (root) {
@@ -71,11 +71,31 @@
   const VERT_SRC = `#version 300 es
 precision highp float;
 in vec2 aPos;
+uniform float uCols;
+uniform mediump vec2 uRes, uBurstOrigin;
+uniform mediump float uBurstRad, uBurstBand, uBurstAmp, uCellSize, uIntensity, uTime;
 out vec2 vUv;
-void main(){ vUv = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }`;
+flat out mediump vec3 vGlyph;
+void main(){
+  vUv = aPos * 0.5 + 0.5;
+  vGlyph = vec3(0.0);
+  if(uCols < 1.0){ gl_Position = vec4(aPos, 0.0, 1.0); return; }
+  // One vertex per cell. Cull transparent points before rasterization.
+  vec2 cell = vec2(gl_InstanceID % int(uCols), gl_InstanceID / int(uCols));
+  vec2 px = (cell + 0.5) * uCellSize;
+  vec2 center = vec2(uBurstOrigin.x, 1.0 - uBurstOrigin.y) * uRes;
+  float d = abs(length(px - center) / uRes.y - uBurstRad);
+  float k = max(0.0, 1.0 - d / uBurstBand);
+  float a = k * k * uBurstAmp * uIntensity * 0.94;
+  gl_PointSize = uCellSize * 1.3;
+  if(a < 0.05){ gl_Position = vec4(-2.0,-2.0,0.0,1.0); return; }
+  float idx = 1.0 + mod(cell.x * 7.0 + cell.y * 13.0 + floor(uTime * 10.0) * 11.0, 15.0);
+  vGlyph = vec3(idx, k, a);
+  gl_Position = vec4((px / uRes * 2.0 - 1.0) * vec2(1.0,-1.0), 0.0, 1.0);
+}`;
 
   // Crisp single-glyph Rise dome shader (single source for both Worker and main-thread fallback).
-  // Click burst ring is drawn by the full-screen 2D overlay; uBurst* ONLY excites the bottom ASCII dome when crossed (zero double ring, zero cutoff).
+  // The second pass reuses the glyph atlas, framebuffer, program and premultiplied blending.
   const ASCII_FRAG_SRC = `#version 300 es
 precision mediump float;
 uniform sampler2D uAtlas;
@@ -83,6 +103,7 @@ uniform vec2 uRes, uPointer, uBurstOrigin;
 uniform vec3 uC0, uC1, uC2, uC3;
 uniform float uTime, uReduced, uCellSize, uDensity, uIntensity, uSpeed, uYScale, uRiseH, uBurstRad, uBurstBand, uBurstAmp;
 in vec2 vUv;
+flat in mediump vec3 vGlyph;
 out vec4 fragColor;
 
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -107,6 +128,14 @@ vec3 evalPalette(float v){
 }
 
 void main(){
+  if(vGlyph.x > 0.0){
+    vec3 col = vGlyph.y > 0.84 ? mix(uC2,uC3,0.35) : vGlyph.y > 0.48 ? mix(uC1,uC2,0.85) : mix(uC0,uC1,0.72);
+    vec2 uv = vec2((vGlyph.x + gl_PointCoord.x) / 16.0, gl_PointCoord.y);
+    float dy = 1.0 / (uCellSize * 1.3);
+    float a = textureGrad(uAtlas,uv,vec2(dy / 16.0,0.0),vec2(0.0,dy)).a * vGlyph.z;
+    fragColor = vec4(col * a, a);
+    return;
+  }
   float yScale = uYScale > 0.01 ? uYScale : 1.0;
   vec2 fullUv = vec2(vUv.x, vUv.y * yScale);
   float rhCap = clamp(uRiseH > 0.05 ? uRiseH : 0.2, 0.12, 0.72);
@@ -178,7 +207,7 @@ void main(){
   fragColor = vec4(clamp(rgb, 0.0, a), a);
 }`;
 
-  const UNIFORM_NAMES = ['uAtlas', 'uRes', 'uPointer', 'uBurstOrigin', 'uC0', 'uC1', 'uC2', 'uC3', 'uTime', 'uReduced', 'uCellSize', 'uDensity', 'uIntensity', 'uSpeed', 'uYScale', 'uRiseH', 'uBurstRad', 'uBurstBand', 'uBurstAmp'];
+  const UNIFORM_NAMES = ['uAtlas', 'uRes', 'uPointer', 'uBurstOrigin', 'uC0', 'uC1', 'uC2', 'uC3', 'uTime', 'uReduced', 'uCellSize', 'uDensity', 'uIntensity', 'uSpeed', 'uYScale', 'uRiseH', 'uBurstRad', 'uBurstBand', 'uBurstAmp', 'uCols'];
 
   function buildGlyphAtlas(cv, glyphs) {
     const ctx = cv?.getContext?.('2d');
@@ -239,6 +268,13 @@ void main(){
     gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
     if (pr.aPos >= 0) { gl.enableVertexAttribArray(pr.aPos); gl.vertexAttribPointer(pr.aPos, 2, gl.FLOAT, false, 0, 0); }
     gl.drawArrays(gl.TRIANGLES, 0, 6);
+    if (st.ring) {
+      const cols = M.ceil(st.cw / st.cs);
+      gl.uniform1f(pr.uCols, cols);
+      gl.viewport(0, 0, st.cw, st.fullCh);
+      gl.drawArraysInstanced(gl.POINTS, 0, 1, cols * M.ceil(st.fullCh / st.cs));
+      gl.uniform1f(pr.uCols, 0);
+    }
   }
 
   // Self-contained Worker source string (immune to minifySingleSource string-pool hoisting; never use fn.toString())
@@ -272,8 +308,10 @@ function mkAtlas(){
 function paint(t){
   if(dead||!gl||!pr||!cur||!cv||gl.isContextLost?.())return;
   var rh=cur.riseH||0.2,ch=Math.max(100,Math.round(cur.fullCh*rh));
-  if(cv.width!==cur.cw||cv.height!==ch){cv.width=cur.cw;cv.height=ch;}
-  if(lastYs!==rh){lastYs=rh;self.postMessage({type:'crop',yScale:rh});}
+  var height=cur.ring?cur.fullCh:ch,ys=cur.ring?1:rh;
+  if(cv.width!==cur.cw)cv.width=cur.cw;
+  if(cv.height!==height)cv.height=height;
+  if(lastYs!==ys){lastYs=ys;self.postMessage({type:'crop',yScale:ys});}
   gl.viewport(0,0,cur.cw,ch);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
   gl.useProgram(pr.prog);
   if(pr.uAtlas&&tex){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(pr.uAtlas,0);}
@@ -293,6 +331,13 @@ function paint(t){
   gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
   if(pr.aPos>=0){gl.enableVertexAttribArray(pr.aPos);gl.vertexAttribPointer(pr.aPos,2,gl.FLOAT,false,0,0);}
   gl.drawArrays(gl.TRIANGLES,0,6);
+  if(cur.ring){
+    var cols=Math.ceil(cur.cw/cur.cs);
+    gl.uniform1f(pr.uCols,cols);
+    gl.viewport(0,0,cur.cw,cur.fullCh);
+    gl.drawArraysInstanced(gl.POINTS,0,1,cols*Math.ceil(cur.fullCh/cur.cs));
+    gl.uniform1f(pr.uCols,0);
+  }
   if(!painted){painted=1;self.postMessage({type:'painted'});}
 }
 self.onmessage=function(ev){
@@ -310,7 +355,7 @@ self.onmessage=function(ev){
     return;
   }
   if(m.type==='state'){cur=m.state;paint(m.t||0);return;}
-  if(m.type==='draw'){if(cur){if(m.px!==undefined){cur.px=m.px;cur.py=m.py;}if(m.ba!==undefined){cur.bx=m.bx||0;cur.by=m.by||0;cur.br=m.br||0;cur.bb=m.bb||0;cur.ba=m.ba||0;}paint(m.t||0);}return;}
+  if(m.type==='draw'){if(cur){if(m.px!==undefined){cur.px=m.px;cur.py=m.py;}if(m.ba!==undefined){cur.bx=m.bx;cur.by=m.by;cur.br=m.br;cur.bb=m.bb;cur.ba=m.ba;cur.ring=m.ring;}paint(m.t||0);}return;}
   if(m.type==='clear'){if(gl&&cv&&!gl.isContextLost?.()){gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);}return;}
   if(m.type==='dispose'){dead=1;drop();try{self.close&&self.close();}catch{}}
 };`;

@@ -54,7 +54,7 @@ import {
 import { verifyAndHealEntry, verifyAndHealEntryUnlocked } from './session-heal.mjs';
 
 const require = createRequire(import.meta.url);
-const { syncMascotFeatureOnPatch, mergeEffortMemoryMap, sanitizeEffortMemoryPatch } = require('../config/schema.cjs');
+const { prepareConfigBatchPatch } = require('../config/schema.cjs');
 
 export class ChannelOrchestrator {
   constructor(deps = {}) {
@@ -616,38 +616,19 @@ export class ChannelOrchestrator {
 
   updateConfigBatchWithResult(entriesObj) {
     const cdp = this.getCdp();
-    if (!entriesObj || typeof entriesObj !== 'object' || Array.isArray(entriesObj)) {
-      return { ok: false, config: cdp?.readConfig?.() || null, error: 'invalid_config' };
-    }
-    const validPatch = {};
-    let count = 0;
-    for (const [k, v] of Object.entries(entriesObj)) {
-      if (k === 'effortMemoryMap') {
-        const cleanEffort = sanitizeEffortMemoryPatch(v);
-        if (cleanEffort !== null) { validPatch[k] = cleanEffort; count += 1; }
-        continue;
-      }
-      if (cdp.validateConfigEntry(k, v)) {
-        validPatch[k] = v;
-        count += 1;
-      }
-    }
     const current = cdp.readConfig();
-    if (count === 0) return { ok: false, config: current, error: 'empty_config_patch' };
-    if (Object.prototype.hasOwnProperty.call(validPatch, 'compatSeeded') && validPatch.compatSeeded === true && current?.compatSeeded !== false) {
-      return { ok: true, config: current, seedSkipped: true };
+    const prep = prepareConfigBatchPatch(entriesObj, current, cdp.validateConfigEntry);
+    if (prep.error) return { ok: false, config: current, error: prep.error };
+    if (prep.unchanged) {
+      return { ok: true, config: current, unchanged: true, ...(prep.seedSkipped ? { seedSkipped: true } : {}) };
     }
     const cfgPath = path.join(this._rootDir, 'config.json');
-    const expandedPatch = typeof cdp.reconcileConfigAliases === 'function' ? cdp.reconcileConfigAliases(validPatch) : validPatch;
-    if (Object.prototype.hasOwnProperty.call(expandedPatch, 'effortMemoryMap')) {
-      expandedPatch.effortMemoryMap = mergeEffortMemoryMap(current.effortMemoryMap, expandedPatch.effortMemoryMap);
-    }
-    const next = syncMascotFeatureOnPatch(current, expandedPatch, { ...current, ...expandedPatch });
+    const { expandedPatch, next } = prep;
     try {
       this._configFingerprintTracker.recordSelfWrite(next);
       writeFileAtomicSync(cfgPath, JSON.stringify(next, null, 2) + '\n', { mode: 0o600 });
       cdp?.invalidateConfigCache?.();
-      if (Object.hasOwn(validPatch, 'borealisHomePreset')) {
+      if (Object.hasOwn(prep.validPatch, 'borealisHomePreset')) {
         this.services.mirrorBorealisPreset(next.borealisHomePreset);
       }
       if (Object.prototype.hasOwnProperty.call(expandedPatch, 'autoArchiveOnExit')) {

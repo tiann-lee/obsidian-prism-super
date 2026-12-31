@@ -13,17 +13,7 @@ const PERIODIC_DIR = path.join(ROOT_DIR, 'vendor', 'periodic-picker');
 const require = createRequire(import.meta.url);
 const cdp = require(path.join(ROOT_DIR, 'cdp.js'));
 
-const PERIODIC_MODULES = [
-  'pbr-grain-assets.js',
-  'audio-fx.js',
-  'model-catalog.js',
-  'host-bridge.js',
-  'orch-live-badge.js',
-  'oled-cyber-screen.js',
-  'keyboard-3d-gl.js',
-  'bento-ui.js',
-  'periodic-picker.js',
-];
+const PERIODIC_MODULES = cdp.PERIODIC_PICKER_MODULE_FILES;
 
 function createDomSandbox({ pathname = '/conv-1' } = {}) {
   let nowMs = 20000;

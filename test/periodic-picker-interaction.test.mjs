@@ -14,26 +14,8 @@ const PP_DIR = path.join(ROOT_DIR, 'vendor', 'periodic-picker');
 const require = createRequire(import.meta.url);
 const cdp = require(path.join(ROOT_DIR, 'cdp.js'));
 
-const LOAD_2D = [
-  'model-catalog.js',
-  'host-bridge.js',
-  'orch-live-badge.js',
-  'periodic-2d-style.js',
-  'periodic-2d-view.js',
-  'periodic-2d-sync.js',
-  'periodic-2d-picker.js',
-];
-const LOAD_3D = [
-  'pbr-grain-assets.js',
-  'audio-fx.js',
-  'model-catalog.js',
-  'host-bridge.js',
-  'orch-live-badge.js',
-  'oled-cyber-screen.js',
-  'keyboard-3d-gl.js',
-  'bento-ui.js',
-  'periodic-picker.js',
-];
+const LOAD_2D = cdp.PERIODIC_PICKER_2D_MODULE_FILES;
+const LOAD_3D = cdp.PERIODIC_PICKER_MODULE_FILES;
 
 function createInteractionSandbox({ borderRadius = '9999px', rect = { left: 100, top: 680, width: 206, height: 28 }, enableWaapi = false } = {}) {
   let now = 5000;

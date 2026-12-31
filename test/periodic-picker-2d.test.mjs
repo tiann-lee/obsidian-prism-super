@@ -19,6 +19,7 @@ const NEW_SOURCE_FILES = [
 ];
 const LOAD_ORDER_2D = [
   path.join(PP_DIR, 'model-catalog.js'),
+  path.join(PP_DIR, 'effort-memory.js'),
   path.join(PP_DIR, 'host-bridge.js'),
   path.join(PP_DIR, 'orch-live-badge.js'),
   path.join(PP_DIR, 'periodic-2d-style.js'),
@@ -32,7 +33,7 @@ const NON_CJK_LOCALES = ['en', 'ko', 'es', 'fr', 'de', 'tr'];
 const CJK_RE = /[\u3400-\u9FFF\uF900-\uFAFF]/;
 const FORBIDDEN_TERM_RE = /八方旅人|octopath/i;
 
-function createDomSandbox({ width = 1024, height = 800, lang = 'en' } = {}) {
+function createDomSandbox({ width = 1024, height = 800, lang = 'en', loadModules = true } = {}) {
   let now = 10000;
   let nextTimerId = 1;
   const timers = new Map();
@@ -481,7 +482,7 @@ function createDomSandbox({ width = 1024, height = 800, lang = 'en' } = {}) {
     return ev;
   };
 
-  for (const fp of LOAD_ORDER_2D) {
+  for (const fp of loadModules ? LOAD_ORDER_2D : []) {
     vm.runInNewContext(fs.readFileSync(fp, 'utf8'), win, { filename: path.basename(fp) });
   }
 
@@ -1714,4 +1715,31 @@ test('Gemini Helium (2He) 2D & Cold Stub regression: stub <4096B heli->2He/0·2H
   assert.equal(sb.intervals.size, 0);
   assert.equal(sb.rafs.size, 0);
   assert.equal(sb.activeObservers.size, 0);
+});
+
+test('compiled Ch8 and Ch14 each carry a working effort memory module and remove the transient global', async () => {
+  const { default: cdp } = await import('../cdp.js');
+  for (const channel of ['picker', 'slider']) {
+    const { win, doc } = createDomSandbox({ loadModules: false });
+    Object.assign(win, { TextDecoder, TextEncoder, atob, btoa, top: win, self: win, location: { href: 'http://127.0.0.1:9000/', hostname: '127.0.0.1', protocol: 'http:' } });
+    doc.title = 'Antigravity';
+    const cfg = { ...cdp.DEFAULT_CONFIG, periodicModelPicker: 'standard', effortSliderModule: 'on', effortMemoryMap: { Test: 'high' } };
+    win.__agPrism = { getState: () => ({ cfg }) };
+    const build = channel === 'picker' ? cdp.buildPeriodicPickerExpression : cdp.buildEffortSliderChannelExpression;
+    const res = vm.runInNewContext(build(cfg, { noDiskCache: true }), win);
+    assert.equal(win.__agPrismEffortMemory, undefined);
+    if (channel === 'picker') {
+      const api = win.__agPeriodicHostBridge;
+      assert.ok(api, JSON.stringify(res));
+      assert.equal(api.readSharedEffortMemory(win, doc).models.Test, 'high');
+      win.__agPrismPeriodicPicker?.destroy?.();
+    } else {
+      const api = win.AntigravityCodexEffortSlider;
+      assert.ok(api, JSON.stringify(res));
+      const guard = api.installEffortMemoryGuard({ window: win, document: doc });
+      assert.equal(guard.getMemory().models.Test, 'high');
+      guard.stop();
+      win.__agPrismEffortSlider?.destroy?.();
+    }
+  }
 });

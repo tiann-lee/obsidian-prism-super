@@ -3967,6 +3967,7 @@ test('Channel 1 budget (< 684,500 B), periodicModelPicker default standard, styl
   assert.equal(cdp.buildPeriodicPickerExpression({ ...cdp.DEFAULT_CONFIG, periodicModelPicker: 'off' }), '');
   assert.deepEqual(cdp.PERIODIC_PICKER_2D_MODULE_FILES, [
     'model-catalog.js',
+    'effort-memory.js',
     'host-bridge.js',
     'orch-live-badge.js',
     'periodic-2d-style.js',
@@ -3978,6 +3979,7 @@ test('Channel 1 budget (< 684,500 B), periodicModelPicker default standard, styl
     'pbr-grain-assets.js',
     'audio-fx.js',
     'model-catalog.js',
+    'effort-memory.js',
     'host-bridge.js',
     'orch-live-badge.js',
     'oled-cyber-screen.js',

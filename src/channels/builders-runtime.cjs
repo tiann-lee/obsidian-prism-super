@@ -152,6 +152,8 @@ function createRuntimeChannelBuilders({ rootDir, readConfig, bundleCache }) {
     const cpRel = 'crystal-prism-core.js';
     const ocpRel = 'src/runtime/orch-crystal-panel.js';
     const msRel = 'vendor/effort-slider/model-sync-helper.js';
+    const memoryRel = 'vendor/periodic-picker/effort-memory.js';
+    const memoryPath = path.join(rootDir, memoryRel);
     const upRel = 'vendor/effort-slider/upstream-client.js';
     const coRel = 'vendor/effort-slider/slider-coexist.js';
     const cpPath = path.join(rootDir, cpRel);
@@ -159,11 +161,11 @@ function createRuntimeChannelBuilders({ rootDir, readConfig, bundleCache }) {
     const msPath = path.join(rootDir, 'vendor', 'effort-slider', 'model-sync-helper.js');
     const upPath = path.join(rootDir, 'vendor', 'effort-slider', 'upstream-client.js');
     const coPath = path.join(rootDir, 'vendor', 'effort-slider', 'slider-coexist.js');
-    if (!fs.existsSync(cpPath) || !fs.existsSync(ocpPath) || !fs.existsSync(upPath) || !fs.existsSync(coPath)) {
+    if (!fs.existsSync(cpPath) || !fs.existsSync(ocpPath) || !fs.existsSync(memoryPath) || !fs.existsSync(upPath) || !fs.existsSync(coPath)) {
       return { sig: '', minRuntime: '', codeHash: '' };
     }
     const hasMs = fs.existsSync(msPath);
-    const sig = `v3|${getFileSig(cpPath)}|${getFileSig(ocpPath)}|${hasMs ? getFileSig(msPath) : 'noms'}|${getFileSig(upPath)}|${getFileSig(coPath)}`;
+    const sig = `v3|${getFileSig(cpPath)}|${getFileSig(ocpPath)}|${hasMs ? getFileSig(msPath) : 'noms'}|${getFileSig(memoryPath)}|${getFileSig(upPath)}|${getFileSig(coPath)}`;
     const cachePath = resolveBundleCachePathOption(opts);
     const curMem = bundleCache.getChannelMemCache('effortSlider');
     if (!cachePath && curMem && curMem.sig === sig && curMem.codeHash) {
@@ -171,6 +173,7 @@ function createRuntimeChannelBuilders({ rootDir, readConfig, bundleCache }) {
     }
     const fileEntries = [{ rel: cpRel, fullPath: cpPath }, { rel: ocpRel, fullPath: ocpPath }];
     if (hasMs) fileEntries.push({ rel: msRel, fullPath: msPath });
+    fileEntries.push({ rel: memoryRel, fullPath: memoryPath });
     fileEntries.push({ rel: upRel, fullPath: upPath }, { rel: coRel, fullPath: coPath });
     return bundleCache.resolveChannelAssetsWithDiskCache({
       channelName: 'effortSlider',
@@ -181,6 +184,7 @@ function createRuntimeChannelBuilders({ rootDir, readConfig, bundleCache }) {
         const cpPre = minifyEmbeddedGlslTemplates(fs.readFileSync(cpPath, 'utf8'));
         const ocpRaw = fs.readFileSync(ocpPath, 'utf8');
         const msRaw = hasMs ? fs.readFileSync(msPath, 'utf8') : '';
+        const memoryRaw = fs.readFileSync(memoryPath, 'utf8');
         const upPre = stripUnusedUpstreamMenuObserver(fs.readFileSync(upPath, 'utf8'));
         const coRaw = fs.readFileSync(coPath, 'utf8');
         const cpMin = minifySingleSource(cpPre, { allowMemberProps: false });
@@ -193,6 +197,7 @@ function createRuntimeChannelBuilders({ rootDir, readConfig, bundleCache }) {
         const baseline =
           `${cpMin};\n${ocpMin};\n` +
           (msMin ? `${msMin};\n` : '') +
+          `${minifySingleSource(memoryRaw, { allowMemberProps: false })};\n` +
           `${disableAutoBoot}\n` +
           `${upMin};\n${coMin}`;
         const minRuntime = packChannelPartsWithB91(
@@ -200,6 +205,7 @@ function createRuntimeChannelBuilders({ rootDir, readConfig, bundleCache }) {
             { src: cpPre, allowMemberProps: false },
             { src: ocpRaw, allowMemberProps: true },
             ...(hasMs ? [{ src: msRaw, allowMemberProps: true }] : []),
+            { src: memoryRaw, allowMemberProps: false },
             { src: disableAutoBoot, allowMemberProps: false, raw: true },
             { src: upPre, allowMemberProps: true },
             { src: coRaw, allowMemberProps: true },

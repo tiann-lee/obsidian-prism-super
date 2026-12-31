@@ -48,17 +48,33 @@ enum ConfigMapValidators {
         return "r:" + parts.joined(separator: ",") + (minis ? "+m" : "")
     }
 
+    private static let effortLevels: Set<String> = ["low", "medium", "high", "xhigh", "max"]
+
+    private static func validEffortEntry(_ key: String, _ value: JsonValue) -> Bool {
+        guard !key.isEmpty, key.utf16.count <= 120, !hasControlChars(key),
+              key != "__proto__", key != "constructor", key != "prototype",
+              case .string(let level) = value else { return false }
+        return effortLevels.contains(level)
+    }
+
     static func validateEffortMemoryMap(_ raw: JsonValue) -> [String: JsonValue]? {
-        guard case .object(let dict) = raw, dict.count <= 32 else { return nil }
-        let allowed: Set<String> = ["low", "medium", "high", "xhigh", "max"]
-        var out: [String: JsonValue] = [:]
-        for (k, v) in dict {
-            if k == "__proto__" || k == "constructor" || k == "prototype" { return nil }
-            guard !k.isEmpty, k.utf16.count <= 120, !hasControlChars(k) else { return nil }
-            guard let lv = v.stringValue, allowed.contains(lv) else { return nil }
-            out[k] = .string(lv)
+        guard case .object(let dict) = raw, dict.count <= 32,
+              dict.allSatisfy({ validEffortEntry($0.key, $0.value) }) else { return nil }
+        return dict
+    }
+
+    static func mergeEffortMemoryMap(_ current: JsonValue?, _ patch: JsonValue) -> (map: JsonValue, changed: Bool)? {
+        guard case .object(let entries) = patch else { return nil }
+        let updates = entries.filter { validEffortEntry($0.key, $0.value) }
+        guard updates.count <= 32 else { return nil }
+        var merged = current.flatMap(validateEffortMemoryMap) ?? [:]
+        let changed = updates.contains { merged[$0.key]?.stringValue != $0.value.stringValue }
+        merged.merge(updates) { _, new in new }
+        if merged.count > 32 {
+            let untouched = merged.keys.filter { updates[$0] == nil }.sorted { $0.utf16.lexicographicallyPrecedes($1.utf16) }
+            for key in untouched.prefix(merged.count - 32) { merged.removeValue(forKey: key) }
         }
-        return out
+        return (.object(merged), changed)
     }
 
     static func validateThemePrefs(_ raw: JsonValue) -> [String: JsonValue]? {

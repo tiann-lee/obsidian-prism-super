@@ -15,7 +15,7 @@ const {
   INLINE_DIFF_BINDING,
   PARTITIONS_BINDING,
   validateConfigEntry,
-  reconcileConfigAliases,
+  prepareConfigBatchPatch,
   isEligibleTarget,
   readConfig,
   writeConfig,
@@ -100,33 +100,21 @@ const formatJsonArgForEval = (v) => {
   return safeJson.length > 4096 ? `JSON.parse(${serializeJsonForEval(safeJson)})` : safeJson;
 };
 
-function updateConfigBatch(entriesObj) {
-  if (!entriesObj || typeof entriesObj !== 'object' || Array.isArray(entriesObj)) return false;
-  const patch = {};
-  let count = 0;
-  for (const [k, v] of Object.entries(entriesObj)) {
-    if (k === 'effortMemoryMap' && typeof cdpMod.sanitizeEffortMemoryPatch === 'function') {
-      const cleanEffort = cdpMod.sanitizeEffortMemoryPatch(v);
-      if (cleanEffort !== null) { patch[k] = cleanEffort; count += 1; }
-      continue;
-    }
-    if (validateConfigEntry(k, v)) {
-      patch[k] = v;
-      count += 1;
-    }
-  }
-  if (count === 0) return false;
-  const reconciledPatch = typeof reconcileConfigAliases === 'function' ? reconcileConfigAliases(patch) : patch;
+function applyConfigBatch(entriesObj) {
   const current = readConfig();
-  if (Object.prototype.hasOwnProperty.call(reconciledPatch, 'compatSeeded') && reconciledPatch.compatSeeded === true && current?.compatSeeded !== false) {
-    return true;
+  const prep = prepareConfigBatchPatch(entriesObj, current, validateConfigEntry);
+  if (prep.error) return { ok: false, error: prep.error };
+  if (prep.unchanged) return { ok: true, changed: false, config: current, ...(prep.seedSkipped ? { seedSkipped: true } : {}) };
+  try {
+    writeConfig(prep.next);
+    return { ok: true, changed: true, config: readConfig() };
+  } catch {
+    return { ok: false, error: 'config_write_failed' };
   }
-  if (Object.prototype.hasOwnProperty.call(reconciledPatch, 'effortMemoryMap') && typeof cdpMod.mergeEffortMemoryMap === 'function') {
-    reconciledPatch.effortMemoryMap = cdpMod.mergeEffortMemoryMap(current.effortMemoryMap, reconciledPatch.effortMemoryMap);
-  }
-  const next = { ...current, ...reconciledPatch };
-  writeConfig(next);
-  return true;
+}
+
+function updateConfigBatch(entriesObj) {
+  return applyConfigBatch(entriesObj).ok;
 }
 
 function updateConfigSetting(key, value) {
@@ -1037,25 +1025,29 @@ async function watch() {
             }
             return;
           }
-          let changed = false;
-          if (parsed && parsed.action === 'patch-batch' && parsed.entries && typeof parsed.entries === 'object') {
+          if (!parsed) return;
+          const isBatch = parsed.action === 'patch-batch' && parsed.entries && typeof parsed.entries === 'object';
+          const payloadToApply = isBatch ? parsed.entries : (typeof parsed.key === 'string' ? { [parsed.key]: parsed.value } : null);
+          if (!payloadToApply) return;
+          const result = applyConfigBatch(payloadToApply);
+          if (result.changed) {
             selfConfigWriteUntil = Date.now() + 650;
-            if (updateConfigBatch(parsed.entries)) {
-              changed = true;
-              log(`[⚙] 批量设置已保存: ${Object.keys(parsed.entries).join(', ')}`);
-            }
-          } else if (parsed) {
-            selfConfigWriteUntil = Date.now() + 650;
-            if (updateConfigSetting(parsed.key, parsed.value)) {
-              changed = true;
-              log(`[⚙] 设置已保存: ${parsed.key} = ${JSON.stringify(parsed.value)}`);
-            }
-          }
-          if (changed) {
+            log(isBatch
+              ? `[⚙] 批量设置已保存: ${Object.keys(parsed.entries).join(', ')}`
+              : `[⚙] 设置已保存: ${parsed.key} = ${JSON.stringify(parsed.value)}`);
             if (parsed && Number.isSafeInteger(parsed.clientEpoch) && parsed.clientEpoch > 0) {
               entry.pendingAckEpoch = parsed.clientEpoch;
             }
             await broadcastFastConfigRefresh();
+          }
+          if (Number.isSafeInteger(parsed.id)) {
+            const ack = Number.isSafeInteger(parsed.clientEpoch) && parsed.clientEpoch > 0
+              ? { ...result, epoch: parsed.clientEpoch } : result;
+            await session.send('Runtime.evaluate', {
+              expression: `window.__agPrismSettingResolve?.(${parsed.id},${formatJsonArgForEval(ack)})`,
+              ...(Number.isInteger(executionContextId) ? { contextId: executionContextId } : {}),
+              returnByValue: true,
+            }).catch(() => {});
           }
         } catch {}
       });

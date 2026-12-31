@@ -400,23 +400,10 @@ enum CdpHelper {
     private static let strictOnBoolKeys = ["ignoreReducedMotion","sidebarCompact","codeLigatures","autoArchiveOnExit","prismDockPinned","telemetrySpeedCard"]
     private static let notOffBoolKeys = ["homeUsagePanel","homeGlow","titlebarIconBlend","smoothCaret","contextMenu","showDownloadableContent","telemetryPassiveQuotaOnly","themeAutoUpdate"]
 
-    // Schema
-    private static let enumSchemaSpecs: [(String, String, String)] = [
-        ("borealisHomePreset", "terracotta", "terracotta,porcelain,lilac_mint,deep_night"),
-    ("language","auto","L"),("lang","auto","L"),("palette","obsidian","host,obsidian,warm,claude"),("preAstraPalette","",",obsidian,warm,claude"),("themeOverride","auto","auto,dark,light"),("lightPreset","crystal","crystal,alabaster"),("darkAuraStyle","prism","prism,neon"),
-    ("motionLevel","ultra","off,subtle,standard,ultra"),("performanceMode","balanced","balanced,performance,quality,auto,eco"),("targetFps","180","60,120,180,native"),("telemetryModule","auto","A"),("telemetryQuotaMode","compact","compact,both"),("telemetryVialMode","vial","vial,bar"),
-    ("effortSliderModule","auto","A"),("effortMemory","on","O"),("periodicModelPicker","standard","standard,keyboard3d,off"),("thoughtTranslate","off","off,machine,ai"),("thoughtTrigger","preload","preload,expand"),
-    ("homeLayout","studio","studio,classic,off"),("homeMode","studio","studio,classic,off"),("homeGlowColor","follow","follow,prism,rainbow,cyber,sunset,aurora,plasma,mono"),("convRipple","off","off,subtle,medium,full"),("ripple","on","O"),("composer","on","O"),("composerRadius","default","default,sharp,medium,round,pill"),("composerPrismRim","on","on,accent,silver,off"),("spinnerTone","classic","classic,camp"),("placeholderStyle","studio","studio,host"),("promptStyle","studio","studio,host"),
-    ("mascot","crab","crab,minis,quad,quad-minis,dual,off"),("logoInk","accent","accent,foreground"),("sidebar","on","O"),("sidebarNavFold","off","off,on"),("projectPartitions","off","O"),("scrollBottomMotion","smooth","smooth,instant"),
-    ("accentTone","follow","follow,cobalt,iris,amber,mono"),("hostAccent","off","O"),("userBubbleStyle","classic","classic,tinted,prism,aura"),("permissionIconTone","off","off,duotone"),("convTextColor","on","O"),("cornerStyle","balanced","sharp,balanced,soft"),
-    ("chatFont","default","default,system-sans,noto-sans,inter,harmony,custom"),("chatFontWeight","standard","standard,medium"),("uiFontSize","default","default,12px,14px,16px,18px"),("codeFont","default","default,jetbrains,cascadia,sfmono,custom"),("ambientIntensity","100","0,35,70,100"),
-    ("darkAura","subtle","subtle,balanced,vivid"),("thoughtView","immersive","immersive,bilingual"),("omniModule","on","O"),("linkTarget","builtin","builtin,external"),("sidebarStudio","off","O"),("hostLocalization","auto","A"),
-    ("autoUpdate","off","O"),("updateChannel","stable","stable,beta"),("sidePanelVerticalTabs","off","O"),("customCss","off","O"),("uiFont","default","default,system-sans,noto-sans,inter,harmony,custom"),
-    ("terminalFont","default","default,jetbrains,cascadia,sfmono,nerd-mono,custom"),("promptEnhancer","off","O"),("contextGuard","off","O"),("compactThreshold","80","off,75,80,85,90"),("storageGuard","on","O"),("hostPerf","on","O"),("composerDrafts","off","O"),("inlineDiff","on","O"),("strictInputFocus","on","O"),("batterySaver","off","O"),("codexFlow","on","O"),("sideStage","on","O"),("sideStageMiniPod","off","O"),("nativeSkin","on","O"),("convReorder","on","O"),
-    ]
+    private static let enumSchemaSpecs = GeneratedSsot.enumSchemaSpecs
     private static let boolSchemaDefaultTrueKeys = ["homeUsagePanel","homeRipple","homeGlow","composerRestyle","titlebarIconBlend","sidebarRestyle","smoothCaret","contextMenu","showDownloadableContent","themeAutoUpdate"]
     private static let boolSchemaDefaultFalseKeys = ["ignoreReducedMotion","sidebarCompact","codeLigatures","autoArchiveOnExit","prismDockPinned","telemetrySpeedCard","telemetryPassiveQuotaOnly"]
-    private static let stringSchemaKeys = ["chatFontCustom","codeFontCustom","themeId","hiddenDockTabs","uiFontCustom","terminalFontCustom","telemetryMetrics","telemetryCardOrder"]
+    private static let stringSchemaKeys = ["chatFontCustom","codeFontCustom","ambientGlowCustomHex","themeId","hiddenDockTabs","uiFontCustom","terminalFontCustom","telemetryMetrics","telemetryCardOrder"]
 
     private static func expandEnumSpec(_ spec: String) -> JsonValue {
         let items = spec == "L" ? canonicalLangValues : (spec == "A" ? autoOnOffValues : (spec == "O" ? onOffValues : spec.split(separator: ",", omittingEmptySubsequences: false).map(String.init)))
@@ -430,6 +417,7 @@ enum CdpHelper {
         for k in boolSchemaDefaultFalseKeys { d[k] = .bool(false) }
         for k in stringSchemaKeys { d[k] = .string("") }
         d["themeId"] = .string("classic")
+        d["ambientGlowCustomHex"] = .string("#7c3aed")
         d["pollIntervalMs"] = .int(2500)
         d["configVersion"] = .int(1)
         d["effortMemoryMap"] = .object([:])
@@ -584,7 +572,7 @@ enum CdpHelper {
         }
         for k in strictOnBoolKeys { if let v = out[k], v.boolValue != nil || v.stringValue != nil { out[k] = .bool(toStrictOnBool(v)) } }
         for k in notOffBoolKeys { if let v = out[k], v.boolValue != nil || v.stringValue != nil { out[k] = .bool(toBoolOnOff(v)) } }
-        for k in ["telemetryModule","effortSliderModule","effortMemory","omniModule","sidebarStudio","autoUpdate","sidebarNavFold","projectPartitions","sidePanelVerticalTabs","customCss","promptEnhancer","contextGuard","storageGuard","hostPerf","composerDrafts","inlineDiff","strictInputFocus","batterySaver","codexFlow","sideStage","sideStageMiniPod","nativeSkin","convReorder","convTextColor","hostAccent"] {
+        for k in ["telemetryModule","effortSliderModule","effortMemory","omniModule","sidebarStudio","autoUpdate","sidebarNavFold","projectPartitions","sidePanelVerticalTabs","customCss","promptEnhancer","contextGuard","storageGuard","hostPerf","composerDrafts","inlineDiff","strictInputFocus","batterySaver","codexFlow","sideStage","sideStageMiniPod","nativeSkin","convReorder","convTextColor","hostAccent","ambientGlowClickBurst"] {
             if let v = out[k], case .bool(let b) = v { out[k] = .string(b ? "on" : "off") }
         }
         if out["palette"]?.stringValue == "claude" { out["palette"] = .string("warm") }
@@ -592,6 +580,10 @@ enum CdpHelper {
         if let pm = out["performanceMode"]?.stringValue { if pm == "auto" { out["performanceMode"] = .string("balanced") } else if pm == "eco" { out["performanceMode"] = .string("performance") } }
         if out["mascot"]?.stringValue == "dual" { out["mascot"] = .string("crab") }
         else if let ms = out["mascot"]?.stringValue, let nm = normalizeMascotConfigValue(ms) { out["mascot"] = .string(nm) }
+        if let value = out["ambientGlowCustomHex"] {
+            let color = trim(value.stringValue ?? "")
+            out["ambientGlowCustomHex"] = .string(color.range(of: "^#[0-9a-fA-F]{6}$", options: .regularExpression) != nil ? color : "#7c3aed")
+        }
         for fk in ["chatFontCustom","codeFontCustom","uiFontCustom","terminalFontCustom"] { if let v = out[fk] { out[fk] = .string(sanitizeCustomFont(v)) } }
         for lk in ["telemetryMetrics","telemetryCardOrder"] { if let v = out[lk] { out[lk] = .string(normListStr(v)) } }
         if let ht = out["hiddenDockTabs"], let nt = normalizeHiddenDockTabs(ht) { out["hiddenDockTabs"] = .string(nt) }
@@ -633,6 +625,7 @@ enum CdpHelper {
     static func validateConfigEntry(manifest: PluginManifest, key: String, value: JsonValue) -> Bool {
         guard !key.isEmpty else { return false }
         if key == "features" { return validateFeaturesConfig(value) != nil }
+        if key == "ambientGlowCustomHex" && (value.stringValue?.utf16.count ?? 8) > 7 { return false }
         if key == "effortMemoryMap" { return ConfigMapValidators.validateEffortMemoryMap(value) != nil }
         if key == "themePrefs" { return ConfigMapValidators.validateThemePrefs(value) != nil }
         if key == "mascot" { return normalizeMascotConfigValue(value.stringValue) != nil }
@@ -662,16 +655,19 @@ enum CdpHelper {
     }
 
     static func updateConfigBatch(baseDir: String, manifest: PluginManifest, entries: [String: JsonValue]) -> Bool {
+        var next = readConfig(baseDir: baseDir, manifest: manifest)
         var validPatch: [String: JsonValue] = [:]
+        var effortUnchanged = false
         for (k, v) in entries {
-            if validateConfigEntry(manifest: manifest, key: k, value: v) {
+            if k == "effortMemoryMap" {
+                guard let result = ConfigMapValidators.mergeEffortMemoryMap(next[k], v) else { return false }
+                if result.changed { validPatch[k] = result.map } else { effortUnchanged = true }
+            } else if validateConfigEntry(manifest: manifest, key: k, value: v) {
                 validPatch[k] = v
             }
         }
-        if validPatch.isEmpty { return false }
-
+        if validPatch.isEmpty { return effortUnchanged }
         let reconciledPatch = reconcileConfigAliases(validPatch)
-        var next = readConfig(baseDir: baseDir, manifest: manifest)
         if reconciledPatch["compatSeeded"]?.boolValue == true && next["compatSeeded"]?.boolValue != false { return true }
         for (k, v) in reconciledPatch {
             next[k] = v

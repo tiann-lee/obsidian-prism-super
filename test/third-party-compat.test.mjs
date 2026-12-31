@@ -703,8 +703,8 @@ test('P1 #2: atomic compatSeeded guard in channel-orchestrator, main-UI anchor +
   doc.documentElement.appendChild(doc.head);
   doc.styleSheets = [];
   doc.getElementsByTagName = (t) => doc.querySelectorAll(t);
-  win.localStorage.setItem('ag-prism:config', JSON.stringify({ compatSeeded: true, palette: 'warm' }));
-  win.localStorage.setItem('ag-claude-style:config', JSON.stringify({ compatSeeded: true }));
+  win.localStorage.setItem('ag-prism:config', JSON.stringify({ compatSeeded: true, palette: 'warm', effortMemoryMap: { A: 'ultra', B: 'banana' } }));
+  win.localStorage.setItem('ag-claude-style:config', JSON.stringify({ compatSeeded: true, effortMemoryMap: { stale: 'low' } }));
   let wireResult = { ok: false };
   win.__agPrismSetting = () => Promise.resolve(wireResult);
   const guardRaw = fs.readFileSync(path.join(ROOT_DIR, 'src', 'runtime', 'third-party-guard.js'), 'utf8');
@@ -723,7 +723,7 @@ test('P1 #2: atomic compatSeeded guard in channel-orchestrator, main-UI anchor +
   sb.module = { exports: {} };
   vm.runInNewContext(uiSrc, sb, { filename: 'ui-runtime.js' });
   const factory = sb.module.exports || sb.__agCsUiMain || win.__agCsUiMain;
-  factory({ binding: '__agPrismSetting', compatSeeded: false, language: 'en' });
+  factory({ binding: '__agPrismSetting', compatSeeded: false, language: 'en', effortMemoryMap: { A: 'high' } });
   const api = win.__agPrism;
   try {
     assert.equal(api.getState().cfg.compatSeeded, false, 'stale localStorage compatSeeded:true must be ignored');
@@ -734,6 +734,38 @@ test('P1 #2: atomic compatSeeded guard in channel-orchestrator, main-UI anchor +
     assert.equal(api.getState().cfg.compatSeeded, true, 'verified ACK must update cfg.compatSeeded=true');
     assert.equal(JSON.parse(win.localStorage.getItem('ag-prism:config')).compatSeeded, undefined, 'localStorage must exclude compatSeeded');
     assert.equal(api.getState().cfg.palette, 'warm');
+    assert.deepEqual({ ...api.getEffortMemoryMap() }, { A: 'high' });
+    assert.ok(Object.isFrozen(api.getEffortMemoryMap()));
+    assert.equal(JSON.parse(win.localStorage.getItem('ag-prism:config')).effortMemoryMap, undefined);
+    api.refreshConfig({ effortMemoryMap: { A: 'low', B: 'medium', constructor: 'high', bad: 'fake' } });
+    assert.deepEqual({ ...api.getEffortMemoryMap() }, { A: 'low', B: 'medium' });
+    const sent = [], settle = [];
+    win.__agPrismSetting = data => new Promise(resolve => { sent.push(JSON.parse(data).entries); settle.push(resolve); });
+    const save = effortMemoryMap => api.saveSettingsBatch({ effortMemoryMap });
+    assert.equal(await save({ A: 'low', B: 'off', C: 'ultra' }), true);
+    assert.equal(await save(Object.fromEntries(Array.from({ length: 33 }, (_, i) => [i, 'low']))), false);
+    assert.equal(sent.length, 0);
+    const first = save({ A: 'max', C: 'off', B: 'medium' });
+    const unrelated = api.saveSettingsBatch({ palette: 'warm' });
+    const second = save({ B: 'high' });
+    assert.deepEqual(sent[0], { effortMemoryMap: { A: 'max' } });
+    assert.deepEqual(sent[2], { effortMemoryMap: { B: 'high' } });
+    settle[2](true);
+    settle[1](true);
+    settle[0](false);
+    assert.deepEqual(await Promise.all([first, unrelated, second]), [false, true, true]);
+    assert.deepEqual({ ...api.getEffortMemoryMap() }, { A: 'low', B: 'high' });
+    const retry = save({ A: 'max' });
+    const undo = save({ A: 'low' });
+    settle[4](true);
+    settle[3](true);
+    await Promise.all([retry, undo]);
+    assert.deepEqual({ ...api.getEffortMemoryMap() }, { A: 'low', B: 'high' });
+    api.refreshConfig({ effortMemoryMap: {} });
+    assert.deepEqual({ ...api.getEffortMemoryMap() }, {});
+    api.refreshConfig({ __fromFile: true, effortMemoryMap: { A: 'xhigh' } });
+    assert.deepEqual({ ...api.getEffortMemoryMap() }, { A: 'xhigh' });
+    assert.equal(JSON.parse(win.localStorage.getItem('ag-prism:config')).effortMemoryMap, undefined);
   } finally {
     guard.cancelCompatSeedProbe();
     api.destroy();
@@ -1063,6 +1095,14 @@ test('Audit A1-A5 & B1-B3: teardown bridge preservation, executionContextCreated
 
     assert.equal(isoInject.updateConfigBatch({ compatSeeded: true, telemetryModule: 'on' }), true);
     assert.equal(JSON.parse(fs.readFileSync(injectCfgPath, 'utf8')).telemetryModule, 'off', 'second compatSeeded write must skip');
+    assert.equal(isoInject.updateConfigBatch({ effortMemoryMap: { A: 'low', B: 'high' } }), true);
+    assert.equal(isoInject.updateConfigBatch({ effortMemoryMap: { A: 'ultra', C: 'max' } }), true);
+    const readMap = () => JSON.parse(fs.readFileSync(injectCfgPath, 'utf8')).effortMemoryMap;
+    assert.deepEqual(readMap(), { A: 'low', B: 'high', C: 'max' });
+    const before = fs.statSync(injectCfgPath).ino;
+    assert.equal(isoInject.updateConfigBatch({ effortMemoryMap: { A: 'off', C: 'max' } }), true);
+    assert.equal(isoInject.updateConfigBatch({ effortMemoryMap: 'oops' }), false);
+    assert.equal(fs.statSync(injectCfgPath).ino, before);
   } finally {
     try { delete require.cache[require.resolve(isoInjectPath)]; } catch {}
     try { delete require.cache[require.resolve(isoCdpPath)]; } catch {}

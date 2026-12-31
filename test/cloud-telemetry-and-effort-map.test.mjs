@@ -595,7 +595,33 @@ test('#effort-memory-store updateConfigBatchWithResult merges effortMemoryMap ag
     assert.deepEqual(store.readConfig().effortMemoryMap, {
       'Gemini Neon': 'low', 'Claude Opus 5.5': 'medium', 'Claude Sonnet 5.5': 'medium', 'Gemini Helium': 'medium',
     });
+    const cfgPath = path.join(tmp, 'config.json');
+    const inodeBefore = fs.statSync(cfgPath).ino;
     const resEmpty = orch.updateConfigBatchWithResult({ effortMemoryMap: {} });
+    assert.equal(resEmpty.unchanged, true);
+    assert.equal(orch.updateConfigBatchWithResult({ effortMemoryMap: null }).ok, false);
+    assert.equal(orch.updateConfigBatchWithResult({ effortMemoryMap: { A: 'ultra' } }).unchanged, true);
+    const { RpcDispatcher } = await import('../src/daemon/rpc-dispatcher.mjs');
+    let broadcasts = 0;
+    const replies = [];
+    const rpc = new RpcDispatcher({
+      channelOrchestrator: orch, getCdp: () => ({ ...fakeCdp, SETTING_BINDING: 'setting' }),
+      invokeBroadcastConfigRefresh: () => broadcasts++,
+    });
+    const entry = {
+      mainFrameId: 'main', contextFrames: new Map([[5, { isDefault: true, frameId: 'main' }]]),
+      session: { send: async (method, args) => replies.push([method, args.expression]) },
+    };
+    for (const id of [undefined, 13]) {
+      const payload = JSON.stringify({ id, clientEpoch: 12, key: 'effortMemoryMap', value: { 'Gemini Neon': 'low' } });
+      const ack = await rpc.handleBindingCall(entry, { name: 'setting', executionContextId: 5, payload });
+      assert.equal(ack.ok, true);
+      assert.equal(ack.epoch, 12);
+    }
+    assert.equal(broadcasts, 0);
+    assert.equal(replies.length, 1);
+    assert.match(replies[0][1], /__agPrismSettingResolve.*13,/);
+    assert.equal(fs.statSync(cfgPath).ino, inodeBefore, 'no atomic replacement for noop or malformed changes');
     assert.equal(resEmpty.ok, true);
     assert.deepEqual(store.readConfig().effortMemoryMap, {
       'Gemini Neon': 'low', 'Claude Opus 5.5': 'medium', 'Claude Sonnet 5.5': 'medium', 'Gemini Helium': 'medium',
@@ -668,13 +694,103 @@ test('#effort-memory-ultra-priority local ultra/off survive stale disk high, Map
   });
   try {
     assert.equal(g2.getMemory().models['Gemini Kept'], 'low', 'in-memory Map is seeded from stored object');
-    fiberProps.selectedModel = highOpt;
+    fiberProps.selectedModel = medOpt;
     g2.rescan();
     const persisted = JSON.parse(e2.lsMap.get('ag.prism.effortMemory.v1'));
     assert.ok(persisted.models && typeof persisted.models === 'object' && !Array.isArray(persisted.models));
     assert.ok(Object.keys(persisted.models).length > 0, 'Map serialization writes real entries instead of {}');
-    assert.ok(persisted.orch && typeof persisted.orch === 'object');
+    assert.equal(persisted.models['Gemini Kept'], 'medium');
+    assert.deepEqual(persisted.orch, { 'Kept Orch': 'medium' });
   } finally {
     g2.stop();
   }
+});
+
+test('#523 local-only selections survive stale snapshots but yield to newer per-model values and explicit options', () => {
+  const env = createFakeDom();
+  const key = 'ag.prism.effortMemory.v1';
+  env.lsMap.set(key, JSON.stringify({ v: 1, models: { A: 'ultra', B: 'off' }, orch: { A: 'minimal' } }));
+  let live = { A: 'high', B: 'high', 'orch:A': 'max' };
+  env.win.__agPrism = { getEffortMemoryMap: () => live };
+  const options = { window: env.win, document: env.doc };
+  const guard = upstreamLib.installEffortMemoryGuard(options);
+  const read = opts => hostBridge.readSharedEffortMemory(env.win, env.doc, opts);
+  try {
+    assert.equal(read().orch.A, 'minimal');
+    live = { ...live, C: 'high' };
+    guard.rescan();
+    assert.equal(guard.getMemory().models.A, 'ultra');
+    assert.equal(guard.getMemory().models.B, 'off');
+    const initial = env.lsMap.get(key);
+    const explicit = { effortMemoryMap: { A: 'medium', 'orch:A': 'low' } };
+    const override = upstreamLib.installEffortMemoryGuard({ ...options, ...explicit });
+    try {
+      assert.equal(read(explicit).models.A, 'medium');
+      assert.equal(override.getMemory().orch.A, 'low');
+      assert.equal(env.lsMap.get(key), initial, 'explicit read does not alter stored choices');
+    } finally { override.stop(); }
+    live = { A: 'low', B: 'high', 'orch:A': 'xhigh' };
+    guard.rescan();
+    assert.deepEqual(guard.getMemory().models, { A: 'low', B: 'off' });
+    assert.equal(guard.getMemory().orch.A, 'xhigh');
+    assert.equal(read().models.A, 'low');
+    assert.equal(read().orch.A, 'xhigh');
+    live = {};
+    guard.rescan();
+    assert.deepEqual(guard.getMemory().models, { B: 'off' });
+    assert.deepEqual(guard.getMemory().orch, {});
+  } finally { guard.stop(); }
+});
+
+test('#523 capacity protects updated keys and rejected batches are never partially committed', async () => {
+  const schema = require('../src/config/schema.cjs');
+  const full = Object.fromEntries(Array.from({ length: 32 }, (_, i) => ['model' + i, 'low']));
+  const updates = { model0: 'high', '0': 'medium', 'orch:B': 'max', U: 'ultra', constructor: 'low' };
+  const merged = schema.mergeEffortMemoryMap(full, updates);
+  assert.equal(Object.keys(merged).length, 32);
+  assert.equal(merged.model0, 'high');
+  assert.equal(merged['0'], 'medium');
+  assert.equal(merged['orch:B'], 'max');
+  assert.equal(merged.model1, undefined);
+  assert.equal(merged.model10, undefined);
+  const tooMany = { ...full, extra: 'max' };
+  assert.equal(schema.mergeEffortMemoryMap(full, tooMany), null);
+  assert.equal(schema.prepareConfigBatchPatch({ effortMemoryMap: tooMany }, {}).error, 'invalid_effort_memory_map');
+
+  const { win, doc, lsMap } = createFakeDom();
+  const calls = [];
+  const ack = [];
+  win.__agPrism = {
+    getEffortMemoryMap: () => full,
+    saveSettingsBatch: patch => { calls.push(patch); return new Promise(resolve => ack.push(resolve)); },
+  };
+  const write = models => hostBridge.writeSharedEffortMemory(win, doc, { models });
+  const stored = () => JSON.parse(lsMap.get('ag.prism.effortMemory.v1'));
+  assert.equal(write({ model0: 'high', U: 'ultra' }), true);
+  assert.deepEqual(calls, [{ effortMemoryMap: { model0: 'high' } }]);
+  ack.shift()(false);
+  await Promise.resolve();
+  assert.equal(stored().cfg.model0, 'low');
+  assert.equal(write({ model0: 'high' }), true);
+  assert.equal(calls.length, 2);
+  full.model0 = 'high';
+  ack.shift()({ ok: true });
+  await Promise.resolve();
+  assert.equal(stored().cfg.model0, 'high');
+  assert.equal(stored().models.U, 'ultra');
+  assert.equal(write({ model0: 'high' }), true);
+  const before = stored();
+  assert.equal(write(Object.fromEntries(Array.from({ length: 33 }, (_, i) => ['new' + i, 'high']))), false);
+  assert.deepEqual(stored(), before);
+  assert.equal(calls.length, 2);
+});
+
+test('#523 storage errors do not block the file bridge, unsupported levels stay local', () => {
+  const { win, doc } = createFakeDom();
+  const sent = [];
+  win.localStorage.setItem = () => { throw new Error('unavailable'); };
+  win.__agPrism = { getEffortMemoryMap: () => ({}), saveSettingsBatch: patch => sent.push(patch) };
+  assert.equal(hostBridge.writeSharedEffortMemory(win, doc, 'A', 'high'), true);
+  assert.equal(hostBridge.writeSharedEffortMemory(win, doc, 'A', 'ultra'), false);
+  assert.deepEqual(sent, [{ effortMemoryMap: { A: 'high' } }]);
 });

@@ -1019,6 +1019,8 @@ test('security-sidecar 5: inject.js isolates injectOnce errors (preserving Chann
       LEGACY_SETTING_BINDING: '__agPrismLegacySet',
       OMNI_BINDING: '__agPrismOmniCall',
       SIDEBAR_BINDING: '__agPrismSidebarCall',
+      prepareConfigBatchPatch: (entries, current, validate) =>
+        cjsRequire('../src/config/schema.cjs').prepareConfigBatchPatch(structuredClone(entries), current, validate),
       validateConfigEntry: () => true,
       reconcileConfigAliases: (patch) => patch,
       isEligibleTarget: () => true,

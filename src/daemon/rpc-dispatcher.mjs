@@ -140,7 +140,9 @@ async function handleSettingBinding(rpc, entry, payload, executionContextId) {
       res = { ok, config: rpc.getCdp?.()?.readConfig?.() || null, ...(ok ? {} : { error: 'config_write_failed' }) };
     }
     if (res.ok) {
-      if (entry && Number.isSafeInteger(parsed.clientEpoch) && parsed.clientEpoch > 0) entry.pendingAckEpoch = Math.max(Number(entry.pendingAckEpoch || 0), parsed.clientEpoch);
+      const epoch = Number.isSafeInteger(parsed.clientEpoch) && parsed.clientEpoch > 0 ? parsed.clientEpoch : 0;
+      if (res.unchanged) return await reply(epoch ? { ...res, epoch } : res);
+      if (entry && epoch) entry.pendingAckEpoch = Math.max(Number(entry.pendingAckEpoch || 0), epoch);
       const mode = isBatch ? parsed.entries?.thoughtTranslate : parsed.key === 'thoughtTranslate' ? parsed.value : undefined;
       if (mode !== undefined) refreshLlmCacheFromLegacy(rpc, rpc.getCdp?.()?.readConfig?.()?.features?.ai === false ? 'off' : mode);
       await rpc.invokeBroadcastConfigRefresh();

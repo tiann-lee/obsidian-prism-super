@@ -202,7 +202,8 @@ test('GeneratedSsot CONFIG_SCHEMA tables stay 100% aligned with schema.cjs, CdpC
   assert.deepEqual(extractSwiftEnumSpecs(genSwift), expectedEnums);
 
   const csClientSpecs = extractCsEnumSpecs(cdpCs);
-  const swClientSpecs = extractSwiftEnumSpecs(cdpSwift);
+  assert.match(cdpSwift, /private static let enumSchemaSpecs = GeneratedSsot\.enumSchemaSpecs/);
+  const swClientSpecs = extractSwiftEnumSpecs(genSwift);
   const sortSpecs = (arr) => [...arr].sort((a, b) => a[0].localeCompare(b[0]));
   assert.deepEqual(sortSpecs(csClientSpecs), sortSpecs(expectedEnums), 'CdpClient.cs EnumSchemaSpecs drifted from schema.cjs');
   assert.deepEqual(sortSpecs(swClientSpecs), sortSpecs(expectedEnums), 'CdpClient.swift enumSchemaSpecs drifted from schema.cjs');
@@ -387,4 +388,64 @@ class Probe {
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('native config writer matches Node on partial effort patches, overflow and no-op writes', t => {
+  const mac = process.platform === 'darwin';
+  if (!mac && process.platform !== 'win32') return t.skip('requires native Swift or .NET Framework');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-effort-writer-'));
+  try {
+    const probe = path.join(tmp, mac ? 'probe' : 'probe.exe');
+    const cfg = path.join(tmp, 'config.json');
+    const input = path.join(tmp, 'input.json');
+    fs.writeFileSync(path.join(tmp, 'manifest.json'), '{}');
+    if (mac) {
+      const source = path.join(tmp, 'main.swift');
+      fs.writeFileSync(source, `
+import Foundation
+let dir = CommandLine.arguments[1]
+let manifest = try PluginManifest.load(baseDir: dir)
+let patch = try MiniJson.parseObject(String(contentsOfFile: CommandLine.arguments[2], encoding: .utf8))
+print(CdpHelper.updateConfigBatch(baseDir: dir, manifest: manifest, entries: patch) ? "ok" : "rejected")
+`);
+      const files = ['GeneratedSsot.g', 'MiniJson', 'ConfigMapValidators', 'CdpClient', 'LaunchGuard', 'RuntimeChannels'];
+      execFileSync('xcrun', ['swiftc', '-swift-version', '5', '-framework', 'AppKit',
+        ...files.map(name => path.join(ROOT, 'installer/macos/Common', name + '.swift')), source, '-o', probe]);
+    } else {
+      const csc = ['Framework64', 'Framework'].map(dir =>
+        path.join(process.env.WINDIR, 'Microsoft.NET', dir, 'v4.0.30319', 'csc.exe')).find(fs.existsSync);
+      if (!csc) return t.skip('requires csc.exe');
+      const source = path.join(tmp, 'Probe.cs');
+      fs.writeFileSync(source, `
+using System;
+using System.IO;
+using AgyClaudeStyle;
+class Probe {
+    static void Main(string[] args) {
+        var patch = MiniJson.ParseObject(File.ReadAllText(args[1]));
+        Console.Write(CdpHelper.UpdateConfigBatch(args[0], PluginManifest.Load(args[0]), patch) ? "ok" : "rejected");
+    }
+}
+`);
+      execFileSync(csc, ['/nologo', '/utf8output', '/warnaserror', '/target:exe', '/out:' + probe,
+        '/r:System.dll', '/r:System.Core.dll', '/r:System.Net.Http.dll',
+        ...['MiniJson', 'CdpClient', 'WindowsShortcut'].map(name => path.join(ROOT, 'installer/common', name + '.cs')), source]);
+    }
+    const full = Object.fromEntries(Array.from({ length: 32 }, (_, i) => ['model-' + i, 'low']));
+    fs.writeFileSync(cfg, JSON.stringify({ effortMemoryMap: full, ambientGlowSpeed: '1.5', ambientGlowCustomHex: '#18dda1' }));
+    const write = effortMemoryMap => {
+      fs.writeFileSync(input, JSON.stringify({ effortMemoryMap }));
+      return execFileSync(probe, [tmp, input], { encoding: 'utf8' }).trim();
+    };
+    const delta = { 'model-0': 'max', 'model-3': 'off', constructor: 'high', 'orch:A': 'xhigh', '0': 'high' };
+    assert.equal(write(delta), 'ok');
+    const saved = JSON.parse(fs.readFileSync(cfg, 'utf8'));
+    assert.deepEqual(saved.effortMemoryMap, schema.mergeEffortMemoryMap(full, delta));
+    assert.equal(saved.ambientGlowSpeed, '1.5');
+    assert.equal(saved.ambientGlowCustomHex, '#18dda1');
+    fs.utimesSync(cfg, 1000, 1000);
+    for (const patch of [delta, {}, { local: 'ultra' }]) assert.equal(write(patch), 'ok');
+    for (const patch of [null, [], { ...full, extra: 'high' }]) assert.equal(write(patch), 'rejected');
+    assert.equal(fs.statSync(cfg).mtimeMs, 1000000);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });

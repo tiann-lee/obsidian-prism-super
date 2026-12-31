@@ -15,6 +15,8 @@
   const PERM_LONG_TEXT = 72;
   const PERM_LIST_MAX = 3;
   const PERM_CARD_SEL = '[data-testid="inline-permission-card"],[data-testid="computer-confirmation-card"],[data-testid="computer-permissions-card"]';
+  const SIDE_PANEL = '[data-side-panel-body],[data-testid="subagent-tab-conversation"],[data-testid="side-question-tab-conversation"],[data-testid="side-question-panel"]';
+  const SCROLL_BUTTON = '.agy-scroll-bottom,[data-testid="scroll-to-bottom-button"]';
   const OVERLAY_BAR_SEL = '[data-testid="overlay-scrollbar"]', OVERLAY_THUMB_SEL = '[data-testid="overlay-scrollbar-thumb"]';
   const NO_TR = 'translate:no,data-no-translate:true,data-ag-localization-skip:true,data-agy-no-translate:true,data-antigravity-zh-skip:1,data-ag-no-i18n:1,data-agi18n-ignore:true,data-ag-owned:1'.split(',').map((s) => s.split(':'));
   const SUPPORTED_LOCALES = Object.freeze(['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'es', 'fr', 'de', 'tr', 'vi', 'pt-BR', 'ru']);
@@ -37,8 +39,10 @@
   const ANTIFRUSTRATION_CSS = [
     '@keyframes ag-af-dot-pulse{0%,100%{opacity:.78;transform:scale(1);}50%{opacity:1;transform:scale(1.18);}}',
     'html[data-ag-cs-style]{',
-    '& .ag-af-new-out-dot{position:fixed;left:0;top:0;right:auto;bottom:auto;width:6px;height:6px;margin:0;border-radius:999px;background:var(--ag-prism-accent);box-shadow:0 0 0 1.5px var(--ag-prism-bg-popover);pointer-events:none;z-index:2147483000;will-change:opacity,transform;animation:ag-af-dot-pulse 1.8s ease-in-out infinite;}',
+    '& .ag-af-new-out-dot{position:fixed;left:0;top:0;right:auto;bottom:auto;width:6px;height:6px;margin:0;border-radius:999px;background:var(--ag-prism-accent);box-shadow:0 0 0 1.5px var(--ag-prism-bg-popover);pointer-events:none;z-index:24;will-change:opacity,transform;animation:ag-af-dot-pulse 1.8s ease-in-out infinite;}',
+    '& .ag-af-new-out-dot[hidden]{display:none !important;}',
     '&[data-ag-cs-motion="off"] .ag-af-new-out-dot{animation:none !important;}',
+    '@media (prefers-reduced-motion:reduce){& .ag-af-new-out-dot{animation:none !important;}}',
     '& .ag-af-perm-folded{max-height:54px !important;overflow:hidden !important;position:relative;}',
     '& .ag-af-perm-item-hidden{display:none !important;}',
     '& .ag-af-perm-toggle{appearance:none;margin-top:4px;padding:2px 8px;border:1px solid var(--ag-prism-border-subtle);border-radius:6px;background:var(--ag-prism-bg-elevated);color:var(--ag-prism-text-secondary);font:500 11px/1.4 var(--font-sans,system-ui,sans-serif);cursor:pointer;display:inline-flex;align-items:center;gap:4px;transition:background-color .12s ease,color .12s ease;&:hover{background:var(--ag-prism-bg-hover);color:var(--ag-prism-text-primary);}}',
@@ -65,8 +69,15 @@
     return out;
   }
 
-  function resolveCascadeId(win, doc) {
-    const conv = doc?.querySelector?.('[data-testid="conversation-view"]');
+  const VP_SELECTOR = '[data-testid="autoscroll-viewport"]';
+  function findViewport(doc) {
+    const first = doc.querySelector?.(VP_SELECTOR);
+    if (!first?.closest?.(SIDE_PANEL)) return first;
+    return Array.from(doc.querySelectorAll(VP_SELECTOR)).find(el => !el.closest(SIDE_PANEL)) || first;
+  }
+
+  function resolveCascadeId(win, doc, vp) {
+    const conv = vp?.closest?.('[data-testid="conversation-view"]') || doc?.querySelector?.('[data-testid="conversation-view"]');
     const attrId = conv?.getAttribute?.('data-cascade-id') || conv?.getAttribute?.('data-conversation-id');
     if (attrId) return String(attrId);
     const p = String(win?.location?.pathname || '');
@@ -126,8 +137,13 @@
     let pendingTopShiftH = 0, pendingTopShiftTs = 0;
     let userScrollDownTs = 0, userScrollUpTs = -1e12, userPtrDownTs = 0, lastSwitchAt = -1e12, hasScrollSample = false;
     let restoringScroll = false, hasNewOutput = false, restoreRaf = 0, ptrHeld = false;
-    let lastSnapAtMs = -1e12, dotMounted = false, dotTitleVal = '', dotFullCheckAt = -1e12, dotLeft = -1, dotTop = -1;
-    let permScanAt = -1e12;
+    let lastSnapAtMs = -1e12, snapTimer = 0, permScanAt = -1e12, permTimer = 0;
+    let dotAnchor = null, dotObserver = null, dotRaf = 0, dotScanAt = -1e12;
+    const timers = isFn(win?.setTimeout) && isFn(win.clearTimeout) ? win : G;
+    function cancelSnap() {
+      if (snapTimer) timers.clearTimeout(snapTimer);
+      snapTimer = 0;
+    }
     const vpUnsubs = [];
     // #270 state
     let lastChimeAt = -1e12, lastNotifyAt = -1e12, suppressedChimes = 0, suppressedNotifies = 0;
@@ -176,75 +192,109 @@
       return false;
     }
 
+    function inViewportPanel(el) {
+      if (el.closest?.(SIDE_PANEL) !== curVp?.closest?.(SIDE_PANEL)) return false;
+      const view = el.closest?.('[data-testid="conversation-view"]');
+      return !view || view === curVp?.closest?.('[data-testid="conversation-view"]');
+    }
+
+    function isHidden(el) {
+      if (el.hidden || el.getAttribute?.('aria-hidden') === 'true') return true;
+      const style = win.getComputedStyle?.(el) || el.style;
+      return style?.display === 'none' || style?.visibility === 'hidden';
+    }
+
     function findBottomBtn() {
-      const list = doc?.querySelectorAll?.('.agy-scroll-bottom,[data-testid="scroll-to-bottom-button"]') || [];
+      const list = doc.querySelectorAll?.(SCROLL_BUTTON) || [];
       let fallback = null;
-      for (let i = 0; i < list.length; i++) {
-        const el = list[i];
-        if (!el || isScrollTopBtn(el)) continue;
-        const cls = typeof el.className === 'string' ? el.className : String(el.getAttribute?.('class') || '');
-        if (el.classList?.contains?.('bottom-4') || /\bbottom-\d+\b/.test(cls) || el.getAttribute?.('data-testid') === 'scroll-to-bottom-button') return el;
+      for (const el of list) {
+        if (!inViewportPanel(el) || isScrollTopBtn(el) || isHidden(el)) continue;
+        if (/\bbottom-\d+\b/.test(el.className) || el.getAttribute?.('data-testid') === 'scroll-to-bottom-button') return el;
         fallback = el;
       }
       return fallback;
     }
 
-    function removeNewOutputDot() {
-      if (!dotEl && !dotMounted) return;
-      try { dotEl?.remove?.(); } catch {}
-      try { doc.querySelectorAll?.('.ag-af-new-out-dot')?.forEach?.((n) => n.remove()); } catch {}
-      dotEl = null; dotMounted = false; dotTitleVal = ''; dotLeft = -1; dotTop = -1;
+    function positionDot() {
+      dotRaf = 0;
+      if (!dotEl || !dotAnchor) return;
+      const rect = dotAnchor.getBoundingClientRect?.();
+      if (!rect) return;
+      const { right, top, width, height } = rect;
+      const hit = doc.elementFromPoint?.(right - width / 2, top + height / 2);
+      const hidden = !width || !height || dotAnchor.isConnected === false ||
+        (isFn(doc.elementFromPoint) && hit !== dotAnchor && !dotAnchor.contains?.(hit));
+      if (dotEl.hidden !== hidden) dotEl.hidden = hidden;
+      if (hidden) return;
+      const left = `${Math.round(right - 4)}px`, y = `${Math.round(top - 2)}px`;
+      if (dotEl.style.left !== left) dotEl.style.left = left;
+      if (dotEl.style.top !== y) dotEl.style.top = y;
     }
 
-    function updateNewOutputDot(forceCheck = false) {
+    function scheduleDotPosition(event) {
+      if (!dotEl || dotRaf) return;
+      if (event?.type === 'scroll' && event.target === curVp && !curVp.contains(dotAnchor)) return;
+      if (event?.type === 'transitionend' && !event.target?.contains?.(dotAnchor) &&
+          !/^(transform|width|height|left|right|top|bottom|flex-basis|grid-template-columns)$/.test(event.propertyName)) return;
+      if (isFn(win?.requestAnimationFrame)) dotRaf = win.requestAnimationFrame(positionDot);
+      else positionDot();
+    }
+
+    function removeNewOutputDot() {
+      if (!dotEl) return;
+      dotObserver?.disconnect();
+      dotObserver = null;
+      if (dotRaf) win.cancelAnimationFrame?.(dotRaf);
+      dotRaf = 0;
+      win?.removeEventListener?.('resize', scheduleDotPosition);
+      win?.removeEventListener?.('scroll', scheduleDotPosition, true);
+      win?.removeEventListener?.('transitionend', scheduleDotPosition, true);
+      dotEl.remove();
+      dotEl = dotAnchor = null;
+    }
+
+    function updateNewOutputDot(layout = false) {
       if (dead || !doc) return;
-      const show = Boolean(locked && hasNewOutput && curVp);
-      if (!show) { removeNewOutputDot(); return; }
-      const dotParent = doc.body || doc.documentElement;
-      if (!dotParent) return;
-      const tNow = nowFn();
-      const needsScan = forceCheck || !dotEl || dotEl.isConnected === false || dotEl.parentNode !== dotParent || (tNow - dotFullCheckAt >= 1000);
-      const scrollBtn = needsScan || dotEl ? findBottomBtn() : null;
-      if (!scrollBtn) {
-        if (needsScan) {
-          try { doc.querySelectorAll?.('.ag-af-new-out-dot')?.forEach?.((n) => n.remove()); } catch {}
-          dotEl = null; dotMounted = false; dotTitleVal = ''; dotLeft = -1; dotTop = -1; dotFullCheckAt = tNow;
-        }
+      if (!locked || !hasNewOutput || !curVp) { removeNewOutputDot(); dotScanAt = -1e12; return; }
+      const parent = doc.body || doc.documentElement;
+      const now = nowFn();
+      if (dotAnchor && (dotAnchor.isConnected === false || dotEl.parentNode !== parent ||
+          (layout && (!inViewportPanel(dotAnchor) || isHidden(dotAnchor) || isScrollTopBtn(dotAnchor) || !dotAnchor.matches?.(SCROLL_BUTTON))))) {
+        removeNewOutputDot();
+        dotScanAt = -1e12;
+      }
+      if (!dotAnchor && !layout && now - dotScanAt < 1000) return;
+      const button = dotAnchor || findBottomBtn();
+      if (!dotAnchor) dotScanAt = now;
+      if (!button || !parent) return;
+      const badge = button.querySelector?.('[data-testid="scroll-to-bottom-unread-badge"]');
+      if (badge && !isHidden(badge)) {
+        removeNewOutputDot();
         return;
       }
-      const nb = scrollBtn.querySelector?.('[data-testid="scroll-to-bottom-unread-badge"]');
-      const hasNativeBadge = Boolean(nb && !nb.hidden && nb.getAttribute?.('aria-hidden') !== 'true' && nb.style?.display !== 'none' && nb.style?.visibility !== 'hidden');
-      if (hasNativeBadge) { removeNewOutputDot(); dotFullCheckAt = tNow; return; }
-      if (needsScan) {
-        try { doc.querySelectorAll?.('.ag-af-new-out-dot')?.forEach?.((n) => { if (n !== dotEl) n.remove(); }); } catch {}
-        dotFullCheckAt = tNow;
-      }
-      if (!dotEl || dotEl.isConnected === false || dotEl.parentNode !== dotParent) {
-        try { dotEl?.remove?.(); } catch {}
+      if (!dotEl) {
+        dotAnchor = button;
         dotEl = markOwned(doc.createElement('span'));
         dotEl.className = 'ag-af-new-out-dot';
         dotEl.setAttribute('aria-hidden', 'true');
-        dotParent.appendChild(dotEl);
-        dotMounted = true;
-        dotTitleVal = '';
-        dotLeft = -1; dotTop = -1;
-      }
-      if (isFn(scrollBtn.getBoundingClientRect)) {
-        const r = scrollBtn.getBoundingClientRect();
-        if (r && (r.width || r.height || r.right || r.bottom)) {
-          const nextL = Math.round(r.right - 4), nextT = Math.round(r.top - 2);
-          if (nextL !== dotLeft) { dotEl.style.left = `${nextL}px`; dotLeft = nextL; }
-          if (nextT !== dotTop) { dotEl.style.top = `${nextT}px`; dotTop = nextT; }
+        positionDot();
+        parent.appendChild(dotEl);
+        win?.addEventListener?.('resize', scheduleDotPosition);
+        win?.addEventListener?.('scroll', scheduleDotPosition, { passive: true, capture: true });
+        win?.addEventListener?.('transitionend', scheduleDotPosition, true);
+        if (isFn(win?.ResizeObserver)) {
+          dotObserver = new win.ResizeObserver(scheduleDotPosition);
+          for (const target of [curVp, button, button.parentElement]) if (target) dotObserver.observe(target);
         }
-      }
-      const nextTitle = tr('newOutput');
-      if (dotTitleVal !== nextTitle) {
-        dotEl.setAttribute('title', nextTitle);
-        dotTitleVal = nextTitle;
-      }
+      } else if (layout) scheduleDotPosition();
+      const title = tr('newOutput');
+      if (dotEl.getAttribute('title') !== title) dotEl.setAttribute('title', title);
     }
 
     function unbindViewport() {
+      cancelSnap();
+      removeNewOutputDot();
+      dotScanAt = -1e12;
       while (vpUnsubs.length) try { vpUnsubs.pop()(); } catch {}
       ptrHeld = false;
       curVp = null;
@@ -255,7 +305,7 @@
       if (dead || !curVp) return;
       const dy = Number(ev?.deltaY) || 0;
       const tNow = nowFn();
-      if (dy > 0) userScrollDownTs = tNow;
+      if (dy > 0) { cancelSnap(); userScrollDownTs = tNow; }
       else if (dy < 0) {
         userScrollUpTs = tNow;
         const top = Number(curVp.scrollTop) || 0;
@@ -276,11 +326,13 @@
       const rawT = ev.target;
       const tg = rawT?.nodeType === 3 ? rawT.parentElement : rawT;
       if (tg?.closest?.('input,textarea,select,[contenteditable="true"],[contenteditable=""],[role="textbox"],[role="combobox"]')) return;
+      cancelSnap();
       userScrollDownTs = nowFn();
     }
 
     function onViewportPointerDown() {
       if (dead) return;
+      cancelSnap();
       userPtrDownTs = nowFn();
       if (curVp && !locked) { lastTop = Number(curVp.scrollTop) || 0; hasScrollSample = true; }
     }
@@ -291,7 +343,8 @@
       const top = Number(curVp.scrollTop) || 0;
       const sh = Number(curVp.scrollHeight) || 0;
       const dist = distFromBottom(curVp, sh, top);
-      if (curCid && resolveCascadeId(win, doc) !== curCid) {
+      if (curCid && resolveCascadeId(win, doc, curVp) !== curCid) {
+        cancelSnap(); removeNewOutputDot();
         lastSwitchAt = tNow; hasScrollSample = false; lastSnapAtMs = -1e12;
         lastTop = top; lastScrollH = sh; lastDist = dist;
         return;
@@ -300,18 +353,30 @@
       if (locked) {
         if (!userDriving && top > lockedTop + 24) {
           if (consumeTopPrependShift(sh, top, dist)) return;
-          if (tNow - lastSnapAtMs < 50) { lastScrollH = sh; lastDist = dist; return; }
+          const delay = 50 - (tNow - lastSnapAtMs);
+          if (delay > 0) {
+            if (!snapTimer) snapTimer = timers.setTimeout(() => {
+              snapTimer = 0;
+              if (locked && curVp?.isConnected !== false) onViewportScroll();
+            }, delay);
+            return;
+          }
+          cancelSnap();
           lastSnapAtMs = tNow;
+          lastTop = lockedTop;
           restoringScroll = true;
           try {
-            if (isFn(curVp.scrollTo)) curVp.scrollTo({ top: lockedTop, behavior: 'instant' });
-            else curVp.scrollTop = lockedTop;
+            if (isFn(curVp.scrollTo)) {
+              try { curVp.scrollTo({ top: lockedTop, behavior: 'instant' }); }
+              catch { curVp.scrollTop = lockedTop; }
+            } else curVp.scrollTop = lockedTop;
           } finally { restoringScroll = false; }
           hasNewOutput = true;
-          lastTop = lockedTop; lastScrollH = sh; lastDist = distFromBottom(curVp, sh, lockedTop);
+          lastScrollH = sh; lastDist = distFromBottom(curVp, sh, lockedTop);
           updateNewOutputDot();
           return;
         }
+        cancelSnap();
         if (dist <= SCROLL_UNLOCK_DIST_PX) {
           locked = false; hasNewOutput = false; lastTop = top; lastScrollH = sh; lastDist = dist; pendingTopShiftH = 0; hasScrollSample = true;
           lastSnapAtMs = -1e12;
@@ -341,9 +406,9 @@
 
     function readScrollSnapshot() {
       if (dead || !doc) return null;
-      const vp = doc.querySelector?.('[data-testid="autoscroll-viewport"]') || null;
+      const vp = findViewport(doc) || null;
       if (!vp) return { vp: null, cid: '', sh: 0, top: 0, dist: 0 };
-      const cid = resolveCascadeId(win, doc);
+      const cid = resolveCascadeId(win, doc, vp);
       if (curCid && cid && cid !== curCid) return { vp, cid, sh: 0, top: 0, dist: 0 };
       const sh = Number(vp.scrollHeight) || 0, top = Number(vp.scrollTop) || 0;
       return { vp, cid, sh, top, dist: distFromBottom(vp, sh, top) };
@@ -351,10 +416,10 @@
 
     function syncScrollGuard(snap) {
       if (dead || !doc || win?.__agPrismDomBus?.isDragResizing?.()) return;
-      const hasSnap = Boolean(snap && typeof snap === 'object');
-      const vp = hasSnap ? snap.vp : doc.querySelector?.('[data-testid="autoscroll-viewport"]');
+      const hasSnap = Boolean(snap && typeof snap === 'object' && 'vp' in snap);
+      const vp = hasSnap ? snap.vp : findViewport(doc);
       if (!vp) { unbindViewport(); hasNewOutput = false; updateNewOutputDot(); return; }
-      const cid = (hasSnap && snap.vp === vp && snap.cid) ? snap.cid : resolveCascadeId(win, doc);
+      const cid = (hasSnap && snap.vp === vp && snap.cid) ? snap.cid : resolveCascadeId(win, doc, vp);
       const switchedCid = cid !== curCid;
       const top = hasSnap && snap.vp === vp ? snap.top : (Number(vp.scrollTop) || 0);
       const sh = hasSnap && snap.vp === vp ? snap.sh : (Number(vp.scrollHeight) || 0);
@@ -377,6 +442,7 @@
         }
       }
       if (switchedCid) {
+        cancelSnap(); removeNewOutputDot(); dotScanAt = -1e12;
         ptrHeld = false;
         lastSnapAtMs = -1e12;
         userPtrDownTs = userScrollDownTs = -1e12;
@@ -421,9 +487,10 @@
             pendingTopShiftH = (nowFn() - pendingTopShiftTs < 800 ? pendingTopShiftH : 0) + (sh - lastScrollH);
             pendingTopShiftTs = nowFn();
           } else {
-            hasNewOutput = true; updateNewOutputDot();
+            hasNewOutput = true;
           }
         }
+        if (hasNewOutput) updateNewOutputDot(true);
         if (!locked && !hasScrollSample && (nowFn() - lastSwitchAt) >= SWITCH_GUARD_MS && top > 0) {
           lastTop = top; hasScrollSample = true;
         }
@@ -546,10 +613,9 @@
       if (dead) return;
       const rawT = ev?.target;
       const t = rawT?.nodeType === 3 ? rawT.parentElement : rawT;
-      const btn = t?.closest?.('.agy-scroll-bottom,[data-testid="scroll-to-bottom-button"]');
-      if (!btn) return;
-      const sideSel = '[data-side-panel-body],[data-testid="subagent-tab-conversation"],[data-testid="side-question-tab-conversation"],[data-testid="side-question-panel"]';
-      if (btn.closest?.(sideSel) && !curVp?.closest?.(sideSel)) return;
+      const btn = t?.closest?.(SCROLL_BUTTON);
+      if (!btn || !inViewportPanel(btn)) return;
+      cancelSnap();
       if (isScrollTopBtn(btn)) { userScrollUpTs = nowFn(); return; }
       locked = false;
       hasNewOutput = false;
@@ -580,16 +646,25 @@
       clickTarget.addEventListener('keydown', onKeyDownCapture, true);
     }
 
+    function scanPermissions() {
+      if (permTimer) timers.clearTimeout(permTimer);
+      permTimer = 0;
+      permScanAt = nowFn();
+      syncPermissionCards();
+    }
+
     function sync(snap, forceFull) {
       if (dead) return;
       ensureStyle(); syncScrollGuard(snap);
-      const tNow = nowFn();
-      if (forceFull !== false || tNow - permScanAt >= 800) { permScanAt = tNow; syncPermissionCards(); }
+      const delay = 800 - (nowFn() - permScanAt);
+      if (forceFull !== false || delay <= 0) scanPermissions();
+      else if (!permTimer) permTimer = timers.setTimeout(scanPermissions, delay);
     }
 
     function destroy() {
       if (dead) return;
       dead = true;
+      if (permTimer) timers.clearTimeout(permTimer);
       if (clickTarget && isFn(clickTarget.removeEventListener)) try {
         clickTarget.removeEventListener('click', onDocClickCapture, true);
         for (const e of PTR_EVS) clickTarget.removeEventListener(e, onPtrCapture, true);
@@ -605,8 +680,6 @@
         for (let i = 0; i < kids.length; i++) kids[i].classList?.remove?.('ag-af-perm-item-hidden');
       }
       foldedNodes.clear();
-      try { dotEl?.remove?.(); } catch {}
-      dotEl = null;
       try { doc?.querySelectorAll?.('.ag-af-new-out-dot,.ag-af-recall-btn,.ag-af-perm-toggle,.ag-af-side-bar,.ag-af-subagent-badge')?.forEach?.((n) => n.remove()); } catch {}
       try { (isFn(doc?.getElementById) ? doc.getElementById(STYLE_ID) : styleEl)?.remove?.(); } catch {}
       styleEl = null;

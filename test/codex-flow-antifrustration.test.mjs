@@ -1084,7 +1084,7 @@ test('S3 #267 keyboard down-scroll & snap-back coalescing: PageDown/ArrowDown/Sp
     dot.setAttribute = (k, v) => { if (k === 'title') dotTitleSets += 1; return origDotSetAttribute(k, v); };
     let dotQsaCalls = 0;
     const origDocQsa = doc.querySelectorAll;
-    doc.querySelectorAll = (sel) => { if (sel === '.ag-af-new-out-dot') dotQsaCalls += 1; return origDocQsa(sel); };
+    doc.querySelectorAll = (sel) => { if (sel === '.ag-af-new-out-dot' || sel.includes('agy-scroll-bottom')) dotQsaCalls += 1; return origDocQsa(sel); };
     let snapWrites = 0;
     const origScrollTo = vp.scrollTo.bind(vp);
     vp.scrollTo = (arg) => { snapWrites += 1; return origScrollTo(arg); };
@@ -1185,4 +1185,173 @@ test('S3 #269 permission-card scan throttle: background sync(forceFull=false) th
   } finally {
     ctl.destroy();
   }
+});
+
+function withControlledClock(win) {
+  let now = 2000, seq = 0;
+  const tasks = new Map();
+  win.setTimeout = (fn, delay) => { tasks.set(++seq, { fn, at: now + delay }); return seq; };
+  win.clearTimeout = id => tasks.delete(id);
+  return {
+    now: () => now,
+    pending: () => tasks.size,
+    advance(ms) {
+      now += ms;
+      for (const [id, task] of tasks) {
+        if (task.at > now) continue;
+        tasks.delete(id);
+        task.fn();
+      }
+    },
+  };
+}
+
+function createReadingView(doc, parent = doc.body) {
+  const view = parent.appendChild(doc.createElement('div'));
+  view.setAttribute('data-testid', 'conversation-view');
+  const vp = view.appendChild(doc.createElement('div'));
+  vp.setAttribute('data-testid', 'autoscroll-viewport');
+  Object.assign(vp, { scrollHeight: 4000, scrollTop: 2000, clientHeight: 600 });
+  const button = view.appendChild(doc.createElement('button'));
+  button.className = 'agy-scroll-bottom bottom-4';
+  const jump = top => { vp.scrollTop = top; vp.dispatchEvent({ type: 'scroll' }); };
+  return { vp, button, jump, view };
+}
+
+test('#267 final host jump is corrected once at 50ms, including legacy scrollTo and teardown', () => {
+  for (const end of ['quiet', 'wheel', 'keyboard', 'unlock', 'switch', 'destroy']) {
+    const { win, doc } = createMiniDom();
+    const clock = withControlledClock(win);
+    const { vp, jump, button } = createReadingView(doc);
+    vp.scrollTo = () => { throw new TypeError('instant unsupported'); };
+    const ctl = antiMod.createAntiFrustrationController({ win, doc, now: clock.now });
+    try {
+      vp.dispatchEvent({ type: 'wheel', deltaY: -100 });
+      jump(2120);
+      assert.equal(vp.scrollTop, 2000);
+      clock.advance(16);
+      jump(2210);
+      jump(2250);
+      assert.equal(clock.pending(), 1);
+      if (end === 'wheel') vp.dispatchEvent({ type: 'wheel', deltaY: 10 });
+      if (end === 'keyboard') win.dispatchEvent({ type: 'keydown', key: 'ArrowDown', target: vp });
+      if (end === 'unlock') win.dispatchEvent({ type: 'click', target: button });
+      if (end === 'switch') { win.location.pathname = '/conversations/b'; ctl.sync(); }
+      if (end === 'destroy') ctl.destroy();
+      clock.advance(33);
+      assert.equal(vp.scrollTop, 2250);
+      clock.advance(1);
+      assert.equal(vp.scrollTop, end === 'quiet' ? 2000 : 2250, end);
+      assert.equal(clock.pending(), 0);
+    } finally { ctl.destroy(); }
+  }
+});
+
+test('#269 a single passive sync eventually folds a newly inserted permission card', () => {
+  const { win, doc } = createMiniDom();
+  const clock = withControlledClock(win);
+  const { vp } = createReadingView(doc);
+  const ctl = antiMod.createAntiFrustrationController({ win, doc, now: clock.now });
+  const addCard = () => {
+    const card = vp.appendChild(doc.createElement('div'));
+    card.setAttribute('data-testid', 'inline-permission-card');
+    card.appendChild(doc.createElement('code')).textContent = 'x'.repeat(120);
+  };
+  try {
+    clock.advance(300);
+    addCard();
+    ctl.sync(ctl.readScrollSnapshot(), false);
+    ctl.sync(null, false);
+    assert.equal(clock.pending(), 1);
+    clock.advance(499);
+    assert.equal(ctl.getDebugState().foldedCount, 0);
+    clock.advance(1);
+    assert.equal(ctl.getDebugState().foldedCount, 1);
+    addCard();
+    ctl.sync(null, false);
+    ctl.sync({ language: 'en' });
+    assert.equal(ctl.getDebugState().foldedCount, 2);
+    assert.equal(clock.pending(), 0);
+    vp.dispatchEvent({ type: 'wheel', deltaY: -30 });
+    assert.equal(ctl.getDebugState().locked, true, 'sync(cfg) still observes the viewport');
+    ctl.sync(null, false);
+  } finally { ctl.destroy(); }
+  assert.equal(clock.pending(), 0);
+});
+
+test('#267 dot follows main conversation changes, yields to overlays and native unread badges, and cleans up', () => {
+  const { win, doc, flushRaf, getWinListenerCount } = createMiniDom();
+  const side = doc.body.appendChild(doc.createElement('aside'));
+  side.setAttribute('data-side-panel-body', '1');
+  const other = createReadingView(doc, side);
+  const { vp, jump, view, button } = createReadingView(doc);
+  const fallback = view.appendChild(doc.createElement('button'));
+  fallback.className = 'agy-scroll-bottom';
+  let hit = button, x = 550, y = 370, reads = 0, observe;
+  const rect = () => { reads++; return { right: x, top: y, width: 32, height: 32 }; };
+  button.getBoundingClientRect = rect;
+  doc.elementFromPoint = () => hit;
+  const observed = new Set();
+  win.ResizeObserver = class {
+    constructor(cb) { observe = cb; }
+    observe(el) { observed.add(el); }
+    disconnect() { observed.clear(); }
+  };
+  const ctl = antiMod.createAntiFrustrationController({ win, doc });
+  const dot = () => doc.querySelector('.ag-af-new-out-dot');
+  try {
+    assert.equal(ctl.readScrollSnapshot().vp, vp);
+    vp.dispatchEvent({ type: 'wheel', deltaY: -100 });
+    jump(2150);
+    const d = dot();
+    assert.equal(d.parentElement, doc.body);
+    assert.equal(d.style.left, '546px');
+    assert.equal(d.style.top, '368px');
+    assert.equal(d.hidden, false);
+    assert.ok(observed.has(vp) && observed.has(button) && !observed.has(other.button));
+    win.dispatchEvent({ type: 'click', target: other.button });
+    assert.equal(ctl.getDebugState().locked, true);
+    x += 64;
+    y -= 20;
+    const startReads = reads;
+    observe();
+    win.dispatchEvent({ type: 'resize' });
+    flushRaf();
+    assert.equal(reads, startReads + 1);
+    assert.equal(d.style.left, '610px');
+    assert.equal(d.style.top, '348px');
+    y += 29;
+    ctl.sync();
+    flushRaf();
+    assert.equal(d.style.top, '377px');
+    hit = doc.createElement('dialog');
+    ctl.sync();
+    flushRaf();
+    assert.equal(d.hidden, true);
+    hit = button;
+    ctl.sync();
+    flushRaf();
+    assert.equal(d.hidden, false);
+    const badge = button.appendChild(doc.createElement('span'));
+    badge.setAttribute('data-testid', 'scroll-to-bottom-unread-badge');
+    win.getComputedStyle = el => el === badge ? { display: 'none' } : {};
+    ctl.sync();
+    assert.equal(dot(), d);
+    win.getComputedStyle = () => ({ display: 'block' });
+    ctl.sync();
+    assert.equal(dot(), null);
+    button.remove();
+    hit = fallback;
+    fallback.getBoundingClientRect = rect;
+    ctl.sync();
+    assert.equal(dot().hidden, false);
+    assert.ok(observed.has(fallback) && !observed.has(button));
+    observe();
+  } finally { ctl.destroy(); }
+  flushRaf();
+  assert.equal(dot(), null);
+  assert.equal(getWinListenerCount(), 0);
+  assert.equal(observed.size, 0);
+  assert.match(antiMod.ANTIFRUSTRATION_CSS, /prefers-reduced-motion:reduce[^}]+ag-af-new-out-dot[^}]+animation:none/);
+  assert.match(antiMod.ANTIFRUSTRATION_CSS, /data-ag-cs-motion="off"[^}]+ag-af-new-out-dot[^}]+animation:none/);
 });

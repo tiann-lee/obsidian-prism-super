@@ -246,14 +246,20 @@ test('Ultra effort tier ordering (xhigh < ultra < max), parsing, 9/11-locale lab
     }
   }
 
-  // 5) Shared effort memory persists 'ultra' into localStorage + effortMemoryMap
+  // 5) Shared effort memory persists 'ultra' in localStorage; schema-invalid 'ultra' never pollutes config IPC (local-only)
   const env = createMiniDomForPicker();
   const savedBatches = [];
   env.win.__agPrism = { saveSettingsBatch: (b) => savedBatches.push(b) };
+  assert.equal(hostBridge.writeSharedEffortMemory(env.win, env.doc, 'Gemini 4 Carbon', 'high', false), true);
+  assert.equal(savedBatches.length, 1);
+  assert.equal(savedBatches[0].effortMemoryMap['Gemini 4 Carbon'], 'high');
   assert.equal(hostBridge.writeSharedEffortMemory(env.win, env.doc, 'Gemini 4 Carbon', 'ultra', false), true);
   assert.equal(hostBridge.getRememberedEffort(env.win, env.doc, 'Gemini 4 Carbon', false), 'ultra');
-  assert.equal(savedBatches.length, 1);
-  assert.equal(savedBatches[0].effortMemoryMap['Gemini 4 Carbon'], 'ultra');
+  assert.equal(savedBatches.length, 1, 'ultra-only change must not emit schema-invalid config IPC');
+  assert.equal(savedBatches[0].effortMemoryMap['Gemini 4 Carbon'], 'high', 'disk map keeps previous schema level');
+  const storedUltra = JSON.parse(env.win.localStorage.getItem('ag.prism.effortMemory.v1'));
+  assert.equal(storedUltra.models['Gemini 4 Carbon'], 'ultra');
+  assert.equal(storedUltra.cfg['Gemini 4 Carbon'], 'high', 'localStorage records disk config snapshot for conflict resolution');
 });
 
 test('Anti-empty-prefix guard: bare Ultra after brand/version only is NEVER stripped as effort', () => {
@@ -397,6 +403,7 @@ test('Main family & canary sub-variant coexistence: ZERO silent drops across Per
   };
   for (const modName of [
     'model-catalog.js',
+    'effort-memory.js',
     'host-bridge.js',
     'orch-live-badge.js',
     'periodic-2d-style.js',

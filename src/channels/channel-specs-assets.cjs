@@ -21,6 +21,7 @@ const PERIODIC_PICKER_MODULE_FILES = Object.freeze([
   'pbr-grain-assets.js',
   'audio-fx.js',
   'model-catalog.js',
+  'effort-memory.js',
   'host-bridge.js',
   'orch-live-badge.js',
   'oled-cyber-screen.js',
@@ -31,6 +32,7 @@ const PERIODIC_PICKER_MODULE_FILES = Object.freeze([
 
 const PERIODIC_PICKER_2D_MODULE_FILES = Object.freeze([
   'model-catalog.js',
+  'effort-memory.js',
   'host-bridge.js',
   'orch-live-badge.js',
   'periodic-2d-style.js',

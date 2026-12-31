@@ -131,6 +131,7 @@ const cdpExports = {
   validateConfigEntry: schema.validateConfigEntry,
   mergeEffortMemoryMap: schema.mergeEffortMemoryMap,
   sanitizeEffortMemoryPatch: schema.sanitizeEffortMemoryPatch,
+  prepareConfigBatchPatch: schema.prepareConfigBatchPatch,
   reconcileConfigAliases: schema.reconcileConfigAliases,
   isEligibleTarget: transport.isEligibleTarget,
   isSwarmSidecarUrl: transport.isSwarmSidecarUrl,

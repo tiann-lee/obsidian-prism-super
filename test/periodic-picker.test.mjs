@@ -17,6 +17,7 @@ const PERIODIC_MODULE_ORDER = [
   'pbr-grain-assets.js',
   'audio-fx.js',
   'model-catalog.js',
+  'effort-memory.js',
   'host-bridge.js',
   'orch-live-badge.js',
   'oled-cyber-screen.js',
@@ -1027,6 +1028,7 @@ function createPeriodicSandbox({
 }
 
 function loadPeriodicModuleInSandbox(env, fileName) {
+  if (fileName === 'host-bridge.js') loadPeriodicModuleInSandbox(env, 'effort-memory.js');
   if (!env._loadedModules) env._loadedModules = new Set();
   if (!env._loadedModules.has(fileName)) {
     const code = fs.readFileSync(path.join(PERIODIC_PICKER_DIR, fileName), 'utf8');
@@ -1317,7 +1319,7 @@ test('Live Sync keycap levitation, Thinking Level switching, second-click/Enter 
   inst.destroy();
 });
 
-test('Security static audit (8 vendor files: 0 innerHTML, 0 setPrefValue, 0 local paths, 0 API keys, 0 C2PA residuals) and 8-module symmetric teardown', () => {
+test('Security static audit (all picker modules: 0 innerHTML, 0 setPrefValue, 0 local paths, 0 API keys, 0 C2PA residuals) and symmetric teardown', () => {
   const apiKeyPattern =
     /(?:AIza[0-9A-Za-z_-]{20,}|sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|xox[baprs]-[0-9A-Za-z-]{10,}|ya29\.[0-9A-Za-z_-]{20,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----|\b(?:GEMINI_API_KEY|OPENAI_API_KEY|ANTHROPIC_API_KEY)\b)/;
   const c2paTextPattern = /(?:c2pa|jumbf|content.?credentials)/i;

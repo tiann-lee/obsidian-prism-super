@@ -113,49 +113,70 @@ function isForbiddenProtoKey(key) {
   return key === '__proto__' || key === 'constructor' || key === 'prototype';
 }
 
-function validateEffortMemoryMap(raw) {
-  if (!isPlainRecordObject(raw)) return null;
-  if (Object.prototype.hasOwnProperty.call(raw, '__proto__')) return null;
-  const keys = Object.keys(raw);
-  if (keys.length > MAX_EFFORT_MEMORY_KEYS) return null;
-  const out = {};
-  for (const key of keys) {
-    if (isForbiddenProtoKey(key)) return null;
-    if (typeof key !== 'string' || key.length < 1 || key.length > 120 || CONTROL_CHAR_RE.test(key)) return null;
-    const val = raw[key];
-    if (typeof val !== 'string' || !EFFORT_MEMORY_LEVELS.has(val)) return null;
-    out[key] = val;
-  }
-  return out;
+function validEffortEntry(key, value) {
+  return key.length > 0 && key.length <= 120 && !isForbiddenProtoKey(key)
+    && !CONTROL_CHAR_RE.test(key) && EFFORT_MEMORY_LEVELS.has(value);
 }
 
+function validateEffortMemoryMap(raw) {
+  if (!isPlainRecordObject(raw) || Object.hasOwn(raw, '__proto__')) return null;
+  const keys = Object.keys(raw);
+  if (keys.length > MAX_EFFORT_MEMORY_KEYS || keys.some(key => !validEffortEntry(key, raw[key]))) return null;
+  return { ...raw };
+}
+
+// Snapshots are strict. A patch may mix local-only levels with supported entries.
+// Reject an oversized valid batch rather than acknowledging a partial write.
 function sanitizeEffortMemoryPatch(raw) {
   if (!isPlainRecordObject(raw)) return null;
   const out = {};
-  for (const key of Object.keys(raw)) {
-    if (isForbiddenProtoKey(key) || key.length < 1 || key.length > 120 || CONTROL_CHAR_RE.test(key)) continue;
-    const val = raw[key];
-    if (typeof val === 'string' && EFFORT_MEMORY_LEVELS.has(val)) out[key] = val;
+  let count = 0;
+  for (const [key, value] of Object.entries(raw)) {
+    if (!validEffortEntry(key, value)) continue;
+    if (++count > MAX_EFFORT_MEMORY_KEYS) return null;
+    out[key] = value;
   }
-  const keys = Object.keys(out);
-  if (keys.length <= MAX_EFFORT_MEMORY_KEYS) return out;
-  const capped = {};
-  for (let i = keys.length - MAX_EFFORT_MEMORY_KEYS; i < keys.length; i++) capped[keys[i]] = out[keys[i]];
-  return capped;
+  return out;
 }
 
 function mergeEffortMemoryMap(current, patch) {
-  const cleanPatch = sanitizeEffortMemoryPatch(patch);
-  if (cleanPatch === null) return null;
-  const cleanCur = validateEffortMemoryMap(current) || {};
-  const merged = { ...cleanCur, ...cleanPatch };
-  const allKeys = Object.keys(merged);
-  if (allKeys.length <= MAX_EFFORT_MEMORY_KEYS) return merged;
-  const out = {};
-  for (let i = allKeys.length - MAX_EFFORT_MEMORY_KEYS; i < allKeys.length; i++) {
-    out[allKeys[i]] = merged[allKeys[i]];
+  const updates = sanitizeEffortMemoryPatch(patch);
+  if (!updates) return null;
+  const previous = validateEffortMemoryMap(current) || {};
+  const keys = Object.keys(updates);
+  if (keys.every(key => previous[key] === updates[key])) return previous;
+  const untouched = Object.keys(previous).filter(key => !Object.hasOwn(updates, key));
+  const overflow = untouched.length + keys.length - MAX_EFFORT_MEMORY_KEYS;
+  // Swift dictionaries have no insertion order. All writers use the same UTF-16
+  // tie-breaker only when space is exhausted, and never evict an updated key.
+  if (overflow > 0) for (const key of untouched.sort().slice(0, overflow)) delete previous[key];
+  return { ...previous, ...updates };
+}
+
+function prepareConfigBatchPatch(entries, current, validate = validateConfigEntry) {
+  if (!isPlainRecordObject(entries)) return { error: 'invalid_config' };
+  const validPatch = {};
+  for (const [key, value] of Object.entries(entries)) {
+    if (key === 'effortMemoryMap') {
+      const merged = mergeEffortMemoryMap(current.effortMemoryMap, value);
+      if (!merged) return { error: 'invalid_effort_memory_map' };
+      validPatch[key] = merged;
+    } else if (validate(key, value)) {
+      validPatch[key] = value;
+    }
   }
-  return out;
+  const keys = Object.keys(validPatch);
+  if (!keys.length) return { error: 'empty_config_patch' };
+  if (validPatch.compatSeeded === true && current.compatSeeded !== false) {
+    return { unchanged: true, seedSkipped: true, validPatch };
+  }
+  if (keys.length === 1 && keys[0] === 'effortMemoryMap'
+      && JSON.stringify(validPatch.effortMemoryMap) === JSON.stringify(current.effortMemoryMap || {})) {
+    return { unchanged: true, validPatch };
+  }
+  const expandedPatch = reconcileConfigAliases(validPatch);
+  const next = syncMascotFeatureOnPatch(current, expandedPatch, { ...current, ...expandedPatch });
+  return { next, validPatch, expandedPatch };
 }
 
 function validateSingleThemePrefBucket(raw) {
@@ -687,6 +708,7 @@ module.exports = {
   validateEffortMemoryMap,
   mergeEffortMemoryMap,
   sanitizeEffortMemoryPatch,
+  prepareConfigBatchPatch,
   validateThemePrefs,
   validateConfigEntry,
   isPerformanceModeExplicit,

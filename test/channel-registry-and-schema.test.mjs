@@ -204,7 +204,7 @@ test('CONFIG_SCHEMA is the single source of truth for DEFAULT_CONFIG, VALIDATORS
   assert.equal(wbSpec.cfgSig({ sidebarRestyle: false, sidebarNavFold: false, scrollBottomMotion: 'off', motionLevel: 'minimal' }), 'off');
 });
 
-test('CHANNEL_REGISTRY contract covers all 16 delayed/on-demand channels with valid metadata and gating', () => {
+test('CHANNEL_REGISTRY contract covers all delayed/on-demand channels with valid metadata and gating', () => {
   const expectedIds = [
     'omni',
     'sidebar',
@@ -238,6 +238,8 @@ test('CHANNEL_REGISTRY contract covers all 16 delayed/on-demand channels with va
     'themePack',
     'convReorder',
     'holidaySnow',
+    'ambientFx',
+    'rippleAura',
   ];
 
   const descriptors = cdp.getChannelDescriptors();
@@ -655,10 +657,10 @@ test('Phase 4D: schema.cjs, settings-panel bridge, cdp.js zombie pruning, instal
   assert.equal(rootAttrs.get('data-theme'), 'dark', 'REMOVE_EXPRESSION must NEVER delete host documentElement[data-theme]');
 });
 
-test('Native CdpClient.cs & CdpClient.swift align 100% bidirectionally with all 105 keys in src/config/schema.cjs', () => {
+test('Native CdpClient.cs & CdpClient.swift align 100% bidirectionally with all keys in src/config/schema.cjs', () => {
   const schema = cdp.CONFIG_SCHEMA;
   const allSchemaKeys = Object.keys(schema).sort();
-  assert.equal(allSchemaKeys.length, 105, 'CONFIG_SCHEMA expected 105 keys');
+  assert.equal(allSchemaKeys.length, 113, 'CONFIG_SCHEMA must include all eight ambient glow settings');
 
   const canonicalLangs = [...schema.language.values];
   const autoOnOff = ['auto', 'on', 'off'];
@@ -700,9 +702,10 @@ test('Native CdpClient.cs & CdpClient.swift align 100% bidirectionally with all 
       validators[k] = 'boolean';
     }
     for (const k of parseStringArray(src, patterns.strKeys, `${label} strKeys`)) {
-      defaults[k] = k === 'themeId' ? 'classic' : '';
+      defaults[k] = k === 'themeId' ? 'classic' : k === 'ambientGlowCustomHex' ? '#7c3aed' : '';
       validators[k] = 'string';
     }
+    assert.match(src, /d\["ambientGlowCustomHex"\]\s*=\s*(?:\.string\()?"#7c3aed"/);
     assert.match(src, patterns.themeIdDefault, `${label} must set default themeId = "classic"`);
     assert.match(src, patterns.pollDefault, `${label} must set default pollIntervalMs = 2500`);
     assert.match(src, patterns.configVersionDefault, `${label} must set default configVersion = 1`);
@@ -766,7 +769,9 @@ test('Native CdpClient.cs & CdpClient.swift align 100% bidirectionally with all 
   });
 
   const cdpSwift = fs.readFileSync(path.join(ROOT, 'installer', 'macos', 'Common', 'CdpClient.swift'), 'utf8');
-  verifyNativeSchema('CdpClient.swift', cdpSwift, {
+  assert.match(cdpSwift, /private static let enumSchemaSpecs = GeneratedSsot\.enumSchemaSpecs/);
+  const swiftSchema = fs.readFileSync(path.join(ROOT, 'installer', 'macos', 'Common', 'GeneratedSsot.g.swift'), 'utf8');
+  verifyNativeSchema('CdpClient.swift', cdpSwift + '\n' + swiftSchema, {
     enumBlock: /enumSchemaSpecs:\s*\[\(String,\s*String,\s*String\)\]\s*=\s*\[([\s\S]*?)\n\s*\]/,
     enumRow: /\(\s*"([^"]+)",\s*"([^"]*)",\s*"([^"]+)"\s*\)/g,
     boolTrue: /boolSchemaDefaultTrueKeys\s*=\s*\[([^\]]+)\]/,
@@ -830,6 +835,8 @@ test('CONFIG_SCHEMA exclusion metadata stays 100% consistent and Ch9 + Prism Doc
   const RUNTIME_TOGGLE_KEYS = new Set(['themeOverride', 'themeId', 'showDownloadableContent', 'hiddenDockTabs', 'prismDockPinned']);
   const DOCK_ONLY_KEYS = new Set([
     'userBubbleStyle', 'permissionIconTone', 'uiFontSize', 'chatFontWeight',
+    'ambientGlowStyle', 'ambientGlowColor', 'ambientGlowCustomHex', 'ambientGlowHeight',
+    'ambientGlowCellSize', 'ambientGlowDensity', 'ambientGlowSpeed', 'ambientGlowClickBurst',
     'sidePanelVerticalTabs', 'customCss', 'uiFont', 'uiFontCustom',
     'terminalFont', 'terminalFontCustom', 'promptEnhancer', 'contextGuard',
     'compactThreshold', 'telemetryMetrics', 'telemetryPassiveQuotaOnly', 'telemetrySpeedCard', 'telemetryCardOrder', 'telemetryVialMode', 'storageGuard', 'hostPerf', 'composerDrafts', 'composerRadius', 'composerPrismRim', 'homeUsagePanel', 'homeGlowColor', 'convTextColor', 'hostAccent', 'spinnerTone', 'titlebarIconBlend', 'inlineDiff', 'strictInputFocus', 'batterySaver', 'codexFlow', 'sideStage', 'sideStageMiniPod', 'nativeSkin', 'convReorder', 'borealisHomePreset', 'themeAutoUpdate', 'effortMemoryMap', 'themePrefs',

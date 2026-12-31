@@ -434,6 +434,7 @@ test('builders-studio.cjs smoothly degrades keyboard3d to standard 2D when 3D as
     for (const f of [
       'periodic-picker-stub.js',
       'model-catalog.js',
+      'effort-memory.js',
       'host-bridge.js',
       'orch-live-badge.js',
       'periodic-2d-style.js',

@@ -1,10 +1,10 @@
 # Issue tracker: Local Markdown (outside the repository)
 
-Issues, specs, and retrospective notes for this repo live as local Markdown files **outside the repository** under:
+Keep private issues, specs, and retrospective notes as local Markdown files **outside the repository** under
 
 `~/.codex/plans/obsidian-prism/.scratch/` (expand `~` via `os.homedir()`; on macOS this is `/Users/<user>/.codex/plans/obsidian-prism/.scratch/`)
 
-This location enforces `AGENTS.md` Red Line ④ ("本机私有规划与复盘档案独立存放于仓库外") and keeps private drafts out of `git` and out of `test/gates/repo-hygiene.test.mjs` root-file checks. Never write issue/spec files into the repo working tree and never publish them to GitHub Issues.
+This location enforces `AGENTS.md` Red Line ④ ("本机私有规划与复盘档案独立存放于仓库外") and keeps private drafts out of `git` and out of `test/gates/repo-hygiene.test.mjs` root-file checks. Keep these private drafts out of the working tree and off GitHub.
 
 ## Conventions
 
@@ -17,7 +17,7 @@ This location enforces `AGENTS.md` Red Line ④ ("本机私有规划与复盘档
 
 ## When a skill says "publish to the issue tracker"
 
-Create the directories and Markdown file(s) under `~/.codex/plans/obsidian-prism/.scratch/<feature-slug>/`. Do not run `gh issue create`.
+Create the directories and Markdown file(s) under `~/.codex/plans/obsidian-prism/.scratch/<feature-slug>/`. This local workflow does not publish to GitHub.
 
 ## When a skill says "fetch the relevant ticket"
 
@@ -25,6 +25,7 @@ Read the file at the referenced path (or resolve `<NN>-*` under `~/.codex/plans/
 
 ## Repo governance cross-reference
 
+- For public contributions, follow [the contribution guide](../../.github/CONTRIBUTING.md) for public bug reports and the required Issue or RFC before starting a new feature affecting more than three files or adding a new channel. A private draft does not reserve a channel. Only submit a separate public report with explicit user approval.
 - Files in `<scratch-root>` are local working documents. Repo-level architecture invariants belong in `docs/adr/` and `docs/ROADMAP.md` (only after human approval for new ADR slots per `docs/adr/README.md`).
 - `AGENTS.md` Red Line ① still applies to code work: features touching `>3` files must align with `docs/ROADMAP.md` channel numbering and `src/channels/registry.cjs` / `src/config/schema.cjs` / `config.example.json` before implementation.
 

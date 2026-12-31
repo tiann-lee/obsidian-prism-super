@@ -75,6 +75,33 @@ const pickOf = (v, s, d) => { let set = PICK_SETS.get(s); if (!set) PICK_SETS.se
 const normConvRipple = (v) => (v === true || v === 'true' || v === 'on' ? 'medium' : pickOf(v, 'subtle|medium|full', 'off'));
 const normPeriodicPicker = (v) => (v === false || v === 'false' || v === 'off' ? 'off' : v === 'keyboard3d' || v === '3d' ? 'keyboard3d' : 'standard');
 const normPrismRim = (v) => { const s = isS(v) ? lcw(v.trim()) : ''; return s === 'silver' ? 'silver' : s === 'accent' || s === 'theme' ? 'accent' : (v === false || s === 'false' || s === 'off' ? 'off' : 'on'); };
+const effortLevels = new Set(['low', 'medium', 'high', 'xhigh', 'max']);
+function cleanEffortMap(raw, strictSize = false) {
+  if (!isO(raw) || isA(raw)) return null;
+  const proto = O.getPrototypeOf(raw);
+  if (proto && O.getPrototypeOf(proto) !== null) return null;
+  const out = {};
+  let count = 0;
+  for (const [name, value] of O.entries(raw)) {
+    if (!name || name.length > 120 || /^(?:__proto__|prototype|constructor)$|[\x00-\x1f\x7f]/.test(name)) continue;
+    if (!effortLevels.has(value)) continue;
+    if (++count > 32) {
+      if (strictSize) return null;
+      break;
+    }
+    out[name] = value;
+  }
+  return out;
+}
+function mergeEffortPatch(current, updates) {
+  const next = { ...current, ...updates };
+  const keys = O.keys(next);
+  if (keys.length > 32) {
+    const untouched = keys.filter(name => !O.hasOwn(updates, name)).sort();
+    for (const key of untouched.slice(0, keys.length - 32)) delete next[key];
+  }
+  return next;
+}
 
 const normPerfMode = (v) => (v === 'eco' || v === 'performance' ? 'performance' : v === 'quality' ? 'quality' : 'balanced');
 
@@ -97,6 +124,7 @@ BT_KEYS.forEach((k) => { out[k] = !isOff(out[k]); });
 ['chatFontCustom', 'codeFontCustom'].forEach((k) => { out[k] = isS(out[k]) ? out[k].replace(/[\0\r\n]/g, '').slice(0, 160) : ''; });
 [...ONOFF_STR_KEYS.slice(2, 4), K_SIF].forEach((k) => { out[k] = toOnOff(!isOff(out[k])); });
 out[K_PP] = normPeriodicPicker(out[K_PP]);
+out.effortMemoryMap = O.freeze(cleanEffortMap(out.effortMemoryMap) || {});
 out.composerPrismRim = normPrismRim(out.composerPrismRim);
 out.convTextColor = toOnOff(!isOffVal(out.convTextColor));
 out.hostAccent = toOnOff(isOn(out.hostAccent));
@@ -127,24 +155,29 @@ const stripMeta = (obj) => {
 const { binding, codeHash, __fromFile, __ackEpoch, __uiSlice, ...clean } = obj || {};
 return clean;
 };
-const wCfg = (obj) => { const s = SJ(obj, (k, v) => (k === K_CS ? undefined : v)); LS.setItem(K_PR, s); };
+const wCfg = (obj) => { const s = SJ(obj, (k, v) => (k === K_CS || k === 'effortMemoryMap' ? undefined : v)); LS.setItem(K_PR, s); };
 
-const readLsObj = (k, ks) => { const o = pj(LS.getItem(k)); if (!ks && o) delete o[K_CS]; return o; };
+const readLsObj = (k, ks) => {
+  const o = pj(LS.getItem(k));
+  // Only the file snapshot can carry effort settings. Older preference caches
+  // must not revive stale per-model values after an external update or reset.
+  if (!ks && o) { delete o[K_CS]; delete o.effortMemoryMap; }
+  return o;
+};
 const loadSettings = (b, ov, fF, pL, ro) => {
 try {
 const isF = !!(fF || b?.[K_FR]), cb = expAlias(stripMeta(b)), bJ = SJ(cb);
 const pR = LS.getItem(K_FCFG), pO = pj(pR), sLC = readLsObj(K_LC), sP = readLsObj(K_PR), ms = { ...sLC, ...sP };
 const co = isO(ov) ? stripMeta(ov) : null, ho = !!(co && O.keys(co).length);
-const emMerge = () => { const m = { ...(isO(ms.effortMemoryMap) ? ms.effortMemoryMap : {}), ...(isO(cb.effortMemoryMap) ? cb.effortMemoryMap : {}), ...(ho && isO(co.effortMemoryMap) ? co.effortMemoryMap : {}) }, lm = isO(ms.effortMemoryMap) ? ms.effortMemoryMap : {}; for (const [k, v] of O.entries(lm)) if (typeof v === 'string' && !/^(?:low|medium|high|xhigh|max)$/.test(v) && Object.prototype.hasOwnProperty.call(m, k)) m[k] = v; return O.keys(m).length || isO(ms.effortMemoryMap) || isO(cb.effortMemoryMap) ? { effortMemoryMap: m } : {}; };
-if (pL || ro) return normCfg({ ...cb, ...ms, ...emMerge() });
+if (pL || ro) return normCfg({ ...cb, ...ms });
 sLC && LS.removeItem?.(K_LC);
 isF && pR !== bJ && LS.setItem(K_FCFG, bJ);
-if (isF && !ho) { const nx = { ...ms, ...cb, ...emMerge() }; wCfg(nx); return normCfg(nx); }
+if (isF && !ho) { const nx = { ...ms, ...cb }; wCfg(nx); return normCfg(nx); }
 let mut = 0;
 if (pO) for (const [k, v] of O.entries(cb)) k !== K_CS && SJ(pO[k]) !== SJ(v) && (O.assign(ms, expAlias({ [k]: v })), mut = 1);
 ho && (O.assign(ms, expAlias(co)), mut = 1);
 delete ms[K_CS]; (mut || (!sP && sLC)) && wCfg(ms);
-return normCfg({ ...cb, ...ms, ...emMerge() });
+return normCfg({ ...cb, ...ms });
 } catch { return normCfg({ ...stripMeta(b), ...stripMeta(ov) }); }
 };
 
@@ -211,22 +244,67 @@ const pWR = isFn(W[K_SR]) && W[K_SR], onWRes = (a, b) => { const o = isO(a) && a
 safe(() => { W[K_SR] = onWRes; });
 const syncDock = () => safe(() => wp('Dock')?.sync?.(normCfg(cfg)));
 const sendWire = (obj) => new Promise((res) => { let id = 0; try { const send = W[cfg.binding] || wp('Setting') || W.__agClaudeStyleSetting; if (!isFn(send)) return res(false); const ep = nextWriteEpoch(); id = ++wSq; wPd.set(id, { ep, res, t: ST(() => finW(id, 0), 15e3) }); const x = send(SJ({ id, ...obj, clientEpoch: ep })); isFn(x?.then) && x.then((r) => finW(id, r !== false && r?.ok !== false, r?.epoch), () => finW(id, 0)); } catch { id && wPd.has(id) ? finW(id, 0) : res(false); } });
-const applyLocalPatch = (r) => { const p = { ...cfg }, c = expAlias(r); O.assign(baseCfg, stripMeta(c)); cfg = normCfg({ ...cfg, ...c }); writeLsPatch(c); routeConfigDirtyFlags(p, cfg, c); lcStarted && !destroyed && syncBatteryPowerGuard(true); applyRootAttrs(); syncDock(); };
-const saveSettingsBatch = (patch) => {
-if (!isO(patch)) return Promise.resolve(false);
-const waitForAck = O.hasOwn(patch, K_CS);
-if (!waitForAck) applyLocalPatch(patch);
-const entries = {};
-for (const [key, value] of O.entries(patch)) {
-  const [wireKey, wireValue] = resolveWireSettingPair(key, value);
-  entries[wireKey] = wireValue;
+const applyLocalPatch = (raw) => {
+  const previous = cfg, patch = expAlias(stripMeta(raw));
+  if (O.hasOwn(patch, 'effortMemoryMap')) {
+    const updates = cleanEffortMap(patch.effortMemoryMap, true);
+    if (!updates) delete patch.effortMemoryMap;
+    else patch.effortMemoryMap = mergeEffortPatch(previous.effortMemoryMap, updates);
+  }
+  O.assign(baseCfg, patch);
+  cfg = normCfg({ ...previous, ...patch });
+  if (O.keys(patch).every(key => key === 'effortMemoryMap')) return;
+  writeLsPatch(patch);
+  routeConfigDirtyFlags(previous, cfg, patch);
+  lcStarted && !destroyed && syncBatteryPowerGuard(true);
+  applyRootAttrs();
+  syncDock();
+};
+// Keep the file snapshot separate from optimistic effort selections. Settling
+// replies in submission order also handles A → B → A and interleaved UI saves.
+const pendingEffort = [];
+function showPendingEffort() {
+  let map = cleanEffortMap(baseCfg.effortMemoryMap) || {};
+  while (pendingEffort.length && pendingEffort[0].ok !== undefined) {
+    const { ok, updates } = pendingEffort.shift();
+    if (ok) map = mergeEffortPatch(map, updates);
+  }
+  baseCfg.effortMemoryMap = map;
+  for (const entry of pendingEffort) if (entry.ok !== false) map = mergeEffortPatch(map, entry.updates);
+  cfg.effortMemoryMap = O.freeze(map);
 }
-const saved = O.keys(entries).length ? sendWire({ action: 'patch-batch', entries }) : Promise.resolve(false);
-if (!waitForAck) { scheduleSync(); return saved; }
-return saved.then(ok => {
-  if (ok && !destroyed && cfg[K_CS] === false) { applyLocalPatch(patch); scheduleSync(); }
-  return ok;
-});
+const saveSettingsBatch = (raw) => {
+  if (!isO(raw) || isA(raw)) return Promise.resolve(false);
+  const patch = { ...raw };
+  const before = cfg.effortMemoryMap;
+  if (O.hasOwn(patch, 'effortMemoryMap')) {
+    const updates = cleanEffortMap(patch.effortMemoryMap, true);
+    if (!updates) return Promise.resolve(false);
+    for (const name of O.keys(updates)) if (before[name] === updates[name]) delete updates[name];
+    if (O.keys(updates).length) patch.effortMemoryMap = updates;
+    else delete patch.effortMemoryMap;
+  }
+  if (!O.keys(patch).length) return Promise.resolve(O.hasOwn(raw, 'effortMemoryMap'));
+  const waitForAck = O.hasOwn(patch, K_CS);
+  const pending = !waitForAck && patch.effortMemoryMap ? { updates: patch.effortMemoryMap } : null;
+  if (!waitForAck) {
+    const { effortMemoryMap, ...other } = patch;
+    if (O.keys(other).length) applyLocalPatch(other);
+    if (pending) { pendingEffort.push(pending); showPendingEffort(); }
+  }
+  const entries = {};
+  for (const [key, value] of O.entries(patch)) {
+    const [wireKey, wireValue] = resolveWireSettingPair(key, value);
+    entries[wireKey] = wireValue;
+  }
+  const saved = sendWire({ action: 'patch-batch', entries });
+  if (!waitForAck && O.keys(patch).some(key => key !== 'effortMemoryMap')) scheduleSync();
+  return saved.then(ok => {
+    if (destroyed) return ok;
+    if (waitForAck && ok && cfg[K_CS] === false) { applyLocalPatch(patch); scheduleSync(); }
+    if (pending) { pending.ok = ok; showPendingEffort(); }
+    return ok;
+  });
 };
 const saveSettingsBatchWithAck = saveSettingsBatch;
 
@@ -1768,7 +1846,19 @@ qSync('cr');
 const onWinPointerMove = (ev) => safe(() => { wakeWinBlur(); !isDragSuspendedRoot() && prismRimCtl.onPointerMove?.(ev); });
 const onWinPointerUp = () => safe(() => !destroyed && (scCtl.prepareConvPressDip?.(null), spDrag && (spDrag = false, scheduleResizingEnd())));
 const onWinResize = () => safe(() => !destroyed && (markRim(), smoothCaretCtl.bumpMetricsEpoch?.(), qCaret(false, false, true), (hasTt || hasSnowOff) && qSync('c')));
-const onWinStorage = (ev) => safe(() => { if (!destroyed && (ev?.key === K_PR || ev?.key === K_FCFG)) { if (ev.key === K_FCFG && getWriteEp() <= epS.a) { const f = readLsObj(K_FCFG, true); f && O.assign(baseCfg, expAlias(stripMeta(f))); } cfg = loadSettings(baseCfg, null, false, false, true); markAllDirty(); applyRootAttrs(); scheduleSync(); syncDock(); } });
+const onWinStorage = (ev) => safe(() => {
+  if (destroyed || (ev?.key !== K_PR && ev?.key !== K_FCFG)) return;
+  if (ev.key === K_FCFG && getWriteEp() <= epS.a) {
+    const file = readLsObj(K_FCFG, true);
+    if (file) O.assign(baseCfg, expAlias(stripMeta(file)));
+  }
+  cfg = loadSettings(baseCfg, null, false, false, true);
+  if (pendingEffort.length) showPendingEffort();
+  markAllDirty();
+  applyRootAttrs();
+  scheduleSync();
+  syncDock();
+});
 let wpVarsRaf = 0;
 const onWpVars = () => safe(() => {
 if (destroyed || wpVarsRaf) return;
@@ -2149,6 +2239,7 @@ const isCssLive = () => lcStarted && ga(de(), 'data-ag-cs-style') === '1';
 const prismRuntimeApi = {
 brand: 'Obsidian Prism', version: VERSION, codeHash: CODE_HASH,
 flattenCss: flattenMainStyleSheet, saveSettingsBatch, saveSettingsBatchWithAck,
+getEffortMemoryMap: () => cfg.effortMemoryMap,
 refreshConfig(n){
 const prevCfg = { ...cfg };
 if (isO(n)) {
@@ -2160,6 +2251,7 @@ const pL = ff && !ae && ce > epS.a, cn = expAlias(stripMeta(n));
 !pL && (baseCfg = { ...baseCfg, ...cn }, n.binding !== undefined && (baseCfg.binding = n.binding));
 cfg = loadSettings(baseCfg, ff ? null : cn, ff, pL);
 } else cfg = loadSettings(baseCfg);
+if (pendingEffort.length) showPendingEffort();
 lcStarted && !destroyed && restartPollTimer();
 !destroyed && (syncStrictInputFocus(true), syncBatteryPowerGuard(true));
 cfg[K_CS] !== false && getTpGuard()?.cancelCompatSeedProbe?.();

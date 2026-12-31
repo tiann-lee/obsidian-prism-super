@@ -842,7 +842,7 @@ namespace AgyClaudeStyle
         private static readonly string[] AutoOnOffValues = new string[]{"auto","on","off"};
         private static readonly string[] StrictOnBoolKeys = new string[]{"ignoreReducedMotion","sidebarCompact","codeLigatures","autoArchiveOnExit","prismDockPinned","telemetrySpeedCard"};
         private static readonly string[] NotOffBoolKeys = new string[]{"homeUsagePanel","homeGlow","titlebarIconBlend","smoothCaret","contextMenu","showDownloadableContent","telemetryPassiveQuotaOnly","themeAutoUpdate"};
-        private static readonly string[] BoolToOnOffKeys = new string[]{"telemetryModule","effortSliderModule","effortMemory","sidebarNavFold","projectPartitions","omniModule","sidebarStudio","autoUpdate","sidePanelVerticalTabs","customCss","promptEnhancer","contextGuard","storageGuard","hostPerf","composerDrafts","inlineDiff","strictInputFocus","batterySaver","codexFlow","sideStage","sideStageMiniPod","nativeSkin","convReorder","convTextColor","hostAccent"};
+        private static readonly string[] BoolToOnOffKeys = new string[]{"telemetryModule","effortSliderModule","effortMemory","sidebarNavFold","projectPartitions","omniModule","sidebarStudio","autoUpdate","sidePanelVerticalTabs","customCss","promptEnhancer","contextGuard","storageGuard","hostPerf","composerDrafts","inlineDiff","strictInputFocus","batterySaver","codexFlow","sideStage","sideStageMiniPod","nativeSkin","convReorder","convTextColor","hostAccent","ambientGlowClickBurst"};
 
         // Schema
         private static readonly string[,] EnumSchemaSpecs = new string[,]
@@ -855,13 +855,20 @@ namespace AgyClaudeStyle
             {"mascot","crab","crab,minis,quad,quad-minis,dual,off"},{"logoInk","accent","accent,foreground"},{"sidebar","on","O"},{"sidebarNavFold","off","off,on"},{"projectPartitions","off","O"},{"scrollBottomMotion","smooth","smooth,instant"},
             {"accentTone","follow","follow,cobalt,iris,amber,mono"},{"hostAccent","off","O"},{"userBubbleStyle","classic","classic,tinted,prism,aura"},{"permissionIconTone","off","off,duotone"},{"convTextColor","on","O"},{"cornerStyle","balanced","sharp,balanced,soft"},
             {"chatFont","default","default,system-sans,noto-sans,inter,harmony,custom"},{"chatFontWeight","standard","standard,medium"},{"uiFontSize","default","default,12px,14px,16px,18px"},{"codeFont","default","default,jetbrains,cascadia,sfmono,custom"},{"ambientIntensity","100","0,35,70,100"},
+            { "ambientGlowStyle", "ascii", "aura,ascii" },
+            { "ambientGlowColor", "auto", "auto,violet,atmosphere,cyber,sunset,aurora,plasma,mono,follow,custom" },
+            { "ambientGlowHeight", "0.2", "0.15,0.2,0.3,0.45,0.6" },
+            { "ambientGlowCellSize", "9", "6,8,9,12,15" },
+            { "ambientGlowDensity", "0.65", "0.4,0.65,0.85,1" },
+            { "ambientGlowSpeed", "0.5", "0,0.25,0.5,1,1.5" },
+            { "ambientGlowClickBurst", "on", "O" },
             {"darkAura","subtle","subtle,balanced,vivid"},{"thoughtView","immersive","immersive,bilingual"},{"omniModule","on","O"},{"linkTarget","builtin","builtin,external"},{"sidebarStudio","off","O"},{"hostLocalization","auto","A"},
             {"autoUpdate","off","O"},{"updateChannel","stable","stable,beta"},{"sidePanelVerticalTabs","off","O"},{"customCss","off","O"},{"uiFont","default","default,system-sans,noto-sans,inter,harmony,custom"},
             {"terminalFont","default","default,jetbrains,cascadia,sfmono,nerd-mono,custom"},{"promptEnhancer","off","O"},{"contextGuard","off","O"},{"compactThreshold","80","off,75,80,85,90"},{"storageGuard","on","O"},{"hostPerf","on","O"},{"composerDrafts","off","O"},{"inlineDiff","on","O"},{"strictInputFocus","on","O"},{"batterySaver","off","O"},{"codexFlow","on","O"},{"sideStage","on","O"},{"sideStageMiniPod","off","O"},{"nativeSkin","on","O"},{"convReorder","on","O"}
         };
         private static readonly string[] BoolSchemaDefaultTrueKeys = new string[]{"homeUsagePanel","homeRipple","homeGlow","composerRestyle","titlebarIconBlend","sidebarRestyle","smoothCaret","contextMenu","showDownloadableContent","themeAutoUpdate"};
         private static readonly string[] BoolSchemaDefaultFalseKeys = new string[]{"ignoreReducedMotion","sidebarCompact","codeLigatures","autoArchiveOnExit","prismDockPinned","telemetrySpeedCard","telemetryPassiveQuotaOnly"};
-        private static readonly string[] StringSchemaKeys = new string[]{"chatFontCustom","codeFontCustom","themeId","hiddenDockTabs","uiFontCustom","terminalFontCustom","telemetryMetrics","telemetryCardOrder"};
+        private static readonly string[] StringSchemaKeys = new string[]{"chatFontCustom","codeFontCustom","ambientGlowCustomHex","themeId","hiddenDockTabs","uiFontCustom","terminalFontCustom","telemetryMetrics","telemetryCardOrder"};
 
         private static List<object> ExpandEnumSpec(string spec)
         {
@@ -879,6 +886,7 @@ namespace AgyClaudeStyle
             for (int i = 0; i < BoolSchemaDefaultFalseKeys.Length; i++) d[BoolSchemaDefaultFalseKeys[i]] = false;
             for (int i = 0; i < StringSchemaKeys.Length; i++) d[StringSchemaKeys[i]] = "";
             d["themeId"] = "classic";
+            d["ambientGlowCustomHex"] = "#7c3aed";
             d["pollIntervalMs"] = 2500L;
             d["configVersion"] = 1L;
             d["effortMemoryMap"] = new Dictionary<string, object>(StringComparer.Ordinal);
@@ -1034,19 +1042,50 @@ namespace AgyClaudeStyle
             }
             return false;
         }
-        private static bool TryNormalizeEffortMemoryMap(object value, out Dictionary<string, object> normalized) {
+        private static bool ValidEffortEntry(string key, object value)
+        {
+            if (key == "__proto__" || key == "constructor" || key == "prototype") return false;
+            if (string.IsNullOrEmpty(key) || key.Length > 120 || HasControlChars(key)) return false;
+            var level = value as string;
+            return level == "low" || level == "medium" || level == "high" || level == "xhigh" || level == "max";
+        }
+
+        private static bool TryNormalizeEffortMemoryMap(object value, out Dictionary<string, object> normalized)
+        {
             normalized = null;
-            Dictionary<string, object> src = value as Dictionary<string, object>;
+            var src = value as Dictionary<string, object>;
             if (src == null || src.Count > 32) return false;
-            Dictionary<string, object> dst = new Dictionary<string, object>(StringComparer.Ordinal);
-            foreach (KeyValuePair<string, object> kv in src) {
-                if (kv.Key == "__proto__" || kv.Key == "constructor" || kv.Key == "prototype") return false;
-                if (string.IsNullOrEmpty(kv.Key) || kv.Key.Length > 120 || HasControlChars(kv.Key)) return false;
-                string lv = kv.Value as string;
-                if (lv != "low" && lv != "medium" && lv != "high" && lv != "xhigh" && lv != "max") return false;
-                dst[kv.Key] = lv;
+            foreach (var kv in src) if (!ValidEffortEntry(kv.Key, kv.Value)) return false;
+            normalized = new Dictionary<string, object>(src, StringComparer.Ordinal);
+            return true;
+        }
+
+        private static bool TryMergeEffortMemoryMap(object current, object patch, out Dictionary<string, object> merged, out bool changed)
+        {
+            merged = null;
+            changed = false;
+            var entries = patch as Dictionary<string, object>;
+            if (entries == null) return false;
+            var updates = new Dictionary<string, object>(StringComparer.Ordinal);
+            foreach (var kv in entries) {
+                if (!ValidEffortEntry(kv.Key, kv.Value)) continue;
+                updates[kv.Key] = kv.Value;
+                if (updates.Count > 32) return false;
             }
-            normalized = dst;
+            if (!TryNormalizeEffortMemoryMap(current, out merged)) merged = new Dictionary<string, object>(StringComparer.Ordinal);
+            foreach (var kv in updates) {
+                object old;
+                if (!merged.TryGetValue(kv.Key, out old) || !object.Equals(old, kv.Value)) changed = true;
+                merged[kv.Key] = kv.Value;
+            }
+            if (merged.Count > 32) {
+                var keys = new List<string>(merged.Keys);
+                keys.Sort(StringComparer.Ordinal);
+                foreach (var key in keys) {
+                    if (merged.Count <= 32) break;
+                    if (!updates.ContainsKey(key)) merged.Remove(key);
+                }
+            }
             return true;
         }
         private static bool TryNormalizeThemePrefs(object value, out Dictionary<string, object> normalized) {
@@ -1165,6 +1204,10 @@ namespace AgyClaudeStyle
                 if (string.Equals(ms, "dual", StringComparison.Ordinal)) res["mascot"] = "crab";
                 else { string nm = NormalizeMascotConfigValue(ms); if (nm != null) res["mascot"] = nm; }
             }
+            if (res.TryGetValue("ambientGlowCustomHex", out o)) {
+                var color = (o as string ?? "").Trim();
+                res["ambientGlowCustomHex"] = color.Length == 7 && color[0] == '#' && System.Text.RegularExpressions.Regex.IsMatch(color, "^#[0-9a-fA-F]{6}$") ? color : "#7c3aed";
+            }
             foreach (string fk in new[]{"chatFontCustom","codeFontCustom","uiFontCustom","terminalFontCustom"}) if (res.ContainsKey(fk)) res[fk] = SanitizeCustomFont(res[fk]);
             foreach (string lk in new[]{"telemetryMetrics","telemetryCardOrder"}) if (res.ContainsKey(lk)) res[lk] = NormalizeListStr(res[lk]);
             string nt; if (res.TryGetValue("hiddenDockTabs", out o) && (nt = NormalizeHiddenDockTabs(o)) != null) res["hiddenDockTabs"] = nt;
@@ -1261,6 +1304,7 @@ namespace AgyClaudeStyle
         public static bool ValidateConfigEntry(PluginManifest manifest, string key, object value) {
             if (string.IsNullOrEmpty(key)) return false;
             if (key == "features") { Dictionary<string, object> normFeat; return TryNormalizeFeaturesValue(value, out normFeat); }
+            if (key == "ambientGlowCustomHex" && (!(value is string) || ((string)value).Length > 7)) return false;
             if (key == "effortMemoryMap") { Dictionary<string, object> normEm; return TryNormalizeEffortMemoryMap(value, out normEm); }
             if (key == "themePrefs") { Dictionary<string, object> normTp; return TryNormalizeThemePrefs(value, out normTp); }
             if (key == "mascot") return value is string && NormalizeMascotConfigValue((string)value) != null;
@@ -1873,14 +1917,23 @@ namespace AgyClaudeStyle
         public static bool UpdateConfigBatch(string baseDir, PluginManifest manifest, Dictionary<string, object> entries)
         {
             if (entries == null || entries.Count == 0) return false;
+            var next = ReadConfig(baseDir, manifest);
             var validPatch = new Dictionary<string, object>(StringComparer.Ordinal);
+            bool effortUnchanged = false;
             foreach (var kv in entries)
             {
-                if (ValidateConfigEntry(manifest, kv.Key, kv.Value)) validPatch[kv.Key] = kv.Value;
+                if (kv.Key == "effortMemoryMap") {
+                    object current;
+                    bool changed;
+                    Dictionary<string, object> merged;
+                    next.TryGetValue(kv.Key, out current);
+                    if (!TryMergeEffortMemoryMap(current, kv.Value, out merged, out changed)) return false;
+                    if (changed) validPatch[kv.Key] = merged;
+                    else effortUnchanged = true;
+                } else if (ValidateConfigEntry(manifest, kv.Key, kv.Value)) validPatch[kv.Key] = kv.Value;
             }
-            if (validPatch.Count == 0) return false;
+            if (validPatch.Count == 0) return effortUnchanged;
             var reconciledPatch = ReconcileConfigAliases(validPatch);
-            var next = ReadConfig(baseDir, manifest);
             object sv, cv;
             if (reconciledPatch.TryGetValue("compatSeeded", out sv) && sv is bool && (bool)sv && !(next.TryGetValue("compatSeeded", out cv) && cv is bool && !(bool)cv)) return true;
             foreach (var kv in reconciledPatch) next[kv.Key] = kv.Value;

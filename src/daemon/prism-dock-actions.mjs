@@ -7,7 +7,7 @@ import { getDefaultArchiveDir } from '../../sidecars/daemon/conversation-archive
 import { invalidateAllProxyFetchCaches } from '../../sidecars/daemon/proxy-fetch.mjs';
 import { sanitizeLogLine } from '../../sidecars/daemon/redact.mjs';
 import { assertNotSymlinkSync, writeFileAtomicSync } from './fs-atomic.mjs';
-import { filterValidPreferencePatch, handleSnapshotAndResetAction, isObject, safeConfig } from './prism-dock-reset.mjs';
+import { handleSnapshotAndResetAction, isObject, safeConfig, validPreference } from './prism-dock-reset.mjs';
 import { readProxySnapshotSync, saveNetworkProxySync } from './network-proxy-store.mjs';
 import { clearAiModuleApiKeys, disableModule, enableModule, getDlcLifecycleStatus, getModulesCatalog, readDockWidthPx, setModuleDlcEnabled, undoModuleDisable } from './module-lifecycle-service.mjs';
 import { createLlmProfilesService } from './llm-profiles-service.mjs';
@@ -21,7 +21,7 @@ import { handlePromptEnhancerPrefsAction } from './prism-dock-enhancer-prefs.mjs
 import { readMascotBondSync, syncMascotBondSync } from './mascot-bond-store.mjs';
 
 const require = createRequire(import.meta.url);
-const { reconcileConfigAliases, syncMascotFeatureOnPatch } = require('../config/schema.cjs');
+const { prepareConfigBatchPatch } = require('../config/schema.cjs');
 const LLM_CACHE = new Map();
 const WP_LIFECYCLE_GEN = new Map();
 const WP_LIFECYCLE_CHAIN = new Map();
@@ -736,12 +736,15 @@ export async function handleDockActions(action, payload, env) {
       if (typeof orch?.updateConfigBatchWithResult === 'function') {
         const res = orch.updateConfigBatchWithResult(patchInput);
         if (!res.ok) return { ok: false, code: res.error || 'config_write_failed', config: res.config ? safeConfig(res.config) : safeConfig(env.readConfig()) };
+        if (res.unchanged) return { ok: true, config: safeConfig(res.config || prevCfg), refreshed: false };
         return await finalizeConfigPatchResult(env, prevCfg, res.config, patchInput);
       }
-      const { patch: validPatch, appliedKeys, rejectedKeys } = filterValidPreferencePatch(patchInput);
-      if (!appliedKeys.length) return { ok: false, code: 'empty_config_patch', appliedKeys, rejectedKeys };
-      const reconciledPatch = reconcileConfigAliases(validPatch);
-      const nextCfg = syncMascotFeatureOnPatch(prevCfg, reconciledPatch, { ...prevCfg, ...reconciledPatch });
+      const prep = prepareConfigBatchPatch(patchInput, prevCfg, validPreference);
+      const appliedKeys = Object.keys(prep.validPatch || {});
+      const rejectedKeys = Object.keys(patchInput).filter(k => !Object.hasOwn(prep.validPatch || {}, k));
+      if (prep.error) return { ok: false, code: prep.error, appliedKeys, rejectedKeys };
+      if (prep.unchanged) return { ok: true, config: safeConfig(prevCfg), refreshed: false, appliedKeys, rejectedKeys };
+      const nextCfg = prep.next;
       try { writeConfig(env, nextCfg); } catch { return { ok: false, code: 'config_write_failed', config: safeConfig(env.readConfig()) }; }
       return await finalizeConfigPatchResult(env, prevCfg, nextCfg, patchInput, { appliedKeys, rejectedKeys });
     }

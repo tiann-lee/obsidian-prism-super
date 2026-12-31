@@ -18,8 +18,8 @@ const dW = (s, p = '', d = 0) => spB(s).forEach((k) => safe(() => { const fk = p
 dW('__agPrism|__agClaudeStyle|__agCsI18n', '', 1);
 
 const gMod = (k) => GT[k] || W[k] || null, wMod = (k) => W[k] || GT[k] || null, wp = (k) => W['__agPrism' + k], hostBr = () => W.__agHostBridge || GT.__agHostBridge || null;
-const rippleCore = GT.__agCsRippleCore, i18nCore = GT.__agCsI18nCore, motionEngine = GT.__agMotionEngine, animatedIcons = GT.__agAnimatedIcons;
-const convAuraMod = GT.__agPrismConvAura, smoothCaretMod = GT.__agPrismSmoothCaret;
+const i18nCore = GT.__agCsI18nCore, motionEngine = GT.__agMotionEngine, animatedIcons = GT.__agAnimatedIcons;
+const smoothCaretMod = GT.__agPrismSmoothCaret;
 const getLocalesMod = () => gMod('__agCsLocales');
 const getTel = () => wp('Telemetry'), getTh = () => wp('Thought'), getCtx = () => wp('ContextMenu') || GT.__agPrismContextMenu || null, getTpGuard = () => gMod('__agPrismThirdPartyGuard');
 
@@ -49,7 +49,7 @@ return out;
 };
 if (initialConfig && initialConfig.__uiSlice) ensureLiteLocalesShim(initialConfig.__uiSlice);
 const getDomBus = () => gMod('__agDomBus') || gMod('__agPrismDomBus');
-const homeRippleMod = GT.__agPrismHomeRippleHost, modelGlyphMod = GT.__agPrismModelGlyphCrystal, streamChoreoMod = GT.__agPrismStreamChoreography, prismRimMod = GT.__agPrismRimCanvas;
+const modelGlyphMod = GT.__agPrismModelGlyphCrystal, streamChoreoMod = GT.__agPrismStreamChoreography, prismRimMod = GT.__agPrismRimCanvas;
 let ownedCtxMenu = getCtx();
 
 const K_PR = 'ag-prism:config', K_LC = 'ag-claude-style:config', K_FCFG = 'ag-prism:lastFileConfig', STORAGE_USAGE_CACHE_KEY = 'ag-prism:trajRollup.v1', SETTINGS_SEC_ID = 'ag-cs-settings-sec', BLUR_ATTR = 'data-ag-cs-win-blur';
@@ -505,7 +505,7 @@ if (destroyed) return fb;
 st.m = mod;
 return (st.i = fn({ ...baseCtlOpts, ...mk(st) }));
 };
-const dispCtl = (st, fn) => { const p = st.i; st.i = st.m = null; if ('u' in st) st.u = null; if (p) fn ? fn(p) : dstr(p); };
+const dispCtl = (st, fn) => { const p = st.i; st.i = st.m = null; if ('u' in st) st.u = null; if ('rc' in st) st.rc = null; if (p) fn ? fn(p) : dstr(p); };
 const hsSt = { m: null, i: null, u: null };
 const disposeActiveHomeStudio = () => dispCtl(hsSt, (p) => (isFn(p.dispose) ? safe(() => p.dispose()) : spB('flushUsageCacheNow|unmountPanelSeat|restoreGreetings').forEach((k) => safe(() => p[k]?.()))));
 const emitHostAction = (action) => { const fn = W[baseCfg?.binding || cfg?.binding || '__agPrismSetting']; if (isFn(fn)) try { fn(SJ({ action })); return true; } catch {} return false; };
@@ -520,15 +520,28 @@ return resolveManagedCtl(hsMod, 'createHomeStudioPanelController', homeStudioFal
 };
 const homeStudioCtl = mkDel(resolveHomeStudioCtl, HS_KS);
 const refUsage = () => homeStudioCtl.scheduleUsageRollupRefresh(1800);
-const rippleCtl = mkCtl(homeRippleMod?.createHomeRippleController, { rippleCore, isAllowed: () => !isExtTheme() && cfg.homeRipple !== false && cfg[K_HL] !== 'off', isGlowAllowed: () => !isExtTheme() && cfg.homeGlow !== false && cfg[K_HL] !== 'off', isConvAllowed: () => !isExtTheme() && cfg[K_CR] !== 'off', getConvLevel: () => (isExtTheme() ? 'off' : cfg[K_CR]), isConvRunning, getAmbientIntensity: getAmbientFloat, getAccentTone, getHomeGlowColor: () => cfg.homeGlowColor || 'follow', getEffPal, onPointerPressMascot: (x) => { if (msRig && msRoot) safe(() => { const mr = rc(msRoot); if (mr) notifyMascot('ripple', { x: x - mr.left }); }); } }, {});
-const convAuraCtl = mkCtl(convAuraMod?.createConvAuraController, { isHomeRippleEnabled: () => !isExtTheme() && getAmbientFloat() > 0, isMotionStandardOrUltra, getAmbientIntensity: getAmbientFloat, getSpectrumMode: resolveAuraSpectrumMode, isWindowFocused: () => (isFn(D.hasFocus) ? D.hasFocus() : !D.hidden), extPane: true, rippleCore }, { advancePhase: () => 'off' });
+const rpSt = { m: null, i: null, rc: null }, caSt = { m: null, i: null, rc: null }, RP_KS = 'sync|park|unmount|refreshTheme|triggerLiftoffBurst|triggerTideSwell|getMount', CA_KS = 'prime|sync|unmount|setActiveView|getActiveView|triggerStart|triggerLiftoffEbb|advancePhase|setAmbientIntensity|setSpectrumMode|setSemanticState|triggerErrorHalted|triggerLongTaskComplete|refreshTheme|wake|getInstance', rippleFb = {}, convAuraFb = { advancePhase: () => 'off' };
+const disposeActiveRipple = () => dispCtl(rpSt, (p) => safe(() => p.unmount?.()));
+const disposeActiveConvAura = () => dispCtl(caSt, (p) => safe(() => p.unmount?.()));
+const getRippleCore = () => gMod('__agCsRippleCore') || null;
+const resolveRippleCtl = () => {
+const rcMod = getRippleCore();
+return resolveManagedCtl(() => gMod('__agPrismHomeRippleHost'), 'createHomeRippleController', rippleFb, rpSt, disposeActiveRipple, (s) => s.rc === rcMod, (s) => ({ rippleCore: (s.rc = rcMod), isAllowed: () => !isExtTheme() && cfg.homeRipple !== false && cfg[K_HL] !== 'off', isGlowAllowed: () => !isExtTheme() && cfg.homeGlow !== false && cfg[K_HL] !== 'off', isConvAllowed: () => false, getConvLevel: () => 'off', isConvRunning, getAmbientIntensity: getAmbientFloat, getAccentTone, getHomeGlowColor: () => cfg.homeGlowColor || 'follow', getEffPal, onPointerPressMascot: (x) => { if (msRig && msRoot) safe(() => { const mr = rc(msRoot); if (mr) notifyMascot('ripple', { x: x - mr.left }); }); } }));
+};
+const resolveConvAuraCtl = () => {
+const rcMod = getRippleCore();
+return resolveManagedCtl(() => gMod('__agPrismConvAura'), 'createConvAuraController', convAuraFb, caSt, disposeActiveConvAura, (s) => s.rc === rcMod, (s) => ({ isHomeRippleEnabled: () => !isExtTheme() && getAmbientFloat() > 0, isMotionStandardOrUltra, getAmbientIntensity: getAmbientFloat, getSpectrumMode: resolveAuraSpectrumMode, isWindowFocused: () => (isFn(D.hasFocus) ? D.hasFocus() : !D.hidden), extPane: true, rippleCore: (s.rc = rcMod) }));
+};
+const rippleCtl = mkDel(resolveRippleCtl, RP_KS);
+const convAuraCtl = mkDel(resolveConvAuraCtl, CA_KS);
 const HE_KS = 'sync|onThemeChange|destroy', hostEnhancerFallback = {}, heSt = { m: null, i: null };
 const disposeActiveHostEnhancer = () => dispCtl(heSt);
 const resolveHostEnhancerCtl = () => resolveManagedCtl(() => gMod('__agPrismHostEnhancer'), 'createHostEnhancerController', hostEnhancerFallback, heSt, disposeActiveHostEnhancer, null, () => ({ doc: D, win: W, getLang, t: (k) => (k ? uiText()[k] : uiText()), isConvRunning, getConfig: () => normCfg(cfg) }));
 const hostEnhancerCtl = mkDel(resolveHostEnhancerCtl, HE_KS, { get getDebugState() { const c = resolveHostEnhancerCtl(); return c !== hostEnhancerFallback && isFn(c?.getDebugState) ? () => c.getDebugState() : undefined; } });
 
 function isConvRunning(s, v) {
-return !!(convAuraMod && isFn(convAuraMod.isConvRunning) && convAuraMod.isConvRunning(s, v));
+const ca = gMod('__agPrismConvAura');
+return !!(ca && isFn(ca.isConvRunning) && ca.isConvRunning(s, v));
 }
 
 let prismRimCtl = null;
@@ -708,6 +721,11 @@ if (destroyed) return cur && (dstr(cur), delete W.__agPrismSnowEnhancer);
 cur && cur.getStatus?.().status !== 'destroyed' ? cur.syncState?.() : (W.__agPrismSnowEnhancer = gMod('__agPrismSnowEnhancerFactory')?.mountHolidaySnowEnhancer?.({ root: W, doc: D, getDomBus: () => getDomBus(), onVisibilityChange: () => { if (!destroyed) qSync('c'); } }));
 };
 W.__agPrismSyncSnowEnh = syncSnowEnh;
+const syncRippleAura = (tearDownOnly) => {
+if (tearDownOnly || destroyed) { disposeActiveRipple(); disposeActiveConvAura(); return; }
+safe(() => { rippleCtl.sync?.(); convAuraCtl.sync?.(); rippleCtl.refreshTheme?.(); convAuraCtl.refreshTheme?.(); invRim(); });
+};
+W.__agPrismSyncRippleAura = syncRippleAura;
 const getThemeKey = () => `${getEffPal()}|${getLightPreset()}|${isDarkTheme() ? 'd' : 'l'}|${thOv()}|${getAccentTone()}|${cfg.hostAccent || 'off'}|${cfg[K_AI] || '100'}|${cfg.ambientGlowStyle || 'ascii'}|${cfg.darkAura}|${cfg.darkAuraStyle}|${getCornerStyle()}|${cfg.composerRadius || 'default'}|${getPrismRimMode()}|${cfg.homeGlowColor || 'follow'}|${cfg.convTextColor || 'on'}`;
 const CS_BASE_S = 'style|theme|theme-override|palette|light-preset|motion|perf-mode|target-fps|telemetry|telemetry-quota|effort-slider|effort-memory|thought-translate|accent|host-accent|corners|composer-radius|scroll-bottom|code-font|ligatures|ambient|dark-aura|dark-aura-style|home|home-usage|home-glow-color|composer|prism-rim|spinner-tone|tb-icon-blend|conv-text-color|logo-ink|sidebar|sidebar-compact|sb-fold|lang|telemetry-metrics|telemetry-speed-card|telemetry-card-order|telemetry-vial-mode|telemetry-vial';
 const CS_BASE_K = spB(CS_BASE_S);
@@ -2181,7 +2199,7 @@ safe(() => wp('InlineDiff')?.unbindHooks?.());
 dstr(ownedCtxMenu || getCtx());
 const sc = scCtl;
 for (const k of spB('cancelDeferredHydration|flushAllStreamArtifacts|clearWorkedForAutoUnfoldAttrs')) safe(() => sc[k]?.());
-for (const f of [disposeActiveHomeStudio, restoreAllHostAnimatedIcons, unmountCrab, restoreHostTurbo, () => smoothCaretCtl.teardown?.(), () => prismRimCtl.teardown?.(), () => rippleCtl.unmount?.(), () => convAuraCtl.unmount?.()]) safe(f);
+for (const f of [disposeActiveHomeStudio, restoreAllHostAnimatedIcons, unmountCrab, restoreHostTurbo, () => smoothCaretCtl.teardown?.(), () => prismRimCtl.teardown?.(), disposeActiveRipple, disposeActiveConvAura]) safe(f);
 qaE(D, `[${A_PB}]`, clrPb);
 qaE(D, '[data-ag-cs-effort]', (e) => e[K_CL].remove('ag-cs-effort-badge'));
 clearCrabClearance();

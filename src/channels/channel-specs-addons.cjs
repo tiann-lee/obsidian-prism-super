@@ -4,6 +4,13 @@
 const { defineSpec } = require('./channel-spec.cjs');
 const { stdProbe } = require('./channel-specs-assets.cjs');
 
+function isRippleAuraEnabled(cfg) {
+  if ((cfg?.themeId && cfg.themeId !== 'classic') || cfg?.motionLevel === 'off') return false;
+  const isHomeOn = (cfg?.homeRipple !== false || cfg?.homeGlow !== false) && cfg?.homeLayout !== 'off';
+  const isAuraOn = String(cfg?.ambientIntensity ?? '100') !== '0';
+  return isHomeOn || isAuraOn;
+}
+
 const ADDON_CHANNEL_SPECS = Object.freeze([
   defineSpec({
     id: 'convReorder',
@@ -97,6 +104,39 @@ const ADDON_CHANNEL_SPECS = Object.freeze([
     cfgSig: (cfg) => ((cfg?.ambientGlowStyle ?? 'ascii') === 'ascii' && String(cfg?.ambientIntensity ?? '100') !== '0' && cfg?.motionLevel !== 'off'
       ? `on:${cfg.ambientGlowStyle ?? 'ascii'}:${cfg.ambientGlowColor || 'auto'}:${cfg.ambientGlowCustomHex || '#7c3aed'}:${cfg.ambientGlowHeight || '0.2'}:${cfg.ambientGlowCellSize || '9'}:${cfg.ambientGlowDensity || '0.65'}:${cfg.ambientGlowSpeed || '0.5'}:${cfg.ambientGlowClickBurst === 'off' || cfg.ambientGlowClickBurst === false ? 'off' : 'on'}:${cfg.ambientIntensity || '100'}`
       : 'off'),
+  }),
+  defineSpec({
+    id: 'rippleAura',
+    channelNumber: 34,
+    order: 340,
+    tier: 'runtime',
+    topLevelPack: true,
+    label: 'Ripple & Conv Aura',
+    configKeys: ['themeId', 'homeRipple', 'homeGlow', 'homeLayout', 'ambientIntensity', 'motionLevel'],
+    files: [
+      'src/runtime/ripple-worker.js',
+      'ripple-core.js',
+      'conv-aura.js',
+      'home-ripple-host.js',
+    ],
+    mountGlobal: '__agCsRippleCore',
+    respectSkippedByLiveCfg: true,
+    tracksSkippedNonHost: true,
+    budgetBytes: 144 * 1024,
+    probeLines: stdProbe(
+      'hasRippleAura',
+      'rippleAuraCodeHash',
+      '__agCsRippleCore',
+      'Boolean(window.__agPrismHomeRippleHost && window.__agPrismConvAura)'
+    ),
+    fieldOverrides: {
+      skippedField: 'rippleAuraSkipped',
+      cdpShouldFn: 'shouldEnableRippleAura',
+      cdpBuildFn: 'buildRippleAuraExpression',
+      cdpRemoveConst: 'RIPPLE_AURA_REMOVE_EXPRESSION',
+    },
+    defaultShouldEnable: isRippleAuraEnabled,
+    cfgSig: (cfg) => (isRippleAuraEnabled(cfg) ? 'on' : 'off'),
   }),
 ]);
 

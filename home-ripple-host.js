@@ -52,27 +52,14 @@
     hAt = n;
     return (hV = !!(d?.querySelector?.(HS)));
   };
-  const convLv = () => { if (isF(isConvAllowed) && !isConvAllowed()) return 'off'; if (isF(getConvLevel)) { const v = getConvLevel(); return v === true || v === 'true' || v === 'on' ? 'medium' : v === 'subtle' || v === 'medium' || v === 'full' ? v : 'off'; } return isF(isConvAllowed) && isConvAllowed() ? 'medium' : 'off'; };
+  const convLv = () => 'off';
 
   function resolveTarget() {
     const d = docOf();
     if (!d || isWpOn()) return null;
     const home = d.querySelector('.agy-home');
     if (home) { const wf = fAll(), wg = gAll() && gH('data-ag-cs-glow-style') !== 'ascii'; return wf || wg ? { mode: 'home', root: home, level: 'off', wf, wg } : null; }
-    const lv = convLv();
-    if (lv === 'off' || isCB(true) || !isF(d.querySelectorAll)) return null;
-    const vs = Array.from(d.querySelectorAll('[data-testid="conversation-view"]')).filter((v) => !v.hidden && v.style?.display !== 'none' && v.style?.visibility !== 'hidden' && !v.closest?.('[data-testid="subagent-tab-conversation"]'));
-    if (!vs.length) return null;
-    const ok = (el) => !!(el && el !== d.documentElement && el !== d.body && ga(el, 'data-testid') !== 'conversation-view' && !hasH(el) && !el.closest?.(SB) && !el.querySelector?.(SB + ',[data-testid="sidebar-split"]>div:first-child') && vs.every((v) => !isF(el.contains) || el.contains(v)));
-    const v0 = vs[0];
-    for (const s of ['[data-main-content-body]', '.agy-sheet', '[data-split-panes]', '.agy-inset-shell']) {
-      const c = v0.closest?.(s);
-      if (ok(c)) return { mode: 'conv', root: c, level: lv, wf: true, wg: false };
-    }
-    let p = v0.parentElement;
-    if (vs.length > 1) { while (p && p !== d.body && p !== d.documentElement && !vs.every((v) => p.contains?.(v))) p = p.parentElement; }
-    else if (p && (ga(p, 'data-ag-cs-conv-seat') === '1' || p.hasAttribute?.('data-tiling-pane')) && ok(p.parentElement)) p = p.parentElement;
-    return ok(p) ? { mode: 'conv', root: p, level: lv, wf: true, wg: false } : null;
+    return null;
   }
 
   const ambScale = () => pAmb(isF(getAmbientIntensity) ? getAmbientIntensity() : gH('data-ag-cs-ambient'));

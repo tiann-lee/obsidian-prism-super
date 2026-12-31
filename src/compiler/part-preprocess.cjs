@@ -34,6 +34,9 @@ const DEFERRED_ROOT_MODULES = [
   'pulse-vial-bridge.js',
   'host-workbench-enhancer.js',
   'context-menu-btw.js',
+  'ripple-core.js',
+  'conv-aura.js',
+  'home-ripple-host.js',
 ];
 
 // Keep the CSS cascade and cache fingerprints on the same ordered inputs.
@@ -51,17 +54,13 @@ const RUNTIME_PARTS = [
   'src/runtime/markdown-single-tilde-guard.js',
   'src/runtime/font-customizer.js',
   'src/runtime/titlebar-overlay.js',
-  'src/runtime/ripple-worker.js',
   'src/runtime/strict-input-focus.js',
   'src/runtime/battery-power-guard.js',
   'src/runtime/third-party-guard.js',
   'i18n-core.js',
   'animated-icons.js',
   'motion-engine.js',
-  'ripple-core.js',
-  'conv-aura.js',
   'smooth-caret.js',
-  'home-ripple-host.js',
   'model-glyph-crystal.js',
   'stream-choreography.js',
   'src/runtime/prism-rim-geo.js',

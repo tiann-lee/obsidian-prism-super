@@ -758,6 +758,7 @@ const CHANNEL_TEARDOWN_MAP = Object.freeze({
   convReorder: CONV_REORDER_REMOVE_EXPRESSION,
   holidaySnow: HOLIDAY_SNOW_REMOVE_EXPRESSION,
   ambientFx: AMBIENT_FX_REMOVE_EXPRESSION,
+  rippleAura: require('./builder-ripple-aura.cjs').RIPPLE_AURA_REMOVE_EXPRESSION,
 });
 
 module.exports = {

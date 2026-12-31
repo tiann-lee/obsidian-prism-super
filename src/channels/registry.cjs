@@ -87,6 +87,7 @@ function createChannelRegistry({ builders, readConfig, teardownMap = null }) {
     bindEntry('convReorder', builders.shouldEnableConvReorder, builders.buildConvReorderExpression),
     bindEntry('holidaySnow', builders.shouldEnableHolidaySnow, builders.buildHolidaySnowExpression),
     bindEntry('ambientFx', builders.shouldEnableAmbientFx, builders.buildAmbientFxExpression),
+    bindEntry('rippleAura', builders.shouldEnableRippleAura, builders.buildRippleAuraExpression),
   ]);
 
   const registryById = new Map(CHANNEL_REGISTRY.map((ch) => [ch.id, ch]));

@@ -17,6 +17,7 @@ const { createMascotBondBuilder } = require('./builders-mascot-bond.cjs');
 const { createCh30Builders } = require('./builders-ch30.cjs');
 const { createHolidaySnowBuilder } = require('./builder-holiday-snow.cjs');
 const { createAmbientFxBuilder } = require('./builder-ambient-fx.cjs');
+const { createRippleAuraBuilder } = require('./builder-ripple-aura.cjs');
 
 function createAllChannelBuilders({
   rootDir,
@@ -45,6 +46,7 @@ function createAllChannelBuilders({
     createCh30Builders(baseDeps),
     createHolidaySnowBuilder(baseDeps),
     createAmbientFxBuilder(baseDeps),
+    createRippleAuraBuilder(baseDeps),
   ];
   return Object.assign({}, ...groups);
 }

@@ -46,6 +46,8 @@ ${Object.values(channelTeardowns.CHANNEL_TEARDOWN_MAP).map((expr) => `  try { ${
   try { (window.__agPrismStrictInputFocus || globalThis.__agPrismStrictInputFocus)?.dispose?.(document, window); } catch {}
   try { (window.__agPrismThirdPartyGuard || globalThis.__agPrismThirdPartyGuard)?.cancelCompatSeedProbe?.(); } catch {}
   try { (window.__agPrismSettingsExtBeta4 || globalThis.__agPrismSettingsExtBeta4)?.dispose?.(document); } catch {}
+  try { (window.__agPrismRippleAuraPending || globalThis.__agPrismRippleAuraPending)?.(); } catch {}
+  try { (window.__agPrismSyncRippleAura || globalThis.__agPrismSyncRippleAura)?.(true); } catch {}
   try { (window.__agPrismRippleWorker || globalThis.__agPrismRippleWorker)?.disposeAll?.(); } catch {}
   try {
     if (window.__agPrism && typeof window.__agPrism.destroy === 'function') window.__agPrism.destroy();
@@ -69,7 +71,7 @@ ${Object.values(channelTeardowns.CHANNEL_TEARDOWN_MAP).map((expr) => `  try { ${
     '__agMotionEngine', '__agAnimatedIcons', '__agCsRippleCore', '__agCsUsageCore', '__agCsI18nCore',
     '__agPrismDomBus', '__agPrismPerfCaps', '__agPrismReducedMotion', '__agPrismApplyIgnoreReducedMotion',
     '__agPrismReducedMotionGuard', '__agPrismBatteryPowerGuard', '__agPrismFontCustomizer', '__agPrismStrictInputFocus', '__agPrismThirdPartyGuard', '__agPrismCompatSeededDone', '__agPrismI18nExtBeta4', '__agPrismT2OwnIg',
-    '__agPrismSettingsExtBeta4', '__agPrismSettingsPanel', '__agSettingsReady', '__agOpenSettings', '__agToggleSettings', '__agPrismRippleWorker', '__agPrismThemeToggle', '__agPrismToggleTheme', '__agPrismHostLsBridge', '__agPrismAnnotationBasket', '__agHostBridge', '__agPrismStoreRef', '__agPrismSyncSnowEnh',
+    '__agPrismSettingsExtBeta4', '__agPrismSettingsPanel', '__agSettingsReady', '__agOpenSettings', '__agToggleSettings', '__agPrismRippleWorker', '__agPrismThemeToggle', '__agPrismToggleTheme', '__agPrismHostLsBridge', '__agPrismAnnotationBasket', '__agHostBridge', '__agPrismStoreRef', '__agPrismSyncSnowEnh', '__agPrismSyncRippleAura', '__agPrismRippleAuraPending',
   ]) {
     try { delete window[k]; } catch {}
     try { delete globalThis[k]; } catch {}

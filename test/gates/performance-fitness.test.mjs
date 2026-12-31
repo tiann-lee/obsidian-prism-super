@@ -900,9 +900,12 @@ test('Performance Fitness 6: profile-live-perf CLI --help smoke, expression safe
   assert.equal(sample.memory.usedJSHeapMB, 100);
   assert.ok(profMod.formatPerfReport({ ...sample, port: 9222, status: 'HEALTHY', warnings: [] }).includes('Live Performance Profile'));
 
-  // 6c) Ch1 RUNTIME_PARTS、teardown.cjs、Windows/macOS/Linux 打包脚本与 repo-sync.cjs 全链路覆盖
+  // 6c) 运行时/按需通道（Ch34 rippleAura）、teardown.cjs、Windows/macOS/Linux 打包脚本与 repo-sync.cjs 全链路覆盖
   const cdp = require(path.join(ROOT, 'cdp.js'));
-  assert.ok(cdp.RUNTIME_PARTS.includes('src/runtime/ripple-worker.js'), 'RUNTIME_PARTS must include src/runtime/ripple-worker.js');
+  const hasRippleWorker =
+    cdp.RUNTIME_PARTS.includes('src/runtime/ripple-worker.js') ||
+    cdp.CHANNEL_REGISTRY.some((ch) => ch.id === 'rippleAura' && Array.isArray(ch.files) && ch.files.includes('src/runtime/ripple-worker.js'));
+  assert.ok(hasRippleWorker, 'RUNTIME_PARTS or Ch34 rippleAura must include src/runtime/ripple-worker.js');
   assert.ok(cdp.REMOVE_EXPRESSION.includes('__agPrismRippleWorker') && cdp.REMOVE_EXPRESSION.includes('disposeAll'), 'REMOVE_EXPRESSION must dispose and delete __agPrismRippleWorker');
 
   const { collectNativePluginEntries } = await import('../../scripts/build-common.mjs');
@@ -1143,7 +1146,7 @@ test('Performance Fitness 9: minifier-safe Worker sources (0 .toString() leak) a
   doc.documentElement = html;
   doc.body = body;
   doc.createElement = (t) => makeFakeElement(t, doc);
-  doc.querySelector = () => null;
+  doc.querySelector = (sel) => (sel === '.agy-home' ? mainBody : null);
   doc.querySelectorAll = (sel) => (sel.includes('conversation-view') ? [convView] : []);
   doc.addEventListener = (t, fn) => docBus.add(t, fn);
   doc.removeEventListener = (t, fn) => docBus.remove(t, fn);

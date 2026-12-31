@@ -63,6 +63,7 @@
 
 - 完整变更日志：[`CHANGELOG.md`](../CHANGELOG.md)
 - 开源协议与归属：[`LICENSE`](../LICENSE) · [`NOTICE`](../NOTICE) · [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)
+- 上游与设计来源：[`RMvdesi/obsidian-prism`](https://github.com/RMvdesi/obsidian-prism)（GPL-3.0-only） · [`RMvdesi/prism-periodic-console`](https://github.com/RMvdesi/prism-periodic-console)（GPL-3.0）
 - 插件清单：`obsidian-prism@1.1.7-beta.3-superman.3`
 
 <details>

@@ -157,8 +157,9 @@ function createCh1Compiler({
           const totalOrig = list.reduce((s, x) => s + x.origBytes, 0);
           const length = Buffer.byteLength(strVal);
           const cost = list.reduce((s, x) => s + (x.kind === 'str' ? 2 : 4), 4);
-          if ((list.length > 1 && totalOrig > cost + Math.ceil(length * 0.36) + 2) ||
-              (length >= 10 && list.some(x => x.kind === 'str') && !strVal.startsWith('^]t'))) {
+          // Promote repeated literals (> cost + 24% length headroom) and medium singletons (str >= 6B, prop >= 8B) to stay safely under the 450KB Ch1 budget.
+          if ((list.length > 1 && totalOrig > cost + Math.ceil(length * 0.24)) ||
+              (!strVal.startsWith('^]t') && ((list.some(x => x.kind === 'str') && length >= 6) || (list.every(x => x.kind !== 'str') && length >= 8)))) {
             selected.push({ strVal, list, totalOrig });
           }
         }

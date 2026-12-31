@@ -160,6 +160,7 @@
     const isPpOpen = () => ga(PP_OPEN) === '1' && isPerf();
     const isH = () => !!(getD()?.hidden);
     const isP = () => !!(isH() || isAB() || wb || isPpOpen());
+    const isMoOff = () => ga(MO_A) === 'off';
     const wpA = () => {
       const h = getHtml(), l = ga(WA[0]) || '';
       if (!l) return (wD = 0, wC = WZ);
@@ -329,7 +330,7 @@
         if (isH()) return a.releaseBacking?.();
         const act = isMS() && !isP();
         if (!act) {
-          const isOff = ga(MO_A) === 'off';
+          const isOff = isMoOff();
           const needWake = !a.sleeping || (isOff && !a.backingReleased) || (!isMS() && !isOff && a.backingReleased);
           return needWake && a.wake(true);
         }
@@ -659,13 +660,14 @@
         }
         if (!hasBuf) return (state.lastOptics = opt), slp('no-backing');
         const still = !flow || stIdl;
-        const dropBacking = isP() || ga(MO_A) === 'off' || (effAmb * (opt?.strength || 0)) <= 0;
+        const dropBacking = isP() || isMoOff() || (effAmb * (opt?.strength || 0)) <= 0;
+        const sleepRs = !flow ? (isP() ? 'hidden' : 'motion-still') : 'settled';
         if ((isD() || !flow || stIdl) && dropBacking) {
           state.lastOptics = opt;
-          return relB(!flow ? (isP() ? 'hidden' : 'motion-still') : 'settled');
+          return relB(sleepRs);
         }
         state.lastOptics = opt; paint(opt, still);
-        if (isD() || !flow || stIdl) return slp(!flow ? (isP() ? 'hidden' : 'motion-still') : 'settled');
+        if (isD() || !flow || stIdl) return slp(sleepRs);
         wakeSt();
         const PD = { start: START_MS, complete: COMP_MS, 'awaiting-decision': DEC_MS, 'error-halted': ERR_MS, 'long-task-complete': LONG_C_MS, idle: IDLE_MS };
         let nextD = burst ? bGap : sMs;

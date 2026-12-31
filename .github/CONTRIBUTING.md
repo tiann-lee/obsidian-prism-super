@@ -29,7 +29,7 @@ Every community Pull Request must pass two review gates:
 1. **Gate 1 (Product & Architecture Review)**: Product necessity and restraint against [`docs/ROADMAP.md`](../docs/ROADMAP.md), long-term maintenance cost, on-demand channel isolation (`0 B` when `off`), and visual restraint.
 2. **Gate 2 (Code, Security & 300Hz UX Redlines)**: Zero-trust host safety (`0 innerHTML`, `0 :has(`, strict CDP allowlist, zero `app.asar` / host `.db` access), 6 suites / 28 automated fitness gates, and **300Hz UX redlines** (no low-FPS `steps()` downgrades, no stripping default frosted glass / scroll flicker, no freezing host spinners on window blur, no layout-breaking `content-visibility: auto`).
 
-> **中文对照**：所有 PR 须过「**第一闸门（产品必要性 / 长期维护税 / 按需隔离度 `off = 0 B` / 视觉克制）** + **第二闸门（四防安全红线 / 6 套 28 项自动化门禁 / 300Hz 体验红线：禁绝 C 类负优化）**」双闸门审查。
+> **中文对照**：所有 PR 须过「**第一闸门（产品必要性 / 长期维护税 / 按需隔离度 `off = 0 B` / 视觉克制）** + **第二闸门（四防安全红线 / 6 套 29 项自动化门禁 / 300Hz 体验红线：禁绝 C 类负优化）**」双闸门审查。
 
 ### 3. Immutable Gates Lock & Budget Integrity / 门禁不可篡改锁与预算规则
 - **Never tamper with `test/gates/*`**: Do not relax byte/line thresholds, delete security/architecture assertions, or add new entries to `LEGACY_*` / `ALLOWED_*` allowlists in your PR.

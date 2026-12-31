@@ -13,6 +13,8 @@
   const HOST_ID = 'ag-prism-ambient-fx', STYLE_ID = 'ag-prism-ambient-fx-css', GLOW_ATTR = 'data-ag-cs-glow-style';
   const OVERRIDE_KEYS = ['ambientGlowStyle', 'ambientGlowColor', 'ambientGlowCustomHex', 'ambientGlowHeight', 'ambientGlowCellSize', 'ambientGlowDensity', 'ambientGlowSpeed', 'ambientGlowClickBurst', 'ambientIntensity', 'motionLevel', 'performanceMode'];
   const DEFAULT_RISE_H = 0.2, BURST_DUR_S = 2.15;
+  const CFG_TTL_MS = 250, PTR_HOT_MS = 450, RAF_JITTER_MS = 1.5;
+  const GAP_60FPS_MS = 16.67, GAP_30FPS_MS = 33.33, GAP_IDLE_PERF_MS = 41.67;
   const safeCall = (fn) => { try { return fn(); } catch { return undefined; } };
   const clampNum = (v, lo, hi, fb) => { const n = Number(v); return Number.isFinite(n) ? cl(n, lo, hi) : fb; };
 
@@ -45,7 +47,7 @@
     const readLiveCfg = (force = false) => {
       const n = nowMs();
       // Cache purely by TTL because host getState() allocates a fresh cfg object on every call; sync() passes force=true.
-      if (!force && cachedCfg && n >= cachedCfgAt && n - cachedCfgAt < 250) return cachedCfg;
+      if (!force && cachedCfg && n >= cachedCfgAt && n - cachedCfgAt < CFG_TTL_MS) return cachedCfg;
       const lc = safeCall(() => (win.__agPrism || G.__agPrism || win.__agClaudeStyle)?.getState?.()?.cfg);
       cachedCfgAt = n;
       cachedCfg = lc && typeof lc === 'object' ? { ...cfg, ...lc, ...liveOverrides } : { ...cfg, ...liveOverrides };
@@ -433,10 +435,10 @@
       // Adaptive pacing: keep 60fps cap in performance mode even while hot; calm breathing paces at 30fps
       // (41.67ms in performance mode => 20fps@60Hz / 24fps@120Hz), and lifts when speed > 1.0 so fast flow stays smooth.
       const perf = c.performanceMode === 'performance';
-      const ptrHot = ptrActiveAt > 0 && n >= ptrActiveAt && (n - ptrActiveAt) < 450;
-      const gap = (hasB || ptrHot) ? (perf ? 16.67 : 0) : (spd > 1.0 ? (perf ? 33.33 : 16.67) : (perf ? 41.67 : 33.33));
+      const ptrHot = ptrActiveAt >= 0 && n >= ptrActiveAt && (n - ptrActiveAt) < PTR_HOT_MS;
+      const gap = (hasB || ptrHot) ? (perf ? GAP_60FPS_MS : 0) : (spd > 1.0 ? (perf ? GAP_30FPS_MS : GAP_60FPS_MS) : (perf ? GAP_IDLE_PERF_MS : GAP_30FPS_MS));
       const tickAt = typeof ms === 'number' && n >= ms - 16 && n - ms < 1000 ? ms : n;
-      if (gap > 0 && lastDraw && tickAt - lastDraw < gap - 1.5) { if (win.requestAnimationFrame) rafId = win.requestAnimationFrame(tick); return; }
+      if (gap > 0 && lastDraw && tickAt - lastDraw < gap - RAF_JITTER_MS) { if (win.requestAnimationFrame) rafId = win.requestAnimationFrame(tick); return; }
       lastDraw = tickAt;
       drawFrame(n, c);
       if (win.requestAnimationFrame) rafId = win.requestAnimationFrame(tick);

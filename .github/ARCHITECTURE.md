@@ -2,7 +2,7 @@
 
 > **最高工程规范 / Supreme Engineering Constitution**
 > 本文件定义 **Obsidian Prism（黑曜棱镜）** 的长期架构边界、十条不可违工程铁律与自动化适应度门禁（Fitness Gates）。
-> 任何功能开发、重构、兼容性适配或社区 Pull Request 均须遵守本宪法，并由 `test/gates/*.test.mjs`（`npm run test:gates`，共 6 套 28 项门禁）与 CI Fail-Fast 门禁自动强制执行。
+> 任何功能开发、重构、兼容性适配或社区 Pull Request 均须遵守本宪法，并由 `test/gates/*.test.mjs`（`npm run test:gates`，共 6 套 29 项门禁）与 CI Fail-Fast 门禁自动强制执行。
 > AI 编码代理实战开发合同（四态真交付、300Hz 体验红线、12 语种契约与 6 项交卷核验表）见 [`AGENTS.md`](../AGENTS.md)；核心不可回退架构决策卡见 [`docs/adr/README.md`](../docs/adr/README.md)。
 
 ---
@@ -159,7 +159,7 @@ obsidian-prism/
 ├── scripts/                         # L4：run-tests.mjs / bump-version.mjs / probe-host-compat.mjs / profile-live-perf.mjs / build-*.mjs / i18n/ / win/
 ├── installer/                       # L4：Windows C# 与 macOS Swift 原生安装器 / Watcher
 ├── workbench/                       # L4：本地交互式调试与预览工作台
-└── test/                            # L4：test/gates/ (6 套 28 项宪法门禁) + 跨域单元与集成回归测试
+└── test/                            # L4：test/gates/ (6 套 29 项宪法门禁) + 跨域单元与集成回归测试
 ```
 
 ---

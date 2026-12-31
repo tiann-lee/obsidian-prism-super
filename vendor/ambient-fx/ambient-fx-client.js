@@ -33,24 +33,33 @@
     let worker = null, workerUrl = '', workerReady = false, workerFailed = false, workerTimer = 0;
     let targetEl = null, prevTargetPos = '', hasSavedPos = false, ro = null, mo = null, moTimer = 0;
     let rafId = 0, wakeTimer = 0, lastDraw = 0, drawCount = 0, startAt = 0, lastTimeSec = 0;
-    let destroyed = false, lost = false, blurred = false, listenersBound = false, mqReduced = null, mqMatches = false;
+    let destroyed = false, lost = false, blurred = doc?.hasFocus?.() === false, listenersBound = false, mqReduced = null, mqMatches = false;
     let ptrUv = [-2, -2], ptrDirty = false, burstPt = [0, 0], burstAtMs = -99999, bShown = false, lastBurstActive = false;
-    let cachedW = 0, cachedH = 0, cachedRect = null, cachedRectAt = 0, cachedPalKey = '', cachedPal = null, lastCrop = -1, lastFastKey = '';
+    let cachedW = 0, cachedH = 0, cachedRect = null, cachedRectAt = 0, cachedPalKey = '', cachedPal = null, lastCrop = -1;
+    let lastWorkerCfg = null, lastAccentSecond = -1;
     let ptrActiveAt = -99999, cachedCfg = null, cachedCfgAt = -99999;
     const cfg = {
       ambientGlowStyle: 'ascii', ambientGlowColor: 'auto', ambientGlowCustomHex: '#7c3aed',
       ambientGlowHeight: '0.2', ambientGlowCellSize: '9', ambientGlowDensity: '0.65',
       ambientGlowSpeed: '0.5', ambientGlowClickBurst: 'on', ambientIntensity: '100', motionLevel: 'ultra',
     };
-    const liveOverrides = {};
+    const supplied = new Set();
     const nowMs = () => (win.performance?.now ? win.performance.now() : Date.now());
     const readLiveCfg = (force = false) => {
+      // A complete channel snapshot already owns all rendering options. Only
+      // reduced motion can still require a live preference outside that snapshot.
+      if (supplied.size === OVERRIDE_KEYS.length && mqReduced && !mqMatches) return cfg;
       const n = nowMs();
-      // Cache purely by TTL because host getState() allocates a fresh cfg object on every call; sync() passes force=true.
       if (!force && cachedCfg && n >= cachedCfgAt && n - cachedCfgAt < CFG_TTL_MS) return cachedCfg;
       const lc = safeCall(() => (win.__agPrism || G.__agPrism || win.__agClaudeStyle)?.getState?.()?.cfg);
       cachedCfgAt = n;
-      cachedCfg = lc && typeof lc === 'object' ? { ...cfg, ...lc, ...liveOverrides } : { ...cfg, ...liveOverrides };
+      const next = { ...cfg };
+      if (lc && typeof lc === 'object') {
+        for (const k of OVERRIDE_KEYS) if (!supplied.has(k) && k in lc) next[k] = lc[k];
+        next.ignoreReducedMotion = lc.ignoreReducedMotion ?? cfg.ignoreReducedMotion;
+      }
+      if (!cachedCfg || next.ignoreReducedMotion !== cachedCfg.ignoreReducedMotion ||
+          OVERRIDE_KEYS.some(k => next[k] !== cachedCfg[k])) cachedCfg = next;
       return cachedCfg;
     };
     const onMqChange = (ev) => { mqMatches = Boolean(ev?.matches); if (!destroyed) updateState(true); };
@@ -62,9 +71,9 @@
     };
     const isBurstOn = (c) => c.ambientGlowClickBurst !== 'off' && c.ambientGlowClickBurst !== false;
     const isOffCfg = (c) => c.ambientGlowStyle !== 'ascii' || clampNum(c.ambientIntensity, 0, 100, 100) <= 0 || c.motionLevel === 'off';
-    const shouldPause = (c) => {
+    const shouldPause = (c, allowSnapshot = false) => {
       if (blurred && doc?.hasFocus?.() === true) blurred = false;
-      return destroyed || isOffCfg(c) || doc?.hidden === true || blurred || isReduced(c)
+      return destroyed || isOffCfg(c) || doc?.hidden === true || (blurred && !allowSnapshot) || isReduced(c)
         || doc?.documentElement?.getAttribute?.('data-ag-prism') === 'off';
     };
     const resolveRiseH = (c) => clampNum(c?.ambientGlowHeight, 0.12, 0.72, DEFAULT_RISE_H);
@@ -310,9 +319,10 @@
     function postWorkerDraw(now, c, force, b) {
       if (!worker || !workerReady || destroyed) return false;
       const red = isReduced(c), t = red ? 0 : getWallTimeSec(now);
-      const fastKey = `${cachedW}|${cachedH}|${c.ambientGlowColor || ''}|${c.ambientGlowCustomHex || ''}|${c.ambientGlowHeight || ''}|${c.ambientGlowCellSize || ''}|${c.ambientGlowDensity || ''}|${c.ambientGlowSpeed || ''}|${c.ambientIntensity || ''}|${c.performanceMode || ''}|${red ? 1 : 0}|${c.ambientGlowColor === 'follow' ? M.floor(now / 1000) : 0}`;
-      if (force || fastKey !== lastFastKey) {
-        lastFastKey = fastKey;
+      const accentSecond = c.ambientGlowColor === 'follow' ? M.floor(now / 1000) : 0;
+      if (force || c !== lastWorkerCfg || accentSecond !== lastAccentSecond) {
+        lastWorkerCfg = c;
+        lastAccentSecond = accentSecond;
         const state = buildRenderState(c, b);
         safeCall(() => worker.postMessage({ type: 'state', state, t }));
       } else {
@@ -344,7 +354,7 @@
         if (t.firstChild) t.insertBefore(host, t.firstChild); else t.appendChild(host);
         if (ro) safeCall(() => { ro.disconnect(); ro.observe(t); });
         cachedW = t.clientWidth || cachedW || 1280; cachedH = t.clientHeight || cachedH || 720; cachedRect = null;
-        lastFastKey = '';
+        lastWorkerCfg = null;
         return true;
       }
       unmountHost();
@@ -381,7 +391,7 @@
       disposeGpu();
       if (host) safeCall(() => host.remove());
       restoreTargetPos(); setAuraSuppress(false);
-      host = cv = bCv = bCtx = targetEl = null; bShown = false; mode = 'none'; lastFastKey = '';
+      host = cv = bCv = bCtx = targetEl = null; bShown = false; mode = 'none'; lastWorkerCfg = null;
       burstAtMs = -99999; lastBurstActive = false;
     }
 
@@ -466,8 +476,10 @@
     }
     function updateState(force) {
       const n = nowMs(), c = readLiveCfg(true);
-      if (!host || mode === 'none' || shouldPause(c)) return pause();
+      if (!host || mode === 'none' || shouldPause(c, true)) return pause();
       drawFrame(n, c, force);
+      // A visible window can already be unfocused when the channel loads.
+      if (blurred) return stopLoop();
       if (clampNum(c.ambientGlowSpeed, 0, 2, 0.5) > 0 || n - burstAtMs < BURST_DUR_S * 1000) requestTick();
       else stopLoop();
     }
@@ -478,11 +490,13 @@
       return cachedRect;
     };
     const onPtrMove = (ev) => {
-      if (!targetEl || blurred || doc.hidden || isReduced(readLiveCfg())) return;
+      if (!targetEl || blurred || doc.hidden) return;
+      const c = readLiveCfg();
+      if (isReduced(c)) return;
       const r = readCachedRect();
       if (!r || r.width <= 0 || r.height <= 0) return;
       const ux = (ev.clientX - r.left) / r.width, uy = 1 - (ev.clientY - r.top) / r.height;
-      const near = uy >= 0 && uy <= resolveRiseH(cachedCfg) + 0.08 && ux >= 0 && ux <= 1;
+      const near = uy >= 0 && uy <= resolveRiseH(c) + 0.08 && ux >= 0 && ux <= 1;
       if (!near && ptrUv[0] < 0) return;
       ptrUv[0] = near ? ux : -2; ptrUv[1] = near ? uy : -2; ptrDirty = true;
       if (near) ptrActiveAt = nowMs();
@@ -530,8 +544,8 @@
     function sync(nextCfg) {
       if (destroyed) return { ok: false, status: 'destroyed' };
       if (nextCfg && typeof nextCfg === 'object') {
-        Object.assign(cfg, nextCfg);
-        for (const k of OVERRIDE_KEYS) if (Object.prototype.hasOwnProperty.call(nextCfg, k)) liveOverrides[k] = nextCfg[k];
+        for (const k of OVERRIDE_KEYS) if (Object.hasOwn(nextCfg, k)) { cfg[k] = nextCfg[k]; supplied.add(k); }
+        if (Object.hasOwn(nextCfg, 'ignoreReducedMotion')) cfg.ignoreReducedMotion = nextCfg.ignoreReducedMotion;
       }
       const c = readLiveCfg(true);
       if (isOffCfg(c)) { unmountHost(); return { ok: true, status: 'off' }; }

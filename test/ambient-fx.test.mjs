@@ -187,10 +187,23 @@ test('Ch33 ambientFx shader: single unified burst removed from GLSL, getComputed
   vm.runInNewContext(wSrc, wSb);
   wSb.onmessage({ data: { type: 'init', canvas: { addEventListener() {}, getContext: () => fakeGl } } });
   assert.equal(JSON.stringify(wMsgs), JSON.stringify([{ type: 'ready' }]), 'minified Worker init must emit ready with 0 ReferenceErrors');
+  const calls = [];
+  for (const fn of ['uniform1f', 'uniform2f', 'uniform3f', 'useProgram', 'bindTexture', 'drawArrays', 'drawArraysInstanced']) {
+    fakeGl[fn] = () => calls.push(fn);
+  }
   wSb.onmessage({ data: { type: 'state', t: 0.5, state: { cw: 640, fullCh: 360, riseH: 0.2, cs: 9, dens: 0.5, spd: 0.5, amb: 1, red: false, px: 0, py: 0, bx: 0.5, by: 0.5, br: 0.4, bb: 0.12, ba: 0.8, cols: [[0,0,0],[1,1,1],[1,1,1],[1,1,1]] } } });
   assert.ok(wMsgs.some((m) => m.type === 'painted'), 'minified Worker state draw must emit painted');
   wSb.onmessage({ data: { type: 'draw', t: 0.6, bx: 0.5, by: 0.5, br: 0.5, bb: 0.12, ba: 0.7 } });
   wSb.onmessage({ data: { type: 'draw', t: 0.7, bx: 0, by: 0, br: 0, bb: 0, ba: 0 } });
+  assert.equal(calls.filter(fn => fn === 'uniform3f').length, 4, 'palette uploads only on state change');
+  calls.length = 0;
+  wSb.onmessage({ data: { type: 'draw', t: 0.8 } });
+  assert.deepEqual(calls, ['uniform1f', 'drawArrays'], 'a calm frame updates only the clock');
+  calls.length = 0;
+  wSb.onmessage({ data: { type: 'draw', t: 0.9, px: 0.2, py: 0.3, ring: true, bx: 0.2, by: 0.3, br: 0.1, bb: 0.2, ba: 0.8 } });
+  assert.equal(calls.filter(fn => fn === 'uniform2f').length, 2, 'pointer and click center both update');
+  assert.equal(calls.filter(fn => fn === 'drawArraysInstanced').length, 1);
+  assert.equal(calls.includes('uniform3f'), false);
   const pal = sh.resolvePalette('ascii', 'follow', '#7c3aed', { documentElement: { style: { getPropertyValue: () => '' } } }, { getComputedStyle: () => ({ getPropertyValue: (k) => (k === '--ag-cs-accent' ? '#22d3ee' : '') }) });
   assert.equal(pal.length, 4);
 });
@@ -396,8 +409,9 @@ test('Ch33 ambientFx 12-locale dictionary completeness', () => {
   }
 });
 
-function ambientHarness(worker = false) {
+function ambientHarness(worker = false, focused = true) {
   const { doc, win, main } = makeFakeDoc();
+  doc.setFocused(focused);
   for (const name of ['shader', 'client']) {
     vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'vendor/ambient-fx/ambient-fx-' + name + '.js'), 'utf8'), win);
   }
@@ -519,4 +533,44 @@ test('Ch33 fallback releases a visible burst bitmap immediately on blur and does
   win.emit('focus');
   assert.equal(fx.getDebugState().running, false);
   fx.destroy();
+});
+
+test('Ch33 complete settings avoid polling diagnostics and keep follow color, density and pointer updates live', () => {
+  const { fx, win, messages, step, doc } = ambientHarness(true);
+  let probes = 0;
+  win.__agPrism = { getState() { probes++; return { cfg: {} }; } };
+  fx.sync({
+    ambientGlowStyle: 'ascii', ambientIntensity: '100', ambientGlowHeight: '0.3',
+    ambientGlowColor: 'follow', ambientGlowCustomHex: '#7c3aed', ambientGlowSpeed: '0.5',
+    ambientGlowDensity: '0.65', ambientGlowCellSize: '9', ambientGlowClickBurst: 'on',
+    motionLevel: 'standard', performanceMode: 'balanced',
+  });
+  const initial = probes;
+  messages.length = 0;
+  for (let i = 1; i <= 90; ++i) step(1000 + i * (1000 / 60));
+  assert.equal(probes, initial);
+  assert.equal(messages.filter(m => m.type === 'state').length, 1, 'resample the host accent once a second');
+  fx.sync({ ambientGlowDensity: '0.85', ambientGlowHeight: '0.6' });
+  assert.equal(messages.at(-1).state.dens, 0.85);
+  doc.emit('pointermove', { clientX: 600, clientY: 360 });
+  step(2520);
+  assert.ok(messages.at(-1).px >= 0);
+  fx.destroy();
+});
+
+test('Ch33 loaded in a background window shows one static frame and waits for focus before animating', () => {
+  for (const worker of [true, false]) {
+    const { fx, win, doc, step, calls } = ambientHarness(worker, false);
+    const first = fx.getDebugState();
+    assert.equal(first.drawCount, 1, 'the visible backdrop must not be blank');
+    assert.equal(first.running, false);
+    step(1500);
+    assert.equal(calls(), 0);
+    doc.setFocused(true);
+    win.emit('focus');
+    step(1600);
+    assert.equal(fx.getDebugState().running, true);
+    assert.ok(fx.getDebugState().drawCount > first.drawCount);
+    fx.destroy();
+  }
 });

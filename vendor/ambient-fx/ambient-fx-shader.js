@@ -305,31 +305,33 @@ function mkAtlas(){
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
 }
-function paint(t){
+// The Worker owns this GL context. Resizing changes the buffer, not the program or uniforms.
+function setState(s){
+  cur=s;
+  gl.uniform2f(pr.uRes,s.cw,s.fullCh);
+  gl.uniform1f(pr.uYScale,s.riseH);gl.uniform1f(pr.uRiseH,s.riseH);
+  var c=s.cols;
+  gl.uniform3f(pr.uC0,c[0][0],c[0][1],c[0][2]);gl.uniform3f(pr.uC1,c[1][0],c[1][1],c[1][2]);
+  gl.uniform3f(pr.uC2,c[2][0],c[2][1],c[2][2]);gl.uniform3f(pr.uC3,c[3][0],c[3][1],c[3][2]);
+  gl.uniform1f(pr.uReduced,s.red?1:0);
+  gl.uniform1f(pr.uCellSize,s.cs);gl.uniform1f(pr.uDensity,s.dens);
+  gl.uniform1f(pr.uIntensity,s.amb);gl.uniform1f(pr.uSpeed,s.spd);
+}
+function paint(t,m){
   if(dead||!gl||!pr||!cur||!cv||gl.isContextLost?.())return;
   var rh=cur.riseH||0.2,ch=Math.max(100,Math.round(cur.fullCh*rh));
+  if(m.px!==undefined)gl.uniform2f(pr.uPointer,m.px,m.py);
+  if(m.ba!==undefined){
+    cur.ring=m.ring;
+    gl.uniform2f(pr.uBurstOrigin,m.bx,m.by);
+    gl.uniform1f(pr.uBurstRad,m.br);gl.uniform1f(pr.uBurstBand,m.bb);gl.uniform1f(pr.uBurstAmp,m.ba);
+  }
   var height=cur.ring?cur.fullCh:ch,ys=cur.ring?1:rh;
   if(cv.width!==cur.cw)cv.width=cur.cw;
   if(cv.height!==height)cv.height=height;
   if(lastYs!==ys){lastYs=ys;self.postMessage({type:'crop',yScale:ys});}
-  gl.viewport(0,0,cur.cw,ch);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
-  gl.useProgram(pr.prog);
-  if(pr.uAtlas&&tex){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(pr.uAtlas,0);}
-  gl.uniform2f(pr.uRes,cur.cw,cur.fullCh);
-  if(pr.uYScale)gl.uniform1f(pr.uYScale,rh);if(pr.uRiseH)gl.uniform1f(pr.uRiseH,rh);
-  gl.uniform2f(pr.uPointer,cur.px,cur.py);
-  if(pr.uBurstOrigin)gl.uniform2f(pr.uBurstOrigin,cur.bx||0,cur.by||0);
-  if(pr.uBurstRad)gl.uniform1f(pr.uBurstRad,cur.br||0);
-  if(pr.uBurstBand)gl.uniform1f(pr.uBurstBand,cur.bb||0);
-  if(pr.uBurstAmp)gl.uniform1f(pr.uBurstAmp,cur.ba||0);
-  var c=cur.cols;
-  gl.uniform3f(pr.uC0,c[0][0],c[0][1],c[0][2]);gl.uniform3f(pr.uC1,c[1][0],c[1][1],c[1][2]);
-  gl.uniform3f(pr.uC2,c[2][0],c[2][1],c[2][2]);gl.uniform3f(pr.uC3,c[3][0],c[3][1],c[3][2]);
-  gl.uniform1f(pr.uTime,cur.red?0:t);gl.uniform1f(pr.uReduced,cur.red?1:0);
-  gl.uniform1f(pr.uCellSize,cur.cs);gl.uniform1f(pr.uDensity,cur.dens);
-  gl.uniform1f(pr.uIntensity,cur.amb);gl.uniform1f(pr.uSpeed,cur.spd);
-  gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
-  if(pr.aPos>=0){gl.enableVertexAttribArray(pr.aPos);gl.vertexAttribPointer(pr.aPos,2,gl.FLOAT,false,0,0);}
+  gl.viewport(0,0,cur.cw,ch);gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.uniform1f(pr.uTime,cur.red?0:t);
   gl.drawArrays(gl.TRIANGLES,0,6);
   if(cur.ring){
     var cols=Math.ceil(cur.cw/cur.cs);
@@ -349,13 +351,16 @@ self.onmessage=function(ev){
       if(!gl||gl.isContextLost?.())throw new Error('webgl2-null');
       pr=mkPr();vbo=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
       gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
-      mkAtlas();gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+      gl.useProgram(pr.prog);gl.clearColor(0,0,0,0);
+      if(pr.aPos>=0){gl.enableVertexAttribArray(pr.aPos);gl.vertexAttribPointer(pr.aPos,2,gl.FLOAT,false,0,0);}
+      gl.activeTexture(gl.TEXTURE0);mkAtlas();gl.uniform1i(pr.uAtlas,0);
+      gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
       self.postMessage({type:'ready'});
     }catch(er){drop();self.postMessage({type:'error',reason:String(er&&er.message||er||'init-err')});}
     return;
   }
-  if(m.type==='state'){cur=m.state;paint(m.t||0);return;}
-  if(m.type==='draw'){if(cur){if(m.px!==undefined){cur.px=m.px;cur.py=m.py;}if(m.ba!==undefined){cur.bx=m.bx;cur.by=m.by;cur.br=m.br;cur.bb=m.bb;cur.ba=m.ba;cur.ring=m.ring;}paint(m.t||0);}return;}
+  if(m.type==='state'){setState(m.state);paint(m.t||0,cur);return;}
+  if(m.type==='draw'){paint(m.t||0,m);return;}
   if(m.type==='clear'){if(gl&&cv&&!gl.isContextLost?.()){gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);}return;}
   if(m.type==='dispose'){dead=1;drop();try{self.close&&self.close();}catch{}}
 };`;

@@ -1,0 +1,220 @@
+{
+  "version": 1,
+  "recordedAt": "2026-12-31",
+  "commit": "8f368e0d534f0e068690457786ce8f6ff1d3b97a",
+  "note": "Known unresolved tests observed both before and after the review fixes. This is triage context, not a pass list or a gate allowlist. Fix entries and remove them here.",
+  "knownFailures": [
+    {
+      "name": "B10-6: host-selectors, style.css, and wallpaper optics register real Antigravity 2.38 composer-top Hook/approval/notification cards & .agy-scroll-bottom inset rainbow rim",
+      "reason": "Pre-existing legacy assertion in b10-6-cards-scroll-prism.test.mjs:12:1: 'style.css must remain <= 820 lines'"
+    },
+    {
+      "name": "inject expression mounts cleanly without model-button or telemetry conflict, and REMOVE_EXPRESSION restores DOM",
+      "reason": "Pre-existing legacy assertion in bundle.test.mjs:49:1: The expression evaluated to a falsy value:"
+    },
+    {
+      "name": "v3.6.1 auto-unfolds inner thinking & tool collapsibles idempotently and drives 4-state conversation horizon aura (< 690 KiB)",
+      "reason": "Pre-existing legacy assertion in bundle.test.mjs:1529:1: 'Expected .ag-cs-conv-aura-host mounted on conversation parent'"
+    },
+    {
+      "name": "v3.7 orchestrates 4-tier motionLevel, Hero A~E optical transitions, dual-track streaming 250ms unwrap, cryo-lens, and lossless host icons",
+      "reason": "Pre-existing legacy assertion in bundle.test.mjs:1913:1: Expected values to be strictly equal:"
+    },
+    {
+      "name": "Prism v1.0 regression guard: Thought Translator overlay (.ag-prism-thought-overlay & .ag-prism-thought-raw-toggle) suffers 0 child mutations, 0 normalize, and 0 flicker; lightPreset & 0fps idle aura sleep work cleanly",
+      "reason": "Pre-existing legacy assertion in bundle.test.mjs:2552:1: 'Expected .ag-cs-conv-aura-host mounted'"
+    },
+    {
+      "name": "v1.0.1 compiler safety fixes, unified shared string pool (< 690 KiB CI budget), warm cache < 35ms, and 6-module microkernel + Omni second channel",
+      "reason": "Pre-existing legacy assertion in bundle.test.mjs:3066:1: 'Missing home-ripple-host.js in RUNTIME_PARTS'"
+    },
+    {
+      "name": "1. All 32 CHANNEL_REGISTRY channels (+ periodicStub & mascotBondCore) extract exact codeHash without sha256 fallback and match runtime probe",
+      "reason": "Pre-existing legacy assertion in channel-hash-sync-parity.test.mjs:244:1: Expected all 33 registered channels"
+    },
+    {
+      "name": "2. Healthy window with all 6+ formerly mismatched channels reports 0 hashMismatch and increments healthyStreak for 25s backoff",
+      "reason": "Pre-existing legacy assertion in channel-hash-sync-parity.test.mjs:346:1: First healthy pass must increment healthyStreak to 2"
+    },
+    {
+      "name": "1. Off-state is strictly three-zero and Ch25 registers in CHANNEL_REGISTRY",
+      "reason": "Pre-existing legacy assertion in composer-drafts.test.mjs:76:1: Expected values to be strictly equal:"
+    },
+    {
+      "name": "A1/A2/A3/A4/A5/A6 + B1/B2/B3 context-guard hardening regressions",
+      "reason": "Pre-existing legacy assertion in context-guard-native-flow.test.mjs:454:1: 'missing /compact hint in en'"
+    },
+    {
+      "name": "Wave P3-B: overview-panel frosted-glass GPU layer decoupling & Top expensive selector pruning (0 :has, 0 steps, 100% ASCII)",
+      "reason": "Pre-existing legacy assertion in css-compositor-zero-has.test.mjs:634:1: 'light running overview shell glow must paint onto decoupled ::before layer'"
+    },
+    {
+      "name": "Phase 4D: all 16 channel builders wrap execution in structured try/catch error boundaries without throwing into host",
+      "reason": "Pre-existing legacy assertion in daemon-fsm-and-coordinator.test.mjs:814:1: 'Channel rippleAura must build non-empty expression'"
+    },
+    {
+      "name": "1. Permanent schema parity gate: 100% of non-meta/non-alias schema.cjs keys bind in Prism Dock and Ch9 stays lightweight bridge",
+      "reason": "Pre-existing legacy assertion in dock-legacy-parity.test.mjs:165:1: Schema keys missing from Prism Dock tab renderers: convRipple"
+    },
+    {
+      "name": "License & attribution invariants remain intact in README.md and docs/README.zh-CN.md",
+      "reason": "Pre-existing legacy assertion in docs-disclaimer.test.mjs:33:1: 'README.md must retain \"CONTRIBUTING.md\"'"
+    },
+    {
+      "name": "5-dimension disclaimers are fully covered in README.md, docs/README.zh-CN.md, and summarized in README.en.md",
+      "reason": "Pre-existing legacy assertion in docs-disclaimer.test.mjs:52:1: The input did not match the regular expression /#disclaimer--safety-boundaries/. Input:"
+    },
+    {
+      "name": "style.css & migrated channels (Ch1/Ch5/Ch9/Ch12) maintain reduced budgets & rule integrity",
+      "reason": "Pre-existing legacy assertion in host-perf-accelerator.test.mjs:450:1: 'Migrated style.css (208734 B) should be < 204,509 B'"
+    },
+    {
+      "name": "1) style.css light-mode surface craft upgrades crystal & alabaster readability with 0 dark-mode leak",
+      "reason": "Pre-existing legacy assertion in light-mode-surface-craft.test.mjs:17:1: 'light inline code rule must use inset box-shadow instead of layout-shifting border/padding'"
+    },
+    {
+      "name": "macOS .app builds cleanly as universal binary and executes full install, CDP injection, setting sync, upgrade, and uninstall lifecycle",
+      "reason": "Local macOS universal build failed in swiftc; Intel/x86_64 compatibility toolchain is unavailable on this host"
+    },
+    {
+      "name": "smooth-caret bumpMetricsEpoch invalidates emptyCaretProbeCache and prism-rim-canvas honors accentTone, ambient=0, subtle/off motion, orphan cleanup, and invalidateMetrics",
+      "reason": "Pre-existing legacy assertion in motion-engine.test.mjs:768:1: motion=subtle must not run 300Hz rim pointer loop"
+    },
+    {
+      "name": "Ch1 dual-script newDoc skips 436KB Core resend on config changes while delivering latest bootCfg on reload, and resends Core on code change/new entry/reconnect",
+      "reason": "Pre-existing legacy assertion in perf-10wh-startup-broadcast-pipeline.test.mjs:160:1: The expression evaluated to a falsy value:"
+    },
+    {
+      "name": "8-window broadcast with 2 failing/half-open windows isolates faults via Promise.allSettled, skips 436KB Core resend, and reconnects cleanly",
+      "reason": "Pre-existing legacy assertion in perf-10wh-startup-broadcast-pipeline.test.mjs:393:1: reconnected entry must resend Ch1 Core"
+    },
+    {
+      "name": "1. All 5 tight channels gain massive lossless headroom across 12 locales x 2 themes and parse cleanly in V8",
+      "reason": "Pre-existing legacy assertion in perf-10wh-w2-channel-lazy-headroom.test.mjs:68:1: 'prismDock worst (borealis/ja-JP) headroom 8745 B must be >= 18000 B (was 91 B)'"
+    },
+    {
+      "name": "1. Issue \\#107: style.css strips dark/light sharp box border/outline/box-shadow on [data-testid=\"agent-input-box\"] and \\#antigravity.agentSidePanelInputBox",
+      "reason": "Pre-existing legacy assertion in r2-css-and-issue107.test.mjs:128:1: 'Outer [data-testid=\"agent-input-box\"] and its focus states must clear sharp border/outline/box-shadow'"
+    },
+    {
+      "name": "3) home-ripple-host: caches isCB() within 250ms, passes isConvRunning(true), caps conv DPR<=1.25 & cadence>=16ms while keeping home crisp, and preserves noRen()",
+      "reason": "Pre-existing legacy assertion in runtime-bus-and-reflow-guards.test.mjs:648:1: 'Should mount in conv mode'"
+    },
+    {
+      "name": "Issue \\#78 + PR \\#77: sidebar-client matches data-ag-cs-theme=light, body.theme-light, alabaster lightPreset & offloads heavy GPU blur",
+      "reason": "Pre-existing legacy assertion in sidebar-studio.test.mjs:3973:1: 'focus-within must use theme-aware --ag-sb-focus-shadow'"
+    },
+    {
+      "name": "v1.0.7-beta.2 Task 1 (PR \\#20): .ag-cs-nav-outline-trigger positioning and z-index stay in top safe zone without occluding turn dots or popover",
+      "reason": "Pre-existing legacy assertion in v107-beta2-ui.test.mjs:40:1: 'trigger must anchor cleanly at top:10px left:4px'"
+    },
+    {
+      "name": "任务 2 & 3: 四端 --purge-data 补齐 obsidian-prism-wallpaper.json（普通卸载保留）且 README 补齐 AI 代装与思考翻译自检章节",
+      "reason": "Pre-existing legacy assertion in v107-beta3-update-resilience.test.mjs:812:1: The expression evaluated to a falsy value:"
+    },
+    {
+      "name": "v107 A2-8: single-pass PrismDaemon.rebuildBundle cold hit parses .bundle-cache.json once across all 8 sub-channels and detects same-length same-mtime disk tampering",
+      "reason": "Pre-existing legacy assertion in v107-bundle-cache.test.mjs:520:1: Expected values to be strictly equal:"
+    },
+    {
+      "name": "\\#6 Dock About update-status sends { version, channel } & \\#8a Dock Workspace/AI/Appearance disable parent-child pairs properly",
+      "reason": "Pre-existing legacy assertion in v107-settings-and-fullscreen.test.mjs:648:1: The expression evaluated to a falsy value:"
+    },
+    {
+      "name": "Wave3 P1-6b & P2-7a: Channel 2~5 share .bundle-cache.json, detect same-length/same-mtime edits, fail-open on tampering, and defer warm-base-hit SHA-256",
+      "reason": "Pre-existing legacy assertion in v107-wave3-daemon-perf.test.mjs:261:1: Expected values to be strictly deep-equal:"
+    },
+    {
+      "name": "Issue \\#63 home-ripple-host conv mode: single WebGL2 canvas on main shell, skips glowCanvas, spans Split View, survives conv swap & resize, switches cleanly with home",
+      "reason": "Pre-existing legacy assertion in v108-conv-ripple.test.mjs:640:1: 'conv ripple mount must exist'"
+    },
+    {
+      "name": "Issue \\#63 conv pointer filtering, streaming 0fps guard, 1200ms idle sleep, and wallpaper/Browser Hole/pp-open/blur avoidance",
+      "reason": "Pre-existing legacy assertion in v108-conv-ripple.test.mjs:805:1: \"Cannot read properties of null (reading 'mode')\""
+    },
+    {
+      "name": "Issue \\#63 ui-runtime integration: 4-tier convRipple (off/subtle/medium/full), legacy bool compat, hot-switch, and destroy() cleanup",
+      "reason": "Pre-existing legacy assertion in v108-conv-ripple.test.mjs:957:1: Expected values to be strictly equal:"
+    },
+    {
+      "name": "Issue \\#64 convRipple protection: async webglcontextlost self-heals on conv canvas and hides dead canvas on total failure (0 white box)",
+      "reason": "Pre-existing legacy assertion in v108-conv-ripple.test.mjs:1060:1: \"Cannot read properties of null (reading 'mode')\""
+    },
+    {
+      "name": "v2.35.0: style.css handles locked model/permissions triggers with zero :has() and within 549,500 B Ch1 budget, and host-enhancer ignores locked permissions click",
+      "reason": "Pre-existing legacy assertion in v235-effort-and-locked-selectors.test.mjs:498:1: 'light theme permissions-selector-trigger hover rule must exclude disabled/locked states'"
+    },
+    {
+      "name": "Obsidian Prism brand compliance, GPL-3.0 LICENSE, NOTICE, CITATION.cff, THIRD_PARTY_NOTICES.md, plugin.json, and sidecar.json contract",
+      "reason": "Pre-existing legacy assertion in vendor-coexist.test.mjs:245:1: The expression evaluated to a falsy value:"
+    },
+    {
+      "name": "PrismDaemon HS-1 & SEC-2: 68 rapid-fire setting updates, multi-window cross-sync & reload epoch reset suffer 0 rebound & 0 script leaks; child iframe bindings are rejected & stop() disposes lazy services",
+      "reason": "Pre-existing legacy assertion in vendor-coexist.test.mjs:1180:1: 'HS-1: Single-flight coalescing should collapse 68 rapid clicks across 2 windows × 15+ dynamic channels (got 42)'"
+    },
+    {
+      "name": "1B (\\#391): dock-human-errors 11 locales + dock-bridges EM + wgc-runner missingDependency + steam-selection never fakes preview.gif success + we-scene-env explicit flags",
+      "reason": "Pre-existing legacy assertion in wallpaper-batch2-1a-1b-1c.test.mjs:238:1: Expected values to be strictly equal:"
+    },
+    {
+      "name": "runtime-curator & optics-css-stages: broadcastCuratorSync 仅发 readonlyTelemetry 且 STAGE_CSS_RULES 含 --ag-wp-glass-* 与 100% ASCII",
+      "reason": "Pre-existing legacy assertion in wallpaper-curator.test.mjs:2207:1: STAGE_CSS_RULES must reference --ag-wp-glass-input-a"
+    },
+    {
+      "name": "selectSteamItem switchEpoch monotonic guard rejects superseded switch",
+      "reason": "Pre-existing legacy assertion in wallpaper-lifecycle-audio.test.mjs:325:1: Expected values to be strictly equal:"
+    },
+    {
+      "name": "8. Phase C: dock-specimen CSS var wiring, dock-swiss host polarity pass-through, fold retention, search auto-unfold & cD() cleanup",
+      "reason": "Pre-existing legacy assertion in wallpaper-veil-and-dock-polish.test.mjs:689:1: appearance-optics must be open by default"
+    },
+    {
+      "name": "Prism Dock RPC: dlc-install / we-scene-props-open / dlc-uninstall 全链路与回退 obsidian-caustics",
+      "reason": "Pre-existing legacy assertion in wallpaper-we-scene-dlc.test.mjs:56:1: Expected values to be strictly equal:"
+    },
+    {
+      "name": "Wave L \\#2/\\#3/\\#4/\\#5 (后端): 跨切换记忆、enabled 复开/主题切换/重启自愈 reconcileActiveLiveScene、switchSeq/reusedBridge 透传及 sync-we/reset",
+      "reason": "Pre-existing legacy assertion in wallpaper-we-scene-dlc.test.mjs:870:1: Expected values to be strictly equal:"
+    },
+    {
+      "name": "Codex P1/P2 回归：白名单路由 sync-we/reset、reconcile 并发目标合并及 dock-we-props 并发编辑保留 dirty",
+      "reason": "Pre-existing legacy assertion in wallpaper-we-scene-dlc.test.mjs:1113:1: Expected values to be strictly equal:"
+    },
+    {
+      "name": "Wave L P0/P2 回归：200 项多属性场景仅下发最小差异键（含 native 还原默认值），且 dock-we-props 采用两行独立不裁切表头",
+      "reason": "Pre-existing legacy assertion in wallpaper-we-scene-dlc.test.mjs:1192:1: Expected values to be strictly equal:"
+    },
+    {
+      "name": "P1-1 & P1-2: savePatch/clearMedia/pickMedia cancel pending we-scene-render, pre-stop covers starting/baking, and light-host routes single-slot dark",
+      "reason": "Pre-existing legacy assertion in wallpaper-we-scene-dlc.test.mjs:1877:1: 'Promise resolution is still pending but the event loop has already resolved'"
+    },
+    {
+      "name": "dock-we-props: 脏属性 flushSave 返回 config_write_failed 时中止切实时/生成且不发下游请求",
+      "reason": "Pre-existing legacy assertion in wallpaper-we-scene-dlc.test.mjs:2022:1: 'Promise resolution is still pending but the event loop has already resolved'"
+    },
+    {
+      "name": "dock-dlc-errors dlc_untrusted_engine_binary distinguishes outdated plugin vs unofficial ZIP across all 11 locales with 0 non-CJK leaks",
+      "reason": "Pre-existing legacy assertion in wallpaper-we-scene-dlc.test.mjs:2123:1: 'Promise resolution is still pending but the event loop has already resolved'"
+    },
+    {
+      "name": "Ed25519-signed wallpaper-scene-engine offline ZIP passes importOfflineZip & verifyTrustedBridgeExeTransport and rejects tampering",
+      "reason": "Pre-existing legacy assertion in wallpaper-we-scene-dlc.test.mjs:2145:1: 'Promise resolution is still pending but the event loop has already resolved'"
+    },
+    {
+      "name": "dlc_loopback_blocked guides Watt Toolkit / Steam++ hosts fix and offline ZIP across 11 locales, safeTrustedFetch, installRemotePack and withDockHumanError",
+      "reason": "Pre-existing legacy assertion in wallpaper-we-scene-dlc.test.mjs:2191:1: 'Promise resolution is still pending but the event loop has already resolved'"
+    },
+    {
+      "name": "WallpaperService + PrismDock RPC: select-steam live-wgc、不落盘 token、切离清理与 we-scene-switch-mode 双向切换",
+      "reason": "Pre-existing legacy assertion in wallpaper-wgc-runner.test.mjs:428:1: Expected values to be strictly equal:"
+    },
+    {
+      "name": "live-wgc 启动仅下发偏离默认值的增量覆盖属性，we-scene-props-set 自动提取增量键",
+      "reason": "Pre-existing legacy assertion in wallpaper-wgc-runner.test.mjs:608:1: Expected values to be strictly equal:"
+    },
+    {
+      "name": "Task B4: pre-await epoch lock in we-scene-render & we-scene-switch-mode aborts stale ops and cleans bridge",
+      "reason": "Pre-existing legacy assertion in wallpaper-wgc-runner.test.mjs:1762:1: Expected values to be strictly equal:"
+    }
+  ]
+}

@@ -4,6 +4,7 @@
 >
 > - 架构宪法：[`.github/ARCHITECTURE.md`](./.github/ARCHITECTURE.md) ｜ 架构决策卡（ADR）：[`docs/adr/README.md`](./docs/adr/README.md) ｜ 路线图：[`docs/ROADMAP.md`](./docs/ROADMAP.md)
 > - 改动宿主样式/主题/工具栏/光边前先读：[`docs/host-compat/gotchas.md`](./docs/host-compat/gotchas.md) ｜ 代码审查判断标准：[`docs/CODING_STANDARDS.md`](./docs/CODING_STANDARDS.md)
+> - 改动或实测微光、毛玻璃、GPU/滚动性能时读 [`docs/PERFORMANCE.md`](./docs/PERFORMANCE.md)，并使用其中的互斥测量入口。
 
 ---
 

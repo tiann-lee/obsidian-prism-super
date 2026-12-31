@@ -1507,7 +1507,19 @@ test('red-team #229 [P0-3]: PRISM_WALLPAPER_CONFIG_PATH boundary enforcement, nl
   const prevEnv = process.env.PRISM_WALLPAPER_CONFIG_PATH;
   try {
     // 1) Disallowed PRISM_WALLPAPER_CONFIG_PATH values must safely fall back to defaultPath
-    const externalDir = path.join(os.homedir(), 'Documents');
+    const allowedRoots = [os.tmpdir(), path.join(os.homedir(), '.gemini')];
+    const isInside = (parent, candidate) => {
+      const rel = path.relative(path.resolve(parent), path.resolve(candidate));
+      return rel === '' || (rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel));
+    };
+    const volumeRoot = path.parse(os.homedir()).root;
+    const externalDir = [
+      path.join(volumeRoot, 'prism-external-boundary'),
+      path.join(volumeRoot, 'var', 'prism-external-boundary'),
+      path.join(volumeRoot, 'opt', 'prism-external-boundary'),
+    ].find((candidate) => allowedRoots.every((root) => !isInside(root, candidate)));
+    assert.ok(externalDir, 'test needs a path outside both HOME/.gemini and the system temporary directory');
+    assert.ok(allowedRoots.every((root) => !isInside(root, externalDir)), 'external fixture must stay outside every allowed root');
     const symEscapeDir = path.join(tmpDir, 'sym-escape');
     const outsideTargetDir = path.join(tmpDir, 'real-target');
     fs.mkdirSync(outsideTargetDir, { recursive: true });

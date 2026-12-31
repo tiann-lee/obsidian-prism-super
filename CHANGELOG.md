@@ -5,6 +5,26 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 本项目遵循语义化版本（SemVer）规范，记录各正式版本的新增功能、架构变更、安全加固与缺陷修复。
 
+## [1.1.7-beta.3-superman.4] - 2026-12-31
+
+### English Summary
+- **Extract `Ch34 rippleAura` from `Ch1` (Cold-Start & Budget Relief)**:
+  - Moved `src/runtime/ripple-worker.js`, `ripple-core.js`, `conv-aura.js`, and `home-ripple-host.js` into the new on-demand `Ch34 rippleAura` channel (`119,014 B / 147,456 B`), keeping steady-state visuals intact while dropping `Ch1` from `444,668 B` down to **`335,897 B`** (releasing **~106.2 KB** of headroom under the `450,000 B` cap).
+  - Converted `rippleCtl` and `convAuraCtl` in `ui-runtime.js` to lazy `mkDel` / `resolveManagedCtl` delegates with `__agPrismSyncRippleAura` sync/teardown hooks, full global cleanup in `src/channels/teardown.cjs`, and `st.rc` reference clearing in `dispCtl`.
+  - Added external-theme gating (`themeId !== 'classic'` compiles to strict `0 B`), registered `Ch34` in `docs/ROADMAP.md`, and updated `bundle-budget.test.mjs` and `performance-fitness.test.mjs`.
+- **Remove Conversation Ripple (`convRipple`) UI & Runtime**:
+  - Removed the `convRipple` control, search index entry, and `focus`/`eco` preset keys from `vendor/prism-dock/dock-tab-appearance.js`.
+  - Hard-disabled conversation-area ripple target mounting in `home-ripple-host.js` and locked `ui-runtime.js` to `isConvAllowed: () => false` / `getConvLevel: () => 'off'` while keeping home ripple, home glow, and conversation aura intact.
+
+### 中文更新摘要
+- **抽离 `Ch34 rippleAura` 按需通道（首屏减负与彻底治本）**：
+  - 将 `src/runtime/ripple-worker.js`、`ripple-core.js`、`conv-aura.js` 与 `home-ripple-host.js` 从 `Ch1` 抽离为独立按需通道 `Ch34 rippleAura`（`119,014 B / 147,456 B`），稳态视觉零降级，**`Ch1` 体积从 `444,668 B` 降至 `335,897 B`**（腾出约 **106.2 KB** 余量，远低于 `450,000 B` 上限）。
+  - `ui-runtime.js` 中的 `rippleCtl` / `convAuraCtl` 改造为复用既有 `mkDel` / `resolveManagedCtl` 晚绑定代理，新增 `__agPrismSyncRippleAura` 同步/回收钩子，并在 `src/channels/teardown.cjs` 补齐全局清理与 `dispCtl` 的 `st.rc` 引用释放。
+  - 补齐外置主题守卫（非 `classic` 主题态严格 `0 B`），在 `docs/ROADMAP.md` 正式登记 `Ch34`，并同步更新 `bundle-budget.test.mjs` 与 `performance-fitness.test.mjs`。
+- **移除对话区波纹（`convRipple`）设置与挂载逻辑**：
+  - 从 `vendor/prism-dock/dock-tab-appearance.js` 移除「对话区波纹」控件、搜索词条及 `focus`/`eco` 预设键。
+  - 在 `home-ripple-host.js` 移除对话区波纹目标挂载分支并在 `ui-runtime.js` 硬锁关闭，同时完整保留首页水波纹、首页光晕与对话光晕。
+
 ## [1.1.7-beta.3-superman.3] - 2026-12-30
 
 ### English Summary

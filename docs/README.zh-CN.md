@@ -12,7 +12,7 @@
 
 <p>
   <a href="https://github.com/tiann-lee/obsidian-prism-super/releases"><img src="https://img.shields.io/github/v/release/tiann-lee/obsidian-prism-super?include_prereleases&style=flat-square&color=3186ff&label=Release" alt="Latest Release" /></a>
-  <img src="https://img.shields.io/badge/Version-1.1.7--beta.3--superman.3-0f172a?style=flat-square" alt="Version 1.1.7-beta.3-superman.3" />
+  <img src="https://img.shields.io/badge/Version-1.1.7--beta.3--superman.4-0f172a?style=flat-square" alt="Version 1.1.7-beta.3-superman.4" />
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20Universal%20%7C%20Linux-1e293b?style=flat-square" alt="Platform" />
   <a href="../LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-2563eb?style=flat-square" alt="License: GPL-3.0" /></a>
   <a href="../NOTICE"><img src="https://img.shields.io/badge/Attribution-Required%20(NOTICE)-8b5cf6?style=flat-square" alt="Attribution Required" /></a>
@@ -21,7 +21,7 @@
 > [!NOTE]
 > 本仓库是基于 [**RMvdesi/obsidian-prism**](https://github.com/RMvdesi/obsidian-prism)（已同步至 `v1.1.7-beta.3`）的中文特调分支（**GPL-3.0**）。**原版功能介绍已省略**，本页只展示特调版新增、精修与优化了什么；如需查看原版完整功能文档，请直接前往 [原版仓库](https://github.com/RMvdesi/obsidian-prism)。
 
-<img src="../assets/screenshots/cyberpunk/cyberpunk-ascii-glow.webp" width="100%" alt="Obsidian Prism v1.1.7-beta.3-superman.3 界面演示" />
+<img src="../assets/screenshots/cyberpunk/cyberpunk-ascii-glow.webp" width="100%" alt="Obsidian Prism v1.1.7-beta.3-superman.4 界面演示" />
 
 <sub>实机动图（赛博朋克主题）：**`Ch33` 渐变 ASCII 微光 + 双波点击扩散冲击波** + 胶囊输入框 + 霓虹黄流光光边沿上边缘丝滑跟随（下边零串亮）。</sub>
 
@@ -59,12 +59,12 @@
 
 ## 完整 UI 细节清单与安装说明
 
-基于 **Obsidian Prism (`v1.1.7-beta.3-superman.3`)** 的完整 UI 细节打磨清单、技术改动总表与快速安装说明，请直接阅读主首页 [`README.md`](../README.md)。
+基于 **Obsidian Prism (`v1.1.7-beta.3-superman.4`)** 的完整 UI 细节打磨清单、技术改动总表与快速安装说明，请直接阅读主首页 [`README.md`](../README.md)。
 
 - 完整变更日志：[`CHANGELOG.md`](../CHANGELOG.md)
 - 开源协议与归属：[`LICENSE`](../LICENSE) · [`NOTICE`](../NOTICE) · [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)
 - 上游与设计来源：[`RMvdesi/obsidian-prism`](https://github.com/RMvdesi/obsidian-prism)（GPL-3.0-only） · [`RMvdesi/prism-periodic-console`](https://github.com/RMvdesi/prism-periodic-console)（GPL-3.0）
-- 插件清单：`obsidian-prism@1.1.7-beta.3-superman.3`
+- 插件清单：`obsidian-prism@1.1.7-beta.3-superman.4`
 
 <details>
 <summary>引用元数据（BibTeX）</summary>
@@ -74,7 +74,7 @@
   author       = {RMvdesi},
   title        = {{Obsidian Prism: Modular Optical UI, Workbench Enhancements, Omni File Viewer, Quota Telemetry & Thought Translator for Antigravity}},
   year         = {2026},
-  version      = {1.1.7-beta.3-superman.3},
+  version      = {1.1.7-beta.3-superman.4},
   license      = {GPL-3.0-only},
   url          = {https://github.com/RMvdesi/obsidian-prism}
 }

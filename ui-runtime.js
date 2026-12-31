@@ -726,7 +726,15 @@ if (tearDownOnly || destroyed) { disposeActiveRipple(); disposeActiveConvAura();
 safe(() => { rippleCtl.sync?.(); convAuraCtl.sync?.(); rippleCtl.refreshTheme?.(); convAuraCtl.refreshTheme?.(); invRim(); });
 };
 W.__agPrismSyncRippleAura = syncRippleAura;
-const getThemeKey = () => `${getEffPal()}|${getLightPreset()}|${isDarkTheme() ? 'd' : 'l'}|${thOv()}|${getAccentTone()}|${cfg.hostAccent || 'off'}|${cfg[K_AI] || '100'}|${cfg.ambientGlowStyle || 'ascii'}|${cfg.darkAura}|${cfg.darkAuraStyle}|${getCornerStyle()}|${cfg.composerRadius || 'default'}|${getPrismRimMode()}|${cfg.homeGlowColor || 'follow'}|${cfg.convTextColor || 'on'}`;
+// During a delayed or unsupported native switch, avoid combining opposite
+// foreground / canvas polarities. Never write this temporary choice to cfg.
+const needsThemeContrast = () => {
+const target = thOv();
+if (target === 'auto' || getEffPal() === 'host' || isExtTheme()) return false;
+const native = safe(() => cachedStore?.getState?.()?.colorTheme?.type);
+return (native === 'light' || native === 'dark') && native !== target;
+};
+const getThemeKey = () => `${getEffPal()}|${getLightPreset()}|${isDarkTheme() ? 'd' : 'l'}|${thOv()}|${getAccentTone()}|${cfg.hostAccent || 'off'}|${cfg[K_AI] || '100'}|${cfg.ambientGlowStyle || 'ascii'}|${cfg.darkAura}|${cfg.darkAuraStyle}|${getCornerStyle()}|${cfg.composerRadius || 'default'}|${getPrismRimMode()}|${cfg.homeGlowColor || 'follow'}|${cfg.convTextColor || 'on'}|${+needsThemeContrast()}`;
 const CS_BASE_S = 'style|theme|theme-override|palette|light-preset|motion|perf-mode|target-fps|telemetry|telemetry-quota|effort-slider|effort-memory|thought-translate|accent|host-accent|corners|composer-radius|scroll-bottom|code-font|ligatures|ambient|dark-aura|dark-aura-style|home|home-usage|home-glow-color|composer|prism-rim|spinner-tone|tb-icon-blend|conv-text-color|logo-ink|sidebar|sidebar-compact|sb-fold|lang|telemetry-metrics|telemetry-speed-card|telemetry-card-order|telemetry-vial-mode|telemetry-vial';
 const CS_BASE_K = spB(CS_BASE_S);
 let lastRootSig = '', lastExtTheme = false;
@@ -735,7 +743,8 @@ function applyRootAttrs(forceAbsorbed) {
 const html = de(); if (!html) return;
 const lang = getLang(), natL = readNatI18n(), mLv = getMotLvl(), pm = effPm(), themeOv = thOv(), thStr = isDarkTheme() ? 'dark' : 'light';
 const tel = getTelemetryMode(), cn = getCornerStyle(), cRad = cfg.composerRadius || 'default', cf = cfg.codeFont || 'default', lig = isOn(cfg.codeLigatures) ? '1' : '0', igRm = !!cfg.ignoreReducedMotion, tvOn = getThoughtTranslateMode() !== 'off', tv = tvOf(), scOn = isCaretOn(), om = onOffMode('omniModule'), lt = ltOf(), vm = vmOf();
-const tc = telCfg(), csV = ['1', thStr, themeOv, getEffPal(), getLightPreset(), mLv, pm, getTargetFps(), tel, tc[0], aoMode('effortSliderModule'), onOffMode('effortMemory'), getThoughtTranslateMode(), getAccentTone(), toOnOff(isOn(cfg.hostAccent)), cn, cRad, cfg.scrollBottomMotion, cf, lig, String(getAmbientFloat()), cfg.darkAura, cfg.darkAuraStyle, cfg[K_HL], toOnOff(cfg.homeUsagePanel !== false), cfg.homeGlowColor || 'follow', cfg.composer, getPrismRimMode(), cfg.spinnerTone === 'camp' ? 'camp' : 'classic', toOnOff(cfg.titlebarIconBlend !== false), toOnOff(!isOff(cfg.convTextColor)), cfg.logoInk === 'foreground' ? 'foreground' : 'accent', cfg.sidebar, toOnOff(cfg.sidebarCompact), cfg.sidebarNavFold, lang, tc[1], tc[2], tc[3], vm, vm];
+const contrastFallback = needsThemeContrast();
+const tc = telCfg(), csV = ['1', thStr, themeOv, getEffPal(), getLightPreset(), mLv, pm, getTargetFps(), tel, tc[0], aoMode('effortSliderModule'), onOffMode('effortMemory'), getThoughtTranslateMode(), getAccentTone(), toOnOff(!contrastFallback && isOn(cfg.hostAccent)), cn, cRad, cfg.scrollBottomMotion, cf, lig, String(getAmbientFloat()), cfg.darkAura, cfg.darkAuraStyle, cfg[K_HL], toOnOff(cfg.homeUsagePanel !== false), cfg.homeGlowColor || 'follow', cfg.composer, getPrismRimMode(), cfg.spinnerTone === 'camp' ? 'camp' : 'classic', toOnOff(cfg.titlebarIconBlend !== false), toOnOff(contrastFallback || !isOff(cfg.convTextColor)), cfg.logoInk === 'foreground' ? 'foreground' : 'accent', cfg.sidebar, toOnOff(cfg.sidebarCompact), cfg.sidebarNavFold, lang, tc[1], tc[2], tc[3], vm, vm];
 const mtKey = [lang, cfg.chatFont, cfg.chatFontCustom, cfg.chatFontWeight, cfg.uiFontSize, cfg.uiFont, cfg.uiFontCustom, cf, cfg.codeFontCustom, lig, cn, cRad, +isCompOn(), pm].join('|');
 const rootSig = [csV, mtKey, natL, om, lt, cfg.sidebarStudio, +igRm, +isBatterySavingActive(), +tvOn, tv, +scOn, +isExtTheme(), +(cfg[K_SRST] !== false), +ha(html, BLUR_ATTR), +ha(html, 'data-ag-pp-open'), +!!D.hidden, cfg.customCss || '', cfg.ambientGlowStyle !== 'aura' ? 1 : 0].join('|');
 if (!forceAbsorbed && rootSig === lastRootSig && ga(html, 'data-ag-cs-style') === '1') { syncAbsorbedModules(false); return; }
@@ -1710,7 +1719,7 @@ qsD(S_HM) && isStudioHome() && refUsage();
 if (D.hidden) return void (pendHidS = true);
 if (st) {
 const cs = st.conversation?.convoState, cid = cidOfCs(cs), sum = sumOf(st, cid);
-const sk = [location.pathname || '', cs?.type || '', cid, sum.status ?? '', +!!sum.notFullyIdle, +!!sum.hasError, +!!sum.hasRunningSubagents, st.userStatus?.name || ''].join('|');
+const sk = [location.pathname || '', cs?.type || '', cid, sum.status ?? '', +!!sum.notFullyIdle, +!!sum.hasError, +!!sum.hasRunningSubagents, st.userStatus?.name || '', st.colorTheme?.type].join('|');
 if (sk === lastStoreSnapKey) return;
 lastStoreSnapKey = sk;
 }

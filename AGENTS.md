@@ -32,3 +32,19 @@
 5. **⑤ 防性能与功能劣化（四态真交付）**：明确区分 ① 进仓门禁全绿 ② 0-DIFF 实机热同步 ③ `installer/` C#/Swift 改动后重编替换实机二进制 ④ 实机 CDP（`brokenCritical=0`、帧率 `HEALTHY`）与双图验收（浮层改宽查至最外层可视外壳 `0px` 穿框，核对全屏 + 外扩 60px 特写双图；保持默认档 GPU 流畅动画与毛玻璃不降级）。`test/gates/*` 阈值与白名单调整须先经维护者专项批准并补写 ADR。
 
 - 贡献指南：[`.github/CONTRIBUTING.md`](./.github/CONTRIBUTING.md) ｜ 安全边界：[`.github/SECURITY.md`](./.github/SECURITY.md)
+
+---
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live outside the repo as local Markdown files under `~/.codex/plans/obsidian-prism/.scratch/<feature>/` (never commit private plans into the repo). See [`docs/agents/issue-tracker.md`](./docs/agents/issue-tracker.md).
+
+### Triage labels
+
+Default five canonical triage roles (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`), stored in each issue file's `Status:` line. See [`docs/agents/triage-labels.md`](./docs/agents/triage-labels.md).
+
+### Domain docs
+
+Single-context domain docs: domain glossary at `docs/GLOSSARY.md` (repo root allowlist keeps `GLOSSARY.md` in `docs/`), ADRs in `docs/adr/`. See [`docs/agents/domain.md`](./docs/agents/domain.md).

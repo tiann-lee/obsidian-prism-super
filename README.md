@@ -12,7 +12,7 @@
 
 <p>
   <a href="https://github.com/tiann-lee/obsidian-prism-super/releases"><img src="https://img.shields.io/github/v/release/tiann-lee/obsidian-prism-super?include_prereleases&style=flat-square&color=3186ff&label=Release" alt="Latest Release" /></a>
-  <img src="https://img.shields.io/badge/Version-1.1.7--beta.3--superman.4-0f172a?style=flat-square" alt="Version 1.1.7-beta.3-superman.4" />
+  <img src="https://img.shields.io/badge/Version-1.1.7--beta.3--superman.5-0f172a?style=flat-square" alt="Version 1.1.7-beta.3-superman.5" />
   <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20Universal%20%7C%20Linux-1e293b?style=flat-square" alt="Platform" />
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-2563eb?style=flat-square" alt="License: GPL-3.0" /></a>
   <a href="./NOTICE"><img src="https://img.shields.io/badge/Attribution-Required%20(NOTICE)-8b5cf6?style=flat-square" alt="Attribution Required" /></a>
@@ -21,7 +21,7 @@
 > [!NOTE]
 > 本仓库是基于 [**RMvdesi/obsidian-prism**](https://github.com/RMvdesi/obsidian-prism)（已同步至 `v1.1.7-beta.3`）的中文特调分支（**GPL-3.0**）。**原版功能介绍已省略**，本页只展示特调版新增、精修与优化了什么；如需查看原版完整功能文档，请直接前往 [原版仓库](https://github.com/RMvdesi/obsidian-prism)。
 
-<img src="assets/screenshots/cyberpunk/cyberpunk-ascii-glow.webp" width="100%" alt="Obsidian Prism v1.1.7-beta.3-superman.4 showcase" />
+<img src="assets/screenshots/cyberpunk/cyberpunk-ascii-glow.webp" width="100%" alt="Obsidian Prism v1.1.7-beta.3-superman.5 showcase" />
 
 <sub>实机动图（赛博朋克主题）：**`Ch33` 渐变 ASCII 微光 + 双波点击扩散冲击波** + 胶囊输入框 + 霓虹黄流光光边沿上边缘丝滑跟随（下边零串亮）。</sub>
 
@@ -105,7 +105,7 @@
 
 ## 相比原版 `RMvdesi/obsidian-prism` 技术改动总表
 
-基于 **Obsidian Prism (`v1.1.7-beta.3-superman.4`)**（已无损合入上游 `v1.1.7-beta.3` 全部 26 个提交）：
+基于 **Obsidian Prism (`v1.1.7-beta.3-superman.5`)**（已无损合入上游 `v1.1.7-beta.3` 全部 26 个提交）：
 
 | 模块 | 改动概要 |
 | --- | --- |
@@ -162,7 +162,7 @@ node tools/install-plugin.cjs --status
 <details>
 <summary>版本锚点与引用元数据（展开查看）</summary>
 
-- 插件清单：`obsidian-prism@1.1.7-beta.3-superman.4`
+- 插件清单：`obsidian-prism@1.1.7-beta.3-superman.5`
 - 常用开发命令：`npm run test:gates`（29 项门禁）、`npm run version:check`、`npm run cdp:inspect`、`npm run daemon:reload`
 - 完整架构说明：[`.github/ARCHITECTURE.md`](./.github/ARCHITECTURE.md) · [`docs/ROADMAP.md`](./docs/ROADMAP.md) · [`docs/README.zh-CN.md`](./docs/README.zh-CN.md)
 
@@ -171,7 +171,7 @@ node tools/install-plugin.cjs --status
   author       = {RMvdesi},
   title        = {{Obsidian Prism: Modular Optical UI, Workbench Enhancements, Omni File Viewer, Quota Telemetry & Thought Translator for Antigravity}},
   year         = {2026},
-  version      = {1.1.7-beta.3-superman.4},
+  version      = {1.1.7-beta.3-superman.5},
   license      = {GPL-3.0-only},
   url          = {https://github.com/RMvdesi/obsidian-prism}
 }

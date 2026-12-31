@@ -5,6 +5,40 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 本项目遵循语义化版本（SemVer）规范，记录各正式版本的新增功能、架构变更、安全加固与缺陷修复。
 
+## [1.1.7-beta.3-superman.5] - 2026-12-31
+
+### English Summary
+- **Reliable Day/Night and Native Appearance Sync**:
+  - Serialized native host theme writes, kept only the latest user choice, added bounded acknowledgement retries and a watchdog, and rolled runtime state back to the actual native polarity after failed writes without overwriting saved preferences.
+  - Re-synchronized Auto mode, native text/link contrast, conversation text color, host accent state, and restored Dock preferences after reloads or transient host races.
+- **Simpler Appearance Controls and Dock Navigation**:
+  - Reworked the Appearance workflow around the main theme, conversation color, host accent, glow, and performance choices, with clearer section summaries, search destinations, keyboard navigation, scene presets, and one-step batch undo.
+  - Kept localized labels and structured settings usable across all supported languages while fixing stale search results, hidden controls, and host-trigger positioning.
+- **Lower Foreground Rendering Cost**:
+  - Reused ambient WebGL programs, textures, constants, and glyph resources, shared shader noise terms, paced calm frames directly at 30fps, paused unfocused mounts, and reduced redundant conversation and layout scans.
+  - Preserved the default ASCII glow, frosted glass, and standard motion while tightening inactive, blurred, and route-transition paths.
+- **Effort Memory, Reading Guard, and Antifrustration Reliability**:
+  - Merged `effortMemoryMap` patches across browser, daemon, macOS, and Windows ports so updates preserve other models and rejected writes never partially commit.
+  - Finished reading-lock snap-back updates, cancellation, conversation switching, unread-dot placement and yielding, permission-card throttling, and teardown cleanup.
+- **Release and Verification Tooling**:
+  - Added crash-safe live benchmark locking, orphan worker recovery, full-suite delta reporting against known failures, cross-platform toolchain compile probes, isolated wallpaper boundary tests, and the on-demand performance reference.
+
+### 中文更新摘要
+- **可靠的日夜间与宿主外观同步**：
+  - 将宿主原生主题写入串行化，只保留用户最后一次选择，增加有上限的确认重试与超时保护，并在写入失败后把运行时状态回滚到真实原生明暗值，同时保留已保存偏好。
+  - 在重载和宿主竞态后重新校准自动模式、原生文字与链接对比度、对话文字颜色、宿主强调色以及 Prism Dock 恢复偏好。
+- **更简洁的外观设置与导航**：
+  - 围绕主题、对话颜色、宿主强调色、微光和性能重新整理外观流程，补齐分区摘要、搜索直达、键盘导航、场景预设与一步批量撤销。
+  - 持续支持全部语种标签和结构化设置，并修复过期搜索结果、隐藏控件跳转和宿主入口定位问题。
+- **降低前台渲染开销**：
+  - 复用环境光 WebGL 程序、纹理、常量与字形资源，共享着色器噪声计算，把平静帧直接调度到 30fps，在失焦时停止动画，并减少重复的对话与布局扫描。
+  - 保留默认 ASCII 微光、毛玻璃与标准动效，同时收紧非活跃、失焦和路由切换期间的绘制路径。
+- **模型档位记忆、阅读守护与防干扰可靠性**：
+  - 在浏览器、守护进程、macOS 与 Windows 端统一合并 `effortMemoryMap` 补丁，更新时保留其他模型，写入被拒绝时不会只提交一部分数据。
+  - 补全阅读锁回拉、取消、会话切换、未读圆点挂载与避让、权限卡扫描节流和销毁清理。
+- **发布与验证工具**：
+  - 新增崩溃安全的实机测量锁、孤儿 worker 恢复、全量测试增量报告、跨平台工具链编译探针、独立于临时 HOME 的壁纸边界测试，以及按需查阅的性能实测文档。
+
 ## [1.1.7-beta.3-superman.4] - 2026-12-31
 
 ### English Summary

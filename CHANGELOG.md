@@ -5,6 +5,24 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 本项目遵循语义化版本（SemVer）规范，记录各正式版本的新增功能、架构变更、安全加固与缺陷修复。
 
+## [1.1.7-beta.3-superman.6] - 2026-12-31
+
+### English Summary
+- **Lower Non-Wallpaper Glass Cost**:
+  - Removed backdrop blur from the overview-panel `::before` and scroll-to-bottom button in non-wallpaper modes while preserving their translucent fills, borders, highlights, and wallpaper-mode blur.
+  - Updated the CSS regression tests to lock the zero-blur default and the `html[data-ag-wp-live]` wallpaper override.
+- **Verification**:
+  - Verified both surfaces resolve to `backdrop-filter: none` in live dark and light themes, with the host compatibility probe reporting `Overall OK` and `brokenCritical=0`.
+  - In a same-window 60Hz fixed-scroll A/B run, FPS and jank stayed unchanged while GPU process CPU sampling dropped from `15.63%` to `11.40%` (`-27.1%`); the saved verification screenshots cover both themes and both surfaces.
+
+### 中文更新摘要
+- **降低非壁纸模式毛玻璃开销**：
+  - 去掉非壁纸模式下概览面板 `::before` 与“滚动到底”按钮的背景模糊，同时保留半透明底色、边框、高光渐变以及壁纸模式原有的模糊效果。
+  - 更新 CSS 回归测试，锁定非壁纸零模糊默认值与 `html[data-ag-wp-live]` 壁纸覆盖规则。
+- **实机验收**：
+  - 在深色和浅色实机主题下确认两处表面均解析为 `backdrop-filter: none`，宿主兼容探针结果为 `Overall OK`、`brokenCritical=0`。
+  - 同一窗口、60Hz 固定滚动轨迹的 A/B 实测中，FPS 与卡顿指标保持不变，GPU 进程 CPU 采样从 `15.63%` 降至 `11.40%`（`-27.1%`）；深浅双主题与两处表面均已保存验收截图。
+
 ## [1.1.7-beta.3-superman.5] - 2026-12-31
 
 ### English Summary

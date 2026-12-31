@@ -594,16 +594,16 @@ test('stream-choreography decouples triggerHeroALiftoff / triggerHeroBHomeReturn
   }
 });
 
-test('PR #153 安全拆拣：两段切页 GPU 动效、双分屏滑入、发送发射动效、model-overlay 防冲突、Wave P3-B 毛玻璃保留及 performance/motion=off 降级', () => {
+test('PR #153 安全拆拣：两段切页 GPU 动效、双分屏滑入、发送发射动效、model-overlay 防冲突、非壁纸零模糊及 performance/motion=off 降级', () => {
   const scMod = require('../stream-choreography.js');
   const styleCss = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
   const scSrc = fs.readFileSync(path.join(ROOT, 'stream-choreography.js'), 'utf8');
   const uiSrc = fs.readFileSync(path.join(ROOT, 'ui-runtime.js'), 'utf8');
 
-  // 1) 已根治孤儿锁（style.css 不含 data-ag-cs-swapping/vp-live 硬隐藏），且 100% 保留 Wave P3-B overview-shell 静态 ::before 毛玻璃（绝无画质降级）
+  // 1) 已根治孤儿锁（style.css 不含 data-ag-cs-swapping/vp-live 硬隐藏），非壁纸态 overview-shell 保持无模糊
   assert.equal(styleCss.includes('data-ag-cs-swapping'), false, 'style.css 不应残留 data-ag-cs-swapping 孤儿锁规则');
   assert.equal(styleCss.includes('data-ag-cs-vp-live'), false, 'style.css 不应残留 data-ag-cs-vp-live 孤儿锁规则');
-  assert.match(styleCss, /:is\(\[data-ag-cs-overview-shell="1"\],\.animate-overview-panel\)\{[^}]*&::before\{[^}]*contain:layout style paint;[^}]*backdrop-filter:blur\(16px\)/, 'Wave P3-B overview-shell 静态 ::before 毛玻璃必须完整保留');
+  assert.match(styleCss, /:is\(\[data-ag-cs-overview-shell="1"\],\.animate-overview-panel\)\{[^}]*&::before\{[^}]*contain:layout style paint;[^}]*backdrop-filter:none!important/, '非壁纸态 overview-shell ::before 不应启用背景模糊');
   assert.ok(
     (scSrc.includes("setAttrIfChanged(p, 'data-ag-cs-prism-box', '1')") && scSrc.includes("setAttrIfChanged(p, 'data-ag-cs-prism-mirror', '1')"))
     || scSrc.includes("['overview-shell', 'prism-box', 'prism-mirror']) setAttrIfChanged(p, 'data-ag-cs-' + a, '1')"),

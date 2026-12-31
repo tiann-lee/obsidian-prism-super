@@ -638,7 +638,7 @@ test('Wave P3-B: overview-panel frosted-glass GPU layer decoupling & Top expensi
   assert.equal(styleCss.includes('steps('), false, 'style.css must contain 0 steps(');
   assert.equal(flatStyleCss.includes('steps('), false, 'flattened style.css must contain 0 steps(');
 
-  // 2) overview-panel shell decouples backdrop-filter onto static ::before compositor layer while preserving blur(16px) saturate(140%) & ag-ov-br
+  // 2) overview-panel shell decouples its non-wallpaper fill from the host container; wallpaper optics owns the live blur
   const ovShellLine = styleCss.split('\n').find((l) => l.includes('& [data-ag-cs-overview-shell="1"]{')) || '';
   assert.ok(ovShellLine.includes('isolation:isolate;contain:layout style;'), 'overview-shell must isolate stacking context and layout/style containment');
   assert.equal(ovShellLine.includes('position:relative'), false, 'overview-shell must never force position:relative (keeps host fixed positioning)');
@@ -653,8 +653,8 @@ test('Wave P3-B: overview-panel frosted-glass GPU layer decoupling & Top expensi
   );
   assert.ok(
     ovDecoupleLine.includes('&::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;contain:layout style paint;transform:translateZ(0);') &&
-      ovDecoupleLine.includes('backdrop-filter:blur(16px) saturate(140%)!important'),
-    'overview shell must host static blur(16px) saturate(140%) on isolated GPU ::before layer'
+      ovDecoupleLine.includes('backdrop-filter:none!important'),
+    'overview shell ::before must stay unblurred in non-wallpaper mode'
   );
 
   // Prism mirror ::before must exclude overview shell so it never collides with the decoupled frosted-glass ::before layer
@@ -700,6 +700,18 @@ test('Wave P3-B: overview-panel frosted-glass GPU layer decoupling & Top expensi
   assert.ok(toolGroupLine.includes('&>:is(span,div){font-size:12.5px!important;line-height:18px!important}'), 'L253 must narrow descendant :is(span,div) to direct child &>:is(span,div)');
   assert.equal(styleCss.includes(':not([class*="ag-cs-"])'), false, 'L765 must replace expensive [class*="ag-cs-"] substring scan with zero-universal :not(:where(#ag-cs-settings-sec :is(input,select,textarea)))');
   assert.ok(styleCss.includes(':not(:where(#ag-cs-settings-sec :is(input,select,textarea)))'), 'L765 must exempt settings section via zero-specificity :where(#ag-cs-settings-sec :is(input,select,textarea)) without universal *');
+});
+
+test('non-wallpaper surfaces skip backdrop blur while wallpaper mode retains scroll-button glass', () => {
+  const scrollButtonLine = styleCss.split('\n').find((l) => l.includes('& .agy-scroll-bottom{')) || '';
+  assert.ok(
+    scrollButtonLine.includes('backdrop-filter:var(--ag-scroll-glass,none)!important'),
+    'scroll-to-bottom blur must default to none outside wallpaper mode'
+  );
+  assert.ok(
+    styleCss.includes('html[data-ag-wp-live]{--ag-scroll-glass:blur(16px) saturate(140%)}'),
+    'wallpaper mode must retain its scroll-to-bottom glass blur token'
+  );
 });
 
 test('PR #150: classic obsidian home restores obsidian background and hides host wallpaper without :has() or universal rules', () => {

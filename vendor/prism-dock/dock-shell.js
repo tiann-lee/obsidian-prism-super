@@ -39,7 +39,7 @@ function createDockShell(io={}){
  const MV=new Set(['off','subtle','standard','ultra']),effM=()=>{const pm=S.config?.performanceMode;if(pm===!0||pm==='performance')return'off';const r=St(S.config?.motionLevel||'ultra').trim().toLowerCase(),lv=MV.has(r)?r:'ultra';if(lv==='off')return'off';const rd=!S.config?.ignoreReducedMotion&&iF(W?.matchMedia)&&!!ok(()=>W.matchMedia('(prefers-reduced-motion: reduce)')?.matches);return rd?'off':lv;};
  const nEp=()=>{const c=M(Nu(W?.__agPrismWriteEpoch)||0,Nu(ep)||0)+1;ep=c;W&&ok(()=>{W.__agPrismWriteEpoch=c;});return c;};
  const aFl=()=>{if(!(ep>0)||pSet.size||dInF||!W)return;ok(()=>{const g=W.__agEp;if(iO(g)){g.a=M(Nu(g.a)||0,ep);g.p=M(Nu(g.p)||0,g.a);}else W.__agEp={a:ep,p:ep};});};
- const getTh=()=>(!thC&&!dead&&D&&(thC=R.tC=ok(()=>gf('__agPrismThemeToggle',W)?.mountForDock?.({W,D,S,sa,patchConfig:pCf,ok,isDead:()=>dead,callWp:cW}))||null),thC);
+ const getTh=()=>(!thC&&!dead&&D&&(thC=R.tC=ok(()=>gf('__agPrismThemeToggle',W)?.mountForDock?.({W,D,S,sa,patchConfig:pCf,ok,isDead:()=>dead,onError:shErr,callWp:cW}))||null),thC);
  const iCss=iS(io.cssText)?io.cssText:'';
  const clns=[],gT=new Set(),tT=new Set(),rBtns=new Map(),dG=new Map(),pSet=new Map(),kEp=new Map(),kPd=new Map(),lReq=new Set();
  const gSt=()=>gf('__agPrismDockStore',W),gUk=()=>gf('__agPrismDockUiKit',W),gB=()=>gf('__agPrismDomBus',W)||gf('__agDomBus',W);

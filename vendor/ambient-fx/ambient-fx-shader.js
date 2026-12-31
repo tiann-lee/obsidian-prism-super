@@ -250,7 +250,9 @@ void main(){
   }
 
   function drawAsciiQuad(gl, pr, vbo, tex, st, ys, t) {
-    gl.viewport(0, 0, st.cw, st.ch);
+    // The cropped canvas is scaled by CSS. On the full-size burst canvas
+    // the same glow must occupy its actual pixel height, even below 100px.
+    gl.viewport(0, 0, st.cw, st.ring ? M.round(st.fullCh * ys) : st.ch);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.useProgram(pr.prog);
@@ -327,13 +329,14 @@ function setState(s){
 }
 function paint(t,m){
   if(dead||!gl||!pr||!cur||!cv||gl.isContextLost?.())return;
-  var rh=cur.riseH||0.2,ch=Math.max(100,Math.round(cur.fullCh*rh));
+  var rh=cur.riseH||0.2,ch=Math.round(cur.fullCh*rh);
   if(m.px!==undefined)gl.uniform2f(pr.uPointer,m.px,m.py);
   if(m.ba!==undefined){
     cur.ring=m.ring;
     gl.uniform2f(pr.uBurstOrigin,m.bx,m.by);
     gl.uniform1f(pr.uBurstRad,m.br);gl.uniform1f(pr.uBurstBand,m.bb);gl.uniform1f(pr.uBurstAmp,m.ba);
   }
+  if(!cur.ring)ch=Math.max(100,ch);
   var height=cur.ring?cur.fullCh:ch,ys=cur.ring?1:rh;
   if(cv.width!==cur.cw)cv.width=cur.cw;
   if(cv.height!==height)cv.height=height;

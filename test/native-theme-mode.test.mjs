@@ -7,7 +7,7 @@ const require = createRequire(import.meta.url);
 const { mountForDock } = require('../src/runtime/theme-toggle.js');
 const bridge = require('../src/runtime/host-bridge.js');
 
-function createHost({ convTextColor = 'off', osDark = false } = {}) {
+function createHost({ convTextColor = 'off', osDark = false, onError } = {}) {
   const { doc } = createSettingsMiniDom();
   const html = doc.documentElement;
   doc.body.className = 'theme-standalone theme-dark';
@@ -55,7 +55,8 @@ function createHost({ convTextColor = 'off', osDark = false } = {}) {
   const controller = mountForDock({
     D: doc, W, S, sa: (el, key, value) => el.setAttribute(key, value),
     isDead: () => false, ok: fn => fn(),
-    patchConfig: patch => patches.push(patch)
+    patchConfig: patch => patches.push(patch),
+    onError,
   });
   controller.sync();
   return { S, W, controller, native, inner, doc, updates, patches, events, provider, service };
@@ -71,6 +72,7 @@ for (const convTextColor of ['off', 'on']) {
       assert.equal(native.foreground, '#1A202C', 'native light foreground must be ready for chat text');
       assert.equal(native.link, '#1A4EA8');
       assert.equal(doc.documentElement.getAttribute('data-ag-cs-conv-text-color'), convTextColor);
+    assert.equal(doc.querySelector('#ag-prism-theme-toggle').getAttribute('data-override'), 'light');
       controller.sync();
       W.__agPrismToggleTheme('light');
       W.__agPrismToggleTheme('dark');
@@ -162,7 +164,10 @@ test('ui-runtime grants native text and link colors back once the host finishes 
     assert.equal(color(), 'off');
     api.sync({ themeOverride: 'light', palette: 'host' });
     assert.equal(color(), 'off', 'pass-through keeps native foreground with native background');
+    doc.body.className = 'theme-light';
     api.sync({ themeOverride: 'auto', palette: 'obsidian' });
+    assert.equal(color(), 'on', 'system mode must also protect a delayed native switch');
+    notifyTheme('light');
     assert.equal(color(), 'off');
   } finally { api.destroy(); }
 });
@@ -252,5 +257,130 @@ test('An earlier Dock read cannot supersede a pending theme transition', () => {
     commit();
     assert.deepEqual(updates, [2]);
     assert.deepEqual(patches, [{ themeOverride: 'light' }]);
+  } finally { controller.dispose(); }
+});
+
+test('native writes settle in order and only the last user choice persists', async () => {
+  const { W, controller, provider, native, updates, patches, S } = createHost();
+  const apply = provider.pushUpdate;
+  let finish;
+  provider.pushUpdate = mode => new Promise(resolve => {
+    finish = () => { apply(mode); resolve(); };
+  });
+  try {
+    W.__agPrismToggleTheme('light');
+    W.__agPrismToggleTheme('dark');
+    finish();
+    await new Promise(resolve => setImmediate(resolve));
+    finish();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(native.mode, 3);
+    assert.equal(S.config.themeOverride, 'dark');
+    assert.deepEqual(updates, [2, 3]);
+    assert.deepEqual(patches, [{ themeOverride: 'dark' }]);
+  } finally { controller.dispose(); }
+});
+
+test('a rejected System switch restores native colors and never saves an unconfirmed mode', async () => {
+  const { W, controller, provider, doc, inner, S, patches, events } = createHost();
+  provider.pushUpdate = () => Promise.reject(new Error('simulated rejection'));
+  W.__agPrismToggleTheme('auto');
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(S.config.themeOverride, 'dark');
+  assert.equal(S.config.convTextColor, 'off');
+  assert.equal(doc.body.classList.contains('theme-dark'), true);
+  assert.deepEqual(patches, []);
+  assert.equal(events.at(-1)?.mode, 'dark');
+  assert.equal(events.at(-1)?.nativeTheme, 'failed');
+  controller.sync();
+  assert.equal(doc.body.classList.contains('theme-light'), false, 'a later Dock sync must not reapply the failed mode');
+  controller.dispose();
+  assert.equal(doc.body.classList.contains('theme-light'), false);
+  assert.equal(inner.classList.contains('dark'), true);
+});
+
+test('dispose cancels a queued native write without treating the first as confirmed', async () => {
+  const { W, controller, provider, doc, inner, patches } = createHost();
+  let settle;
+  provider.pushUpdate = () => new Promise(resolve => { settle = resolve; });
+  W.__agPrismToggleTheme('light');
+  W.__agPrismToggleTheme('auto');
+  controller.dispose();
+  settle();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(doc.body.classList.contains('theme-dark'), true);
+  assert.equal(inner.classList.contains('dark'), true);
+  assert.deepEqual(patches, []);
+});
+
+test('an unacknowledged native request times out and releases the latest queued choice', async (t) => {
+  const timers = new Map();
+  let clock = 0, id = 0;
+  t.mock.method(globalThis, 'setTimeout', (fn, delay = 0) => {
+    timers.set(++id, { at: clock + delay, fn });
+    return id;
+  });
+  t.mock.method(globalThis, 'clearTimeout', timer => timers.delete(timer));
+  const tick = async duration => {
+    const end = clock + duration;
+    while (true) {
+      const next = [...timers].filter(([, timer]) => timer.at <= end).sort((a, b) => a[1].at - b[1].at || a[0] - b[0])[0];
+      if (!next) break;
+      timers.delete(next[0]);
+      clock = next[1].at;
+      next[1].fn();
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+    clock = end;
+  };
+  const { W, controller, provider, native, updates, patches, S, events } = createHost();
+  provider.pushUpdate = mode => {
+    updates.push(mode);
+    return new Promise(() => {});
+  };
+  try {
+    W.__agPrismToggleTheme('light');
+    W.__agPrismToggleTheme('auto');
+    await tick(1999);
+    assert.equal(controller.switching(), true);
+    await tick(1);
+    await tick(0);
+    await tick(2000);
+    assert.equal(controller.switching(), false);
+    assert.equal(native.mode, 3);
+    assert.equal(S.config.themeOverride, 'dark');
+    assert.deepEqual(updates, [2, 1]);
+    assert.equal(events.at(-1)?.nativeTheme, 'failed');
+    assert.deepEqual(patches, []);
+  } finally { controller.dispose(); }
+});
+
+test('a failed Dock restore rolls back runtime memory to native state without overwriting disk', async () => {
+  const errors = [];
+  const { controller, provider, S, doc, patches } = createHost({ onError: err => errors.push(err) });
+  provider.pushUpdate = () => Promise.reject(new Error('native appearance rejected'));
+  try {
+    S.config.themeOverride = 'light';
+    controller.restoreMode('light');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(S.config.themeOverride, 'dark', 'in-memory config must match the rolled-back DOM');
+    assert.equal(doc.querySelector('#ag-prism-theme-toggle').getAttribute('data-override'), 'dark');
+    assert.equal(doc.body.classList.contains('theme-dark'), true);
+    assert.deepEqual(patches, []);
+    assert.deepEqual(errors, [{ code: 'appearance_nav_missing' }]);
+  } finally { controller.dispose(); }
+});
+
+test('a failed user switch reports appearance_nav_missing and preserves a confirmed preference', async () => {
+  const errors = [];
+  const { doc, provider, S, patches, controller } = createHost({ onError: err => errors.push(err) });
+  provider.pushUpdate = () => Promise.reject(new Error('native appearance rejected'));
+  try {
+    doc.querySelector('#ag-prism-theme-toggle').onclick({ stopPropagation() {} });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(S.config.themeOverride, 'dark');
+    assert.deepEqual(patches, []);
+    assert.deepEqual(errors, [{ code: 'appearance_nav_missing' }]);
   } finally { controller.dispose(); }
 });

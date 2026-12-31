@@ -91,26 +91,29 @@
       const h = doc?.documentElement;
       const base = `${c.ambientGlowColor || 'auto'}|${c.ambientGlowCustomHex || ''}`;
       if (c.ambientGlowColor !== 'follow') return base;
-      const ha = h?.getAttribute?.('data-ag-cs-host-accent') || '';
-      const pl = h?.getAttribute?.('data-ag-cs-palette') || '';
-      const inA = h?.style?.getPropertyValue?.('--ag-cs-accent') || '';
-      const primary = h?.style?.getPropertyValue?.('--primary') || '';
-      return `${base}|${ha}|${pl}|${inA}|${primary}|${M.floor(nowMs() / 1000)}`;
+      const core = win.__agCsRippleCore || G.__agCsRippleCore;
+      // Ch34 can be disabled. In that case always resolve a fresh palette
+      // when syncing the state or sampling the accent once per second.
+      if (!core?.getThemeAccentKey) return null;
+      const key = core.getThemeAccentKey(doc, h?.getAttribute?.('data-ag-cs-theme') === 'dark');
+      return `${base}|${key}|${M.floor(nowMs() / 1000)}`;
     };
     const resolveLivePalette = (c) => {
       const pk = buildPalKey(c);
-      return pk === cachedPalKey && cachedPal ? cachedPal : (cachedPalKey = pk, cachedPal = SH.resolvePalette('ascii', c.ambientGlowColor, c.ambientGlowCustomHex, doc, win));
+      return pk !== null && pk === cachedPalKey && cachedPal ? cachedPal : (cachedPalKey = pk, cachedPal = SH.resolvePalette('ascii', c.ambientGlowColor, c.ambientGlowCustomHex, doc, win));
     };
+    const noBurst = { active: false, gpu: { ring: false, bx: 0, by: 0, br: 0, bb: 0, ba: 0 } };
     const computeBurst = (now, c) => {
       const red = isReduced(c), bAge = (red || !isBurstOn(c)) ? -1 : (now - burstAtMs) / 1000;
-      if (red || bAge < 0 || bAge >= BURST_DUR_S) return { active: false, ring: false, bx: 0, by: 0, br: 0, bb: 0, ba: 0 };
+      if (red || bAge < 0 || bAge >= BURST_DUR_S) return noBurst;
       const rw = cachedW || targetEl?.clientWidth || 1280, rh = cachedH || targetEl?.clientHeight || 720;
       const cx = burstPt[0], cy = burstPt[1];
       const maxR = M.hypot(M.max(cx, rw - cx), M.max(cy, rh - cy));
       const p = bAge / BURST_DUR_S, ease = 1 - M.pow(1 - p, 1.55);
       const rad = ease * maxR * 1.04, band = M.max(56, M.min(rw, rh) * 0.115), amp = M.pow(1 - p, 1.25);
       const ring = amp * clampNum(c.ambientIntensity, 0, 100, 100) * 0.0094 >= 0.05;
-      return { active: true, ring, bAge, rad, band, amp, cx, cy, rw, rh, bx: cx / rw, by: 1 - cy / rh, br: rad / rh, bb: band / rh, ba: amp };
+      const gpu = { ring, bx: cx / rw, by: 1 - cy / rh, br: rad / rh, bb: band / rh, ba: amp };
+      return { active: true, gpu, bAge, rad, band, amp, cx, cy, rw, rh };
     };
     const buildRenderState = (c, bs) => {
       const rw = cachedW || targetEl?.clientWidth || 1280;
@@ -130,7 +133,7 @@
       const spd = clampNum(c.ambientGlowSpeed, 0.0, 2.0, 0.5);
       const amb = clampNum(c.ambientIntensity, 0, 100, 100) / 100;
       const red = isReduced(c);
-      return { cw, fullCh, ch, riseH, cs, dens, spd, amb, red, cols, px: ptrUv[0], py: ptrUv[1], ring: bs.ring, bx: bs.bx, by: bs.by, br: bs.br, bb: bs.bb, ba: bs.ba };
+      return { cw, fullCh, ch, riseH, cs, dens, spd, amb, red, cols, px: ptrUv[0], py: ptrUv[1], ...bs.gpu };
     };
     const notifyAura = (active) => safeCall(() => {
       const ca = win.__agPrismConvAura || G.__agPrismConvAura;
@@ -328,7 +331,7 @@
       } else {
         const msg = { type: 'draw', t };
         if (ptrDirty) { msg.px = ptrUv[0]; msg.py = ptrUv[1]; }
-        if (b.active || lastBurstActive) { msg.bx = b.bx; msg.by = b.by; msg.br = b.br; msg.bb = b.bb; msg.ba = b.ba; msg.ring = b.ring; }
+        if (b.active || lastBurstActive) Object.assign(msg, b.gpu);
         safeCall(() => worker.postMessage(msg));
       }
       ptrDirty = false;
@@ -407,13 +410,13 @@
       }
       const bs = computeBurst(now, c);
       if (ctx2d) {
-        if (bs.ring) drawBurst(bs, c);
+        if (bs.gpu.ring) drawBurst(bs, c);
         else hideBurst();
-      } else bShown = bs.ring;
+      } else bShown = bs.gpu.ring;
       if (mode === 'worker-webgl2') return postWorkerDraw(now, c, force, bs);
       ptrDirty = false;
       const st = buildRenderState(c, bs), t = st.red ? 0 : getWallTimeSec(now);
-      const full = gl && bs.ring;
+      const full = gl && bs.gpu.ring;
       setCropCss(full ? 1 : st.riseH);
       if (cv.width !== st.cw) cv.width = st.cw;
       const height = full ? st.fullCh : st.ch;

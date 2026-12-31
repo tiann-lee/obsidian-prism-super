@@ -204,6 +204,12 @@ test('Ch33 ambientFx shader: single unified burst removed from GLSL, getComputed
   assert.equal(calls.filter(fn => fn === 'uniform2f').length, 2, 'pointer and click center both update');
   assert.equal(calls.filter(fn => fn === 'drawArraysInstanced').length, 1);
   assert.equal(calls.includes('uniform3f'), false);
+  const heights = [];
+  fakeGl.viewport = (x, y, width, height) => heights.push(height);
+  const small = { ...wSb.cur, cw: 640, fullCh: 400, ch: 100, riseH: 0.15, ring: true };
+  wSb.onmessage({ data: { type: 'state', t: 1, state: small } });
+  sh.drawAsciiQuad(fakeGl, {}, {}, null, small, small.riseH, 1);
+  assert.deepEqual(heights, [60, 400, 60, 400], 'short windows retain the same visible glow during a full-height burst');
   const pal = sh.resolvePalette('ascii', 'follow', '#7c3aed', { documentElement: { style: { getPropertyValue: () => '' } } }, { getComputedStyle: () => ({ getPropertyValue: (k) => (k === '--ag-cs-accent' ? '#22d3ee' : '') }) });
   assert.equal(pal.length, 4);
 });

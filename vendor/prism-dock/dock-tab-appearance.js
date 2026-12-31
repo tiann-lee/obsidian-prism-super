@@ -1,6 +1,7 @@
 // Obsidian Prism Dock -- Appearance Tab
 (function(G){'use strict';if(!G)return;
 const F=Object.freeze,MV=new Set(['off','subtle','standard','ultra']),CC=F({palette:1,lightPreset:1,darkAura:1,accentTone:1,cornerStyle:1,logoInk:1,supportsWallpaper:1,supportsMascot:1}),BC=F({...CC,palette:false,lightPreset:false,darkAura:false,accentTone:false,cornerStyle:false,supportsWallpaper:false,supportsMascot:false}),LG=F({palette:{claude:'warm'},performanceMode:{auto:'balanced',eco:'performance'}});
+const showAsciiControls = (style, intensity) => style === 'ascii' && intensity !== '0';
 const SCENE_PRESETS=F({
   ultra:F({performanceMode:'balanced',motionLevel:'ultra',targetFps:'180',homeRipple:!0,homeGlow:!0,sidebarCompact:!1,smoothCaret:!0,ambientIntensity:'100'}),
   focus:F({performanceMode:'balanced',motionLevel:'subtle',targetFps:'120',homeRipple:!1,homeGlow:!1,mascot:'off',sidebarCompact:!0,smoothCaret:!0,ambientIntensity:'35'}),
@@ -89,7 +90,7 @@ function render(ct,x){
   };
   const bubV=vO(cfg,'userBubbleStyle',df),radV=nRad(vO(cfg,'composerRadius',df)),rimV=nRim(vO(cfg,'composerPrismRim',df)),cOn=!!vO(cfg,'composerRestyle',df);
   const bubRow=sR('userBubbleStyle','appUserBubbleStyle','classic tinted prism aura','appUserBubbleStyleDesc','','seg-group is-row-4');
-  const fxSty=vO(cfg,'ambientGlowStyle',df),fxOn=fxSty==='ascii'&&vO(cfg,'ambientIntensity',df)!=='0';
+  const fxSty=vO(cfg,'ambientGlowStyle',df),fxOn=showAsciiControls(fxSty,vO(cfg,'ambientIntensity',df));
   const fxCol=vO(cfg,'ambientGlowColor',df),fxHex=String(vO(cfg,'ambientGlowCustomHex',df)||'#7c3aed');
   const fxH=String(vO(cfg,'ambientGlowHeight',df)||'0.2'),fxCs=vO(cfg,'ambientGlowCellSize',df),fxDen=vO(cfg,'ambientGlowDensity',df),fxSpd=vO(cfg,'ambientGlowSpeed',df),fxBurst=vO(cfg,'ambientGlowClickBurst',df)!=='off';
   const fxSync=(p)=>{try{gW(x)?.__agPrismAmbientFx?.sync?.(p);}catch{}};
@@ -114,8 +115,8 @@ function render(ct,x){
     K.segmentRow(x,{key:'ambientGlowSpeed',title:t('appAmbientGlowSpeed'),value:fxSpd,defaultValue:df.ambientGlowSpeed,segClass:'seg-group is-row-5',attrs:at('ambientGlowSpeed'),options:[['0','0x'],['0.25','0.25x'],['0.5','0.5x'],['1','1x'],['1.5','1.5x']],onChange:(v)=>{fxSync({ambientGlowSpeed:v});void pt(x,{ambientGlowSpeed:v});},onReset:()=>{fxSync({ambientGlowSpeed:df.ambientGlowSpeed});void pt(x,{ambientGlowSpeed:df.ambientGlowSpeed});}}),
     K.toggleRow(x,{key:'ambientGlowClickBurst',title:t('appAmbientGlowBurst'),desc:t('appAmbientGlowBurstDesc'),checked:fxBurst,defaultValue:'on',attrs:at('ambientGlowClickBurst'),onChange:(v)=>{const nv=v?'on':'off';fxSync({ambientGlowClickBurst:nv});void pt(x,{ambientGlowClickBurst:nv});},onReset:()=>{fxSync({ambientGlowClickBurst:df.ambientGlowClickBurst});void pt(x,{ambientGlowClickBurst:df.ambientGlowClickBurst});}}),
   ]);
-  const fxStyleRow=K.segmentRow(x,{key:'ambientGlowStyle',title:t('appAmbientGlowStyle'),value:fxSty,defaultValue:df.ambientGlowStyle,segClass:'seg-group is-row-2',attrs:at('ambientGlowStyle'),options:[['aura',o('glowAura')],['ascii','ASCII']],onChange:(v)=>{const on=v==='ascii'&&vO(cfg,'ambientIntensity',df)!=='0';sCol(fxSub,!on);fxSync({ambientGlowStyle:v});void pt(x,{ambientGlowStyle:v});},onReset:()=>{const on=df.ambientGlowStyle==='ascii'&&vO(cfg,'ambientIntensity',df)!=='0';sCol(fxSub,!on);fxSync({ambientGlowStyle:df.ambientGlowStyle});void pt(x,{ambientGlowStyle:df.ambientGlowStyle});}});
-  const ambRow=K.segmentRow(x,{key:'ambientIntensity',title:t('appAmbient'),value:vO(cfg,'ambientIntensity',df),defaultValue:df.ambientIntensity,segClass:'seg-group is-row-4',attrs:at('ambientIntensity'),options:[['0','0%'],['35','35%'],['70','70%'],['100','100%']],onChange:(v)=>{const on=vO(cfg,'ambientGlowStyle',df)==='ascii'&&v!=='0';sCol(fxSub,!on);fxSync({ambientIntensity:v});void pt(x,{ambientIntensity:v});},onReset:()=>{const on=vO(cfg,'ambientGlowStyle',df)==='ascii'&&df.ambientIntensity!=='0';sCol(fxSub,!on);fxSync({ambientIntensity:df.ambientIntensity});void pt(x,{ambientIntensity:df.ambientIntensity});}});
+  const fxStyleRow=K.segmentRow(x,{key:'ambientGlowStyle',title:t('appAmbientGlowStyle'),value:fxSty,defaultValue:df.ambientGlowStyle,segClass:'seg-group is-row-2',attrs:at('ambientGlowStyle'),options:[['aura',o('glowAura')],['ascii','ASCII']],onChange:(v)=>{const on=showAsciiControls(v,vO(cfg,'ambientIntensity',df));sCol(fxSub,!on);fxSync({ambientGlowStyle:v});void pt(x,{ambientGlowStyle:v});},onReset:()=>{const on=showAsciiControls(df.ambientGlowStyle,vO(cfg,'ambientIntensity',df));sCol(fxSub,!on);fxSync({ambientGlowStyle:df.ambientGlowStyle});void pt(x,{ambientGlowStyle:df.ambientGlowStyle});}});
+  const ambRow=K.segmentRow(x,{key:'ambientIntensity',title:t('appAmbient'),value:vO(cfg,'ambientIntensity',df),defaultValue:df.ambientIntensity,segClass:'seg-group is-row-4',attrs:at('ambientIntensity'),options:[['0','0%'],['35','35%'],['70','70%'],['100','100%']],onChange:(v)=>{const on=showAsciiControls(fxSty,v);sCol(fxSub,!on);fxSync({ambientIntensity:v});void pt(x,{ambientIntensity:v});},onReset:()=>{const on=showAsciiControls(fxSty,df.ambientIntensity);sCol(fxSub,!on);fxSync({ambientIntensity:df.ambientIntensity});void pt(x,{ambientIntensity:df.ambientIntensity});}});
   const matchPreset=(spec)=>Object.entries(spec).every(([k,v])=>cfg[k]!=null&&vO(cfg,k,df)===v);
   const actPreset=Object.keys(SCENE_PRESETS).find((id)=>matchPreset(SCENE_PRESETS[id]))||'';
   // A single undo belongs to this Dock instance, never to the persisted config.
@@ -218,7 +219,7 @@ function getSearchItems(x){
   const secs=['appGrpTheme','appSecChatSurface','appSecHome','swSecType','modTitleCustomAssets','appGrpMotion','appGlowDetail','appScenePreset'].map((k)=>tx(x,k)),cfg=gC(x),df=dF(x);
   const compOff=!vO(cfg,'composerRestyle',df);
   const caOff=vO(cfg,'customCss',df)!=='on'&&vO(cfg,'uiFont',df)==='default'&&vO(cfg,'terminalFont',df)==='default';
-  const glowHidden=vO(cfg,'ambientGlowStyle',df)!=='ascii'||vO(cfg,'ambientIntensity',df)==='0';
+  const glowHidden=!showAsciiControls(vO(cfg,'ambientGlowStyle',df),vO(cfg,'ambientIntensity',df));
   const col={ambientGlowColor:glowHidden,ambientGlowCustomHex:glowHidden,ambientGlowHeight:glowHidden,ambientGlowCellSize:glowHidden,ambientGlowDensity:glowHidden,ambientGlowSpeed:glowHidden,ambientGlowClickBurst:glowHidden,composerRadius:compOff,composerPrismRim:compOff,placeholderStyle:compOff,uiFont:caOff,uiFontCustom:caOff,terminalFont:caOff,terminalFontCustom:caOff,customCss:caOff};
   const hd={ambientGlowCustomHex:vO(cfg,'ambientGlowColor',df)!=='custom',hostZoom:!gEN(x),uiFontCustom:vO(cfg,'uiFont',df)!=='custom',chatFontCustom:vO(cfg,'chatFont',df)!=='custom',codeFontCustom:vO(cfg,'codeFont',df)!=='custom',terminalFontCustom:vO(cfg,'terminalFont',df)!=='custom'};
   return SRCH.map((r)=>r.split('|')).filter(([k])=>!hd[k]).map(([k,i,tk,kw])=>{const l=tx(x,tk);return{id:`appearance:${k}`,key:k,fieldId:k,tab:'appearance',sectionId:SIDS[+i],section:SIDS[+i],sectionLabel:secs[+i],title:l,label:l,collapsed:!!col[k],keywords:kw.split(' ')};});

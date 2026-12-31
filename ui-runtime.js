@@ -210,18 +210,23 @@ const pWR = isFn(W[K_SR]) && W[K_SR], onWRes = (a, b) => { const o = isO(a) && a
 safe(() => { W[K_SR] = onWRes; });
 const syncDock = () => safe(() => wp('Dock')?.sync?.(normCfg(cfg)));
 const sendWire = (obj) => new Promise((res) => { let id = 0; try { const send = W[cfg.binding] || wp('Setting') || W.__agClaudeStyleSetting; if (!isFn(send)) return res(false); const ep = nextWriteEpoch(); id = ++wSq; wPd.set(id, { ep, res, t: ST(() => finW(id, 0), 15e3) }); const x = send(SJ({ id, ...obj, clientEpoch: ep })); isFn(x?.then) && x.then((r) => finW(id, r !== false && r?.ok !== false, r?.epoch), () => finW(id, 0)); } catch { id && wPd.has(id) ? finW(id, 0) : res(false); } });
-const emitWire = (key, value) => { const [wk, wv] = resolveWireSettingPair(key, value); return sendWire({ key: wk, value: wv }); };
 const applyLocalPatch = (r) => { const p = { ...cfg }, c = expAlias(r); O.assign(baseCfg, stripMeta(c)); cfg = normCfg({ ...cfg, ...c }); writeLsPatch(c); routeConfigDirtyFlags(p, cfg, c); lcStarted && !destroyed && syncBatteryPowerGuard(true); applyRootAttrs(); syncDock(); };
-const persistAndApplyConfigPatch = (r, e = null) => {
-const hs = e === null && isO(r) && O.hasOwn(r, K_CS); hs || applyLocalPatch(r);
-let p;
-if (e !== null) p = emitWire(e, r[e]);
-else { const m = {}; for (const [k, v] of O.entries(r || {})) { const [wk, wv] = resolveWireSettingPair(k, v); m[wk] = wv; } p = O.keys(m).length ? sendWire({ action: 'patch-batch', entries: m }) : Promise.resolve(false); }
-return hs ? p.then((ok) => (ok && !destroyed && cfg[K_CS] === false && (applyLocalPatch(r), scheduleSync()), ok)) : (scheduleSync(), p);
+const saveSettingsBatch = (patch) => {
+if (!isO(patch)) return Promise.resolve(false);
+const waitForAck = O.hasOwn(patch, K_CS);
+if (!waitForAck) applyLocalPatch(patch);
+const entries = {};
+for (const [key, value] of O.entries(patch)) {
+  const [wireKey, wireValue] = resolveWireSettingPair(key, value);
+  entries[wireKey] = wireValue;
+}
+const saved = O.keys(entries).length ? sendWire({ action: 'patch-batch', entries }) : Promise.resolve(false);
+if (!waitForAck) { scheduleSync(); return saved; }
+return saved.then(ok => {
+  if (ok && !destroyed && cfg[K_CS] === false) { applyLocalPatch(patch); scheduleSync(); }
+  return ok;
+});
 };
-
-const saveSetting = (key, value) => persistAndApplyConfigPatch({ [key]: value }, key);
-const saveSettingsBatch = (patchObj) => (isO(patchObj) ? persistAndApplyConfigPatch(patchObj, null) : Promise.resolve(false));
 const saveSettingsBatchWithAck = saveSettingsBatch;
 
 let natT=-1e9,natV='';
@@ -332,7 +337,6 @@ if (pre?.length) {
 
 const setAttrIfChanged = (el, name, val) => { if (el && ga(el, name) !== val) sa(el, name, val); };
 const tA = (e, k, on, v = '1') => { if (e) { if (on) setAttrIfChanged(e, k, v); else if (ha(e, k)) ra(e, k); } };
-const isWpOn = () => { const h = de(), l = ga(h, 'data-ag-wp-live'); return ga(h, 'data-ag-prism-wallpaper') === 'on' || l === '1' || l === 'dark' || l === 'light'; };
 const thOv = () => cfg.themeOverride || 'auto';
 const isDarkTheme = () => {
 const ov = thOv(); if (ov !== 'auto') return ov === 'dark';
@@ -728,22 +732,22 @@ safe(() => { rippleCtl.sync?.(); convAuraCtl.sync?.(); rippleCtl.refreshTheme?.(
 W.__agPrismSyncRippleAura = syncRippleAura;
 // During a delayed or unsupported native switch, avoid combining opposite
 // foreground / canvas polarities. Never write this temporary choice to cfg.
-const needsThemeContrast = () => {
-const target = thOv();
-if (target === 'auto' || getEffPal() === 'host' || isExtTheme()) return false;
+const needsThemeContrast = (target) => {
+if (getEffPal() === 'host' || isExtTheme()) return false;
 const native = safe(() => cachedStore?.getState?.()?.colorTheme?.type);
 return (native === 'light' || native === 'dark') && native !== target;
 };
-const getThemeKey = () => `${getEffPal()}|${getLightPreset()}|${isDarkTheme() ? 'd' : 'l'}|${thOv()}|${getAccentTone()}|${cfg.hostAccent || 'off'}|${cfg[K_AI] || '100'}|${cfg.ambientGlowStyle || 'ascii'}|${cfg.darkAura}|${cfg.darkAuraStyle}|${getCornerStyle()}|${cfg.composerRadius || 'default'}|${getPrismRimMode()}|${cfg.homeGlowColor || 'follow'}|${cfg.convTextColor || 'on'}|${+needsThemeContrast()}`;
+const effectiveTheme = () => isDarkTheme() ? 'dark' : 'light';
+const getThemeKey = (theme = effectiveTheme(), contrast = needsThemeContrast(theme)) => `${getEffPal()}|${getLightPreset()}|${theme}|${thOv()}|${getAccentTone()}|${cfg.hostAccent || 'off'}|${cfg[K_AI] || '100'}|${cfg.ambientGlowStyle || 'ascii'}|${cfg.darkAura}|${cfg.darkAuraStyle}|${getCornerStyle()}|${cfg.composerRadius || 'default'}|${getPrismRimMode()}|${cfg.homeGlowColor || 'follow'}|${cfg.convTextColor || 'on'}|${+contrast}`;
 const CS_BASE_S = 'style|theme|theme-override|palette|light-preset|motion|perf-mode|target-fps|telemetry|telemetry-quota|effort-slider|effort-memory|thought-translate|accent|host-accent|corners|composer-radius|scroll-bottom|code-font|ligatures|ambient|dark-aura|dark-aura-style|home|home-usage|home-glow-color|composer|prism-rim|spinner-tone|tb-icon-blend|conv-text-color|logo-ink|sidebar|sidebar-compact|sb-fold|lang|telemetry-metrics|telemetry-speed-card|telemetry-card-order|telemetry-vial-mode|telemetry-vial';
 const CS_BASE_K = spB(CS_BASE_S);
 let lastRootSig = '', lastExtTheme = false;
 const bindMot = () => safe(() => motionEngine?.bindMicroInteractions?.(W)) || null;
 function applyRootAttrs(forceAbsorbed) {
 const html = de(); if (!html) return;
-const lang = getLang(), natL = readNatI18n(), mLv = getMotLvl(), pm = effPm(), themeOv = thOv(), thStr = isDarkTheme() ? 'dark' : 'light';
+const lang = getLang(), natL = readNatI18n(), mLv = getMotLvl(), pm = effPm(), themeOv = thOv(), thStr = effectiveTheme();
 const tel = getTelemetryMode(), cn = getCornerStyle(), cRad = cfg.composerRadius || 'default', cf = cfg.codeFont || 'default', lig = isOn(cfg.codeLigatures) ? '1' : '0', igRm = !!cfg.ignoreReducedMotion, tvOn = getThoughtTranslateMode() !== 'off', tv = tvOf(), scOn = isCaretOn(), om = onOffMode('omniModule'), lt = ltOf(), vm = vmOf();
-const contrastFallback = needsThemeContrast();
+const contrastFallback = needsThemeContrast(thStr);
 const tc = telCfg(), csV = ['1', thStr, themeOv, getEffPal(), getLightPreset(), mLv, pm, getTargetFps(), tel, tc[0], aoMode('effortSliderModule'), onOffMode('effortMemory'), getThoughtTranslateMode(), getAccentTone(), toOnOff(!contrastFallback && isOn(cfg.hostAccent)), cn, cRad, cfg.scrollBottomMotion, cf, lig, String(getAmbientFloat()), cfg.darkAura, cfg.darkAuraStyle, cfg[K_HL], toOnOff(cfg.homeUsagePanel !== false), cfg.homeGlowColor || 'follow', cfg.composer, getPrismRimMode(), cfg.spinnerTone === 'camp' ? 'camp' : 'classic', toOnOff(cfg.titlebarIconBlend !== false), toOnOff(contrastFallback || !isOff(cfg.convTextColor)), cfg.logoInk === 'foreground' ? 'foreground' : 'accent', cfg.sidebar, toOnOff(cfg.sidebarCompact), cfg.sidebarNavFold, lang, tc[1], tc[2], tc[3], vm, vm];
 const mtKey = [lang, cfg.chatFont, cfg.chatFontCustom, cfg.chatFontWeight, cfg.uiFontSize, cfg.uiFont, cfg.uiFontCustom, cf, cfg.codeFontCustom, lig, cn, cRad, +isCompOn(), pm].join('|');
 const rootSig = [csV, mtKey, natL, om, lt, cfg.sidebarStudio, +igRm, +isBatterySavingActive(), +tvOn, tv, +scOn, +isExtTheme(), +(cfg[K_SRST] !== false), +ha(html, BLUR_ATTR), +ha(html, 'data-ag-pp-open'), +!!D.hidden, cfg.customCss || '', cfg.ambientGlowStyle !== 'aura' ? 1 : 0].join('|');
@@ -773,7 +777,7 @@ if (tel !== lastAppliedTelemetry) { const p = lastAppliedTelemetry; lastAppliedT
 const rfO = () => { rippleCtl.refreshTheme?.(); convAuraCtl.sync?.(); convAuraCtl.refreshTheme?.(); invRim(); }, mKey = `${mLv}|${+igRm}|${pm}`;
 if (mKey !== lastAppliedMotion) { const p = lastAppliedMotion; lastAppliedMotion = mKey; p && safe(() => rippleCtl.sync?.()); rfO(); p && (dirtyFlags.c = true, syncHostAnimatedIcons(null), syncDs(), syncMP(latestPrimaryModelInfo)); }
 if (lang !== lastAppliedLang) { const p = lastAppliedLang; lastAppliedLang = lang; p && refreshOpenUiForLanguage(); }
-const tKey = getThemeKey();
+const tKey = getThemeKey(thStr, contrastFallback);
 tKey !== lastThemeKey ? (lastThemeKey = tKey, rfO(), safe(() => hostEnhancerCtl.onThemeChange?.()), syncTitleBarOv(false, extTh)) : forceAbsorbed && syncTitleBarOv(false);
 if (mtKey !== lastMetricsKey) { const h = lastMetricsKey !== ''; lastMetricsKey = mtKey; h && (invRim(), smoothCaretCtl.bumpMetricsEpoch?.(), qCaret(false, true, true)); }
 });

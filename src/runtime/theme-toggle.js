@@ -42,19 +42,6 @@
     }
   }
 
-  function requestAppearance(provider, mode) {
-    if (!provider) return 'unavailable';
-    const value = HOST_MODE[mode];
-    try {
-      if (provider.getState() === value) return 'matched';
-      const update = provider.pushUpdate(value);
-      update?.catch?.(() => console.warn('[Prism] Native appearance update rejected'));
-      return provider.getState() === value ? 'matched' : 'requested';
-    } catch {
-      return 'failed';
-    }
-  }
-
   function createThemeToggleController(ctx) {
     const { W, D, gC, sO, gL, isD, mR, aR, eO, oT, gM, sA } = ctx;
     const ST = setTimeout, CT = clearTimeout;
@@ -168,18 +155,75 @@
       tT = ST(() => { tT = 0; toast.remove(); }, 1800);
     };
 
-    const applyMode = (provider, mode, resolved) => {
-      const result = requestAppearance(provider, mode);
-      nativeResolved = result === 'matched' || result === 'requested' ? resolved : null;
-      dom(mode, de(), mode === 'auto' ? nativeResolved : null);
-      sO(mode); aR();
-      return result;
+    // The host can acknowledge a write asynchronously. Keep only the latest
+    // queued intent and never compare it against an in-flight provider value.
+    let flight = null;
+    let cfgApplied = null;
+    const applyMode = (provider, mode, resolved, done) => {
+      const generation = gn;
+      if (flight) {
+        flight.mode = mode;
+        flight.next = () => {
+          if (generation === gn) applyMode(provider, mode, resolved, done);
+        };
+        return 'requested';
+      }
+      const job = flight = { mode, timer: 0, next: null };
+      const settle = (status, actual) => {
+        if (flight !== job) return;
+        CT(job.timer);
+        flight = null;
+        if (isD()) return;
+        if (job.next) return job.next();
+        if (generation !== gn) return;
+        const failed = status === 'failed';
+        const selected = failed ? Object.keys(HOST_MODE).find(k => HOST_MODE[k] === actual) || 'auto' : mode;
+        cfgApplied = selected;
+        const effective = selected === 'auto' ? (osD() ? 'dark' : 'light') : selected;
+        nativeResolved = status === 'matched' ? effective : null;
+        if (failed) {
+          dom('auto', null, actual ? effective : null);
+          console.warn('[Prism] Native appearance update failed');
+          ctx.onError?.({ code: 'appearance_nav_missing' });
+        } else dom(mode, de(), mode === 'auto' ? nativeResolved : null);
+        sO(selected);
+        aR();
+        done?.(status, selected, failed ? (actual ? effective : dk() ? 'dark' : 'light') : nativeResolved || resolved);
+        return status;
+      };
+      if (!provider) return settle('unavailable');
+      const read = () => {
+        try { return provider.getState(); } catch { return null; }
+      };
+      const value = HOST_MODE[mode];
+      const fail = () => settle('failed', read());
+      const verify = (attempt = 0) => {
+        if (flight !== job) return;
+        const actual = read();
+        if (actual === value) return settle('matched');
+        if (attempt >= 5) return settle('failed', actual);
+        job.timer = ST(() => verify(attempt + 1), 32 << attempt);
+        return 'requested';
+      };
+      if (read() === value) return settle('matched');
+      let update;
+      try { update = provider.pushUpdate(value); } catch { return fail(); }
+      // The native state can already be authoritative before its Promise
+      // resolves. Preserve that immediate acknowledgement path.
+      if (read() === value) return settle('matched');
+      // Bound the host acknowledgement separately. The provider can remain
+      // pending forever, which must not block every subsequent user choice.
+      job.timer = ST(fail, 2000);
+      if (!update?.then) return verify();
+      if (update?.then) Promise.resolve(update).then(() => verify(), fail);
+      return 'requested';
     };
 
     const tg = (m = 'toggle', ox, oy) => {
       const h = de();
       if (isD() || !h) return { ok: false };
-      const nv = m === 'dark' || m === 'light' || m === 'auto' ? m : (pd ?? dk()) ? 'light' : 'dark';
+      const currentDark = flight ? (flight.mode === 'auto' ? osD() : flight.mode === 'dark') : dk();
+      const nv = m === 'dark' || m === 'light' || m === 'auto' ? m : (pd ?? currentDark) ? 'light' : 'dark';
       // User-initiated switch. Passive DOM observation and disposal stay local.
       const provider = themeProvider(W, D);
       const systemDark = nv === 'auto' ? osD() : undefined;
@@ -208,13 +252,13 @@
         }
       }
 
-      let pDone = 0;
-      const persistNow = () => { if (!pDone && ok()) { pDone = 1; try { eO(nv); } catch {} } };
       const cm = () => {
         if (!ok()) return;
-        d.nativeTheme = applyMode(provider, nv, rt);
-        persistNow();
-        try { W.dispatchEvent?.(new CustomEvent('ag-prism-theme-switch', { detail: { ...d, forceSlotSync: true, deferHeavy: Boolean(ext && (hadFrz || useVt)) } })); } catch {}
+        d.nativeTheme = applyMode(provider, nv, rt, (status, mode, effective) => {
+          Object.assign(d, { mode, themeOverride: mode, resolvedTheme: effective, effectiveTheme: effective, nativeTheme: status });
+          if (status !== 'failed') eO(mode);
+          W.dispatchEvent?.(new CustomEvent('ag-prism-theme-switch', { detail: { ...d, forceSlotSync: true, deferHeavy: Boolean(ext && (hadFrz || useVt)) } }));
+        });
       };
 
       let dn = 0;
@@ -223,7 +267,7 @@
         dn = 1;
         if (g !== gn) return;
         clrTr(ext);
-        if (!isD()) rAF(() => ST(() => { if (ok()) { persistNow(); try { oT(); } catch {} } }, 0));
+        if (!isD()) rAF(() => ST(() => { if (ok()) { try { oT(); } catch {} } }, 0));
       };
 
       if (useVt) {
@@ -240,7 +284,7 @@
           gT = ST(fn, 900);
         } else rAF(fn);
       } else { cm(); rAF(fn); }
-      return { ok: true, ...d };
+      return { ok: d.nativeTheme !== 'failed', ...d };
     };
 
     const mount = () => {
@@ -270,7 +314,7 @@
     };
 
     const stop = (full) => {
-      ++gn; CT(gT); CT(tT); CT(lp);
+      ++gn; CT(flight?.timer); flight = null; CT(gT); CT(tT); CT(lp);
       gT = tT = lp = 0;
       pd = null;
       de()?.classList?.remove?.(NT);
@@ -288,17 +332,22 @@
     // A confirmed settings change can arrive after the runtime has restarted
     // with an older snapshot. Apply it once, without a transition or save.
     const restoreMode = (mode) => {
-      if (isD() || pd !== null || mode !== ov() || !Object.hasOwn(HOST_MODE, mode)) return;
-      applyMode(themeProvider(W, D), mode, mode === 'auto' ? (osD() ? 'dark' : 'light') : mode);
+      if (isD() || flight || pd !== null || mode !== ov() || !Object.hasOwn(HOST_MODE, mode)) return;
+      applyMode(themeProvider(W, D), mode, mode === 'auto' ? (osD() ? 'dark' : 'light') : mode, null);
+    };
+    const applyConfig = (m = 1) => {
+      const want = ov();
+      if (pd === null && !flight && want !== cfgApplied) { cfgApplied = want; dom(want, de()); }
+      if (m) mount(); else syncBtn();
     };
     W.__agPrismToggleTheme = tg;
-    return { ov, dk, isWpOn, dom, syncBtn, mount, restoreMode, switching: () => pd !== null,
+    return { ov, dk, isWpOn, dom, syncBtn, mount, applyConfig, restoreMode, switching: () => pd !== null || !!flight,
       hasBtn: () => Boolean(bt && bt.isConnected), stop, dispose: () => stop(true) };
   }
 
-  function mountForDock({ W, D, S, sa, patchConfig, ok, isDead }) {
+  function mountForDock({ W, D, S, sa, patchConfig, ok, isDead, onError }) {
     const ctl = createThemeToggleController({
-      W, D, gC: () => S.config,
+      W, D, onError, gC: () => S.config,
       sO: (v) => { S.config.themeOverride = v; ok(() => W?.__agPrism?.sync?.({ themeOverride: v })); },
       gL: () => S.lang || S.config.language || 'en', isD: isDead,
       mR: () => (W?.__agPrismReducedMotion ? !!W.__agPrismReducedMotion(D, W) : (!S.config.ignoreReducedMotion && !!ok(() => W.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches))),
@@ -309,7 +358,7 @@
     });
     return {
       restoreMode: ctl.restoreMode, switching: ctl.switching,
-      sync: (m = 1) => { ok(() => ctl.dom(S.config.themeOverride || 'auto', D.documentElement)); if (m) ok(() => ctl.mount()); ok(() => ctl.syncBtn()); },
+      sync: (m = 1) => ok(() => ctl.applyConfig(m)),
       hasBtn: () => ctl.hasBtn(),
       dispose: () => ctl.dispose(),
     };

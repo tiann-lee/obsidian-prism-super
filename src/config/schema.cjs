@@ -129,6 +129,35 @@ function validateEffortMemoryMap(raw) {
   return out;
 }
 
+function sanitizeEffortMemoryPatch(raw) {
+  if (!isPlainRecordObject(raw)) return null;
+  const out = {};
+  for (const key of Object.keys(raw)) {
+    if (isForbiddenProtoKey(key) || key.length < 1 || key.length > 120 || CONTROL_CHAR_RE.test(key)) continue;
+    const val = raw[key];
+    if (typeof val === 'string' && EFFORT_MEMORY_LEVELS.has(val)) out[key] = val;
+  }
+  const keys = Object.keys(out);
+  if (keys.length <= MAX_EFFORT_MEMORY_KEYS) return out;
+  const capped = {};
+  for (let i = keys.length - MAX_EFFORT_MEMORY_KEYS; i < keys.length; i++) capped[keys[i]] = out[keys[i]];
+  return capped;
+}
+
+function mergeEffortMemoryMap(current, patch) {
+  const cleanPatch = sanitizeEffortMemoryPatch(patch);
+  if (cleanPatch === null) return null;
+  const cleanCur = validateEffortMemoryMap(current) || {};
+  const merged = { ...cleanCur, ...cleanPatch };
+  const allKeys = Object.keys(merged);
+  if (allKeys.length <= MAX_EFFORT_MEMORY_KEYS) return merged;
+  const out = {};
+  for (let i = allKeys.length - MAX_EFFORT_MEMORY_KEYS; i < allKeys.length; i++) {
+    out[allKeys[i]] = merged[allKeys[i]];
+  }
+  return out;
+}
+
 function validateSingleThemePrefBucket(raw) {
   if (!isPlainRecordObject(raw)) return null;
   if (Object.prototype.hasOwnProperty.call(raw, '__proto__')) return null;
@@ -656,6 +685,8 @@ module.exports = {
   normalizeHiddenDockTabs,
   validateFeaturesConfig,
   validateEffortMemoryMap,
+  mergeEffortMemoryMap,
+  sanitizeEffortMemoryPatch,
   validateThemePrefs,
   validateConfigEntry,
   isPerformanceModeExplicit,

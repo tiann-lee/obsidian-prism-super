@@ -105,6 +105,11 @@ function updateConfigBatch(entriesObj) {
   const patch = {};
   let count = 0;
   for (const [k, v] of Object.entries(entriesObj)) {
+    if (k === 'effortMemoryMap' && typeof cdpMod.sanitizeEffortMemoryPatch === 'function') {
+      const cleanEffort = cdpMod.sanitizeEffortMemoryPatch(v);
+      if (cleanEffort !== null) { patch[k] = cleanEffort; count += 1; }
+      continue;
+    }
     if (validateConfigEntry(k, v)) {
       patch[k] = v;
       count += 1;
@@ -115,6 +120,9 @@ function updateConfigBatch(entriesObj) {
   const current = readConfig();
   if (Object.prototype.hasOwnProperty.call(reconciledPatch, 'compatSeeded') && reconciledPatch.compatSeeded === true && current?.compatSeeded !== false) {
     return true;
+  }
+  if (Object.prototype.hasOwnProperty.call(reconciledPatch, 'effortMemoryMap') && typeof cdpMod.mergeEffortMemoryMap === 'function') {
+    reconciledPatch.effortMemoryMap = cdpMod.mergeEffortMemoryMap(current.effortMemoryMap, reconciledPatch.effortMemoryMap);
   }
   const next = { ...current, ...reconciledPatch };
   writeConfig(next);

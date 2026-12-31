@@ -488,3 +488,193 @@ test('native host i18n: bare ZH/EN model labels, chrome prefixes, orchestrator b
   assert.match(tcSrc, /h\|hr\|小时\|小時/);
   assert.match(tcSrc, /breadcrumb\|面包屑\|麵包屑/);
 });
+
+test('#effort-memory-preserve partial effortMemoryMap patches merge instead of wiping other models, and stale localStorage never overrides config map', () => {
+  const rootDir = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
+  const schema = require(path.join(rootDir, 'src', 'config', 'schema.cjs'));
+  assert.deepEqual(schema.mergeEffortMemoryMap(
+    { 'Gemini Neon': 'high', 'Claude Opus 5.5': 'medium' },
+    { 'Gemini Neon': 'low', 'Claude Sonnet 5.5': 'max' }
+  ), { 'Gemini Neon': 'low', 'Claude Opus 5.5': 'medium', 'Claude Sonnet 5.5': 'max' });
+  assert.deepEqual(schema.mergeEffortMemoryMap({ 'Gemini Neon': 'high' }, {}), { 'Gemini Neon': 'high' });
+  assert.deepEqual(schema.mergeEffortMemoryMap({ a: 'high' }, { a: 'ultra', b: 'medium' }), { a: 'high', b: 'medium' }, 'ultra-only per-key filtered, valid keys in same patch still merge');
+  assert.equal(schema.mergeEffortMemoryMap({ a: 'high' }, 'bad-input'), null, 'non-object patch rejected');
+  assert.equal(schema.validateConfigEntry('effortMemoryMap', { m1: 'ultra' }), false, 'schema validator contract unchanged');
+
+  // 1) Cold start when localStorage only has a partial model map and config has 4: merged memory must include all 4 and never emit a destructive partial patch
+  const e1 = createFakeDom();
+  e1.lsMap.set('ag.prism.effortMemory.v1', JSON.stringify({ v: 1, models: { 'Gemini Neon': 'high' }, orch: {} }));
+  const savedPatches = [];
+  const cfgObj = {
+    effortMemoryMap: {
+      'Gemini Neon': 'high',
+      'Claude Opus 5.5': 'medium',
+      'Claude Sonnet 5.5': 'medium',
+      'Gemini Helium': 'medium',
+    },
+  };
+  e1.win.__agPrism = {
+    getState: () => ({ cfg: cfgObj }),
+    saveSettingsBatch(patch) { savedPatches.push(patch); if (patch?.effortMemoryMap) cfgObj.effortMemoryMap = patch.effortMemoryMap; },
+  };
+  const guard = upstreamLib.installEffortMemoryGuard({
+    document: e1.doc, window: e1.win, MutationObserver: null,
+  });
+  try {
+    const mem = guard.getMemory();
+    assert.equal(mem.models['Gemini Neon'], 'high');
+    assert.equal(mem.models['Claude Opus 5.5'], 'medium');
+    assert.equal(mem.models['Claude Sonnet 5.5'], 'medium');
+    assert.equal(mem.models['Gemini Helium'], 'medium');
+    assert.equal(savedPatches.length, 0, 'cold-start merge must not immediately overwrite config');
+  } finally {
+    guard.stop();
+  }
+
+  // 2) Late-arriving config effortMemoryMap (e.g. after refreshConfig) updates existing keys too and preserves cfgRef sync hash
+  const e2 = createFakeDom();
+  e2.lsMap.set('ag.prism.effortMemory.v1', JSON.stringify({ v: 1, models: { 'Gemini Neon': 'high' }, orch: {} }));
+  let liveCfg = {};
+  const e2Patches = [];
+  e2.win.__agPrism = {
+    getState: () => ({ cfg: liveCfg }),
+    saveSettingsBatch(patch) { e2Patches.push(patch); },
+  };
+  const trig2 = e2.doc.createElement('button');
+  trig2.setAttribute('data-testid', 'model-selector-trigger');
+  const neonMed = { label: 'Gemini Neon (Medium)', value: 1531 };
+  const neonHigh = { label: 'Gemini Neon (High)', value: 1532 };
+  const fiberProps = {
+    selectedModel: neonHigh,
+    modelOptions: [neonMed, neonHigh],
+    effortIndex: new Map([['gemini-neon', new Map([['medium', neonMed], ['high', neonHigh]])]]),
+  };
+  trig2.__reactFiber$test = { memoizedProps: { value: fiberProps }, return: null };
+  e2.doc.body.appendChild(trig2);
+  const guard2 = upstreamLib.installEffortMemoryGuard({
+    document: e2.doc, window: e2.win, MutationObserver: null,
+  });
+  try {
+    assert.equal(guard2.getMemory().models['Gemini Neon'], 'high', 'localStorage value seeds initial map');
+    liveCfg = { effortMemoryMap: { 'Claude Opus 5.5': 'medium', 'Gemini Neon': 'low' } };
+    guard2.rescan();
+    assert.equal(guard2.getMemory().models['Gemini Neon'], 'low', 'late config value must win over stale localStorage cache');
+    assert.equal(guard2.getMemory().models['Claude Opus 5.5'], 'medium');
+  } finally {
+    guard2.stop();
+  }
+});
+
+test('#effort-memory-store updateConfigBatchWithResult merges effortMemoryMap against disk config', async () => {
+  const os = require('node:os');
+  const { createConfigStore } = require('../src/config/store.cjs');
+  const { ChannelOrchestrator } = await import('../src/daemon/channel-orchestrator.mjs');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'prism-effort-map-'));
+  try {
+    const store = createConfigStore({ rootDir: tmp });
+    const diskEm = { 'Gemini Neon': 'high', 'Claude Opus 5.5': 'medium', 'Claude Sonnet 5.5': 'medium', 'Gemini Helium': 'medium' };
+    store.writeConfig({ ...store.readConfig(), effortMemoryMap: diskEm });
+    const schemaMod = require('../src/config/schema.cjs');
+    const fakeCdp = {
+      validateConfigEntry: (k, v) => {
+        if (k === 'effortMemoryMap') return schemaMod.validateEffortMemoryMap(v) !== null;
+        return true;
+      },
+      readConfig: () => store.readConfig(),
+      reconcileConfigAliases: (v) => schemaMod.reconcileConfigAliases(v),
+      invalidateConfigCache: () => store.invalidateConfigCache(),
+    };
+    const orch = new ChannelOrchestrator({
+      rootDir: tmp,
+      sessionRegistry: { sessions: new Map() },
+      getCdp: () => fakeCdp,
+    });
+
+    const res = orch.updateConfigBatchWithResult({ effortMemoryMap: { 'Gemini Neon': 'low' } });
+    assert.equal(res.ok, true);
+    assert.deepEqual(store.readConfig().effortMemoryMap, {
+      'Gemini Neon': 'low', 'Claude Opus 5.5': 'medium', 'Claude Sonnet 5.5': 'medium', 'Gemini Helium': 'medium',
+    });
+    const resEmpty = orch.updateConfigBatchWithResult({ effortMemoryMap: {} });
+    assert.equal(resEmpty.ok, true);
+    assert.deepEqual(store.readConfig().effortMemoryMap, {
+      'Gemini Neon': 'low', 'Claude Opus 5.5': 'medium', 'Claude Sonnet 5.5': 'medium', 'Gemini Helium': 'medium',
+    });
+    // Explicit resetPreferences-style full snapshot via store.writeConfig still replaces cleanly
+    store.writeConfig({ ...store.readConfig(), effortMemoryMap: {} });
+    assert.deepEqual(store.readConfig().effortMemoryMap, {});
+
+    // Partial patch containing schema-unsupported levels (ultra/off) must still persist sibling valid keys & never wipe disk keys
+    store.writeConfig({ ...store.readConfig(), effortMemoryMap: diskEm });
+    const resPartial = orch.updateConfigBatchWithResult({ effortMemoryMap: { 'Gemini Neon': 'ultra', 'Claude Opus 5.5': 'high' } });
+    assert.equal(resPartial.ok, true);
+    assert.deepEqual(store.readConfig().effortMemoryMap, {
+      'Gemini Neon': 'high', 'Claude Opus 5.5': 'high', 'Claude Sonnet 5.5': 'medium', 'Gemini Helium': 'medium',
+    });
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('#effort-memory-ultra-priority local ultra/off survive stale disk high, Map saves persist objects, and ultra changes never emit config IPC', () => {
+  // 1) localStorage has ultra/off while config map still holds stale high -> local non-schema level wins, and scan() keeps it
+  const e = createFakeDom();
+  e.lsMap.set('ag.prism.effortMemory.v1', JSON.stringify({
+    v: 1,
+    models: { 'Gemini Neon': 'ultra', 'Gemini Hydrogen': 'off', 'Gemini Argon': 'medium' },
+    orch: {},
+  }));
+  const cfgObj = { effortMemoryMap: { 'Gemini Neon': 'high', 'Gemini Hydrogen': 'high', 'Gemini Argon': 'high' } };
+  const saved = [];
+  e.win.__agPrism = {
+    getState: () => ({ cfg: cfgObj }),
+    saveSettingsBatch(patch) { saved.push(patch); },
+  };
+  const guard = upstreamLib.installEffortMemoryGuard({
+    document: e.doc, window: e.win, MutationObserver: null,
+  });
+  try {
+    assert.equal(guard.getMemory().models['Gemini Neon'], 'ultra');
+    assert.equal(guard.getMemory().models['Gemini Hydrogen'], 'off');
+    assert.equal(guard.getMemory().models['Gemini Argon'], 'high', 'schema-storable level still prefers config map');
+
+    // Reopen memory via guard restart and via host-bridge read -> ultra/off still win over stale disk high
+    const hbMem = hostBridge.readSharedEffortMemory(e.win, e.doc);
+    assert.equal(hbMem.models['Gemini Neon'], 'ultra');
+    assert.equal(hbMem.models['Gemini Hydrogen'], 'off');
+    assert.equal(hbMem.models['Gemini Argon'], 'high');
+  } finally {
+    guard.stop();
+  }
+
+  // 2) Map serialization never writes {} and preserves sibling keys from existing localStorage
+  const e2 = createFakeDom();
+  e2.lsMap.set('ag.prism.effortMemory.v1', JSON.stringify({
+    v: 1, models: { 'Gemini Kept': 'low' }, orch: { 'Kept Orch': 'medium' },
+  }));
+  const medOpt = { label: 'Gemini Kept (Medium)', value: 4101 };
+  const highOpt = { label: 'Gemini Kept (High)', value: 4102 };
+  const fiberProps = {
+    selectedModel: highOpt,
+    modelOptions: [medOpt, highOpt],
+    effortIndex: new Map([['gemini-kept', new Map([['medium', medOpt], ['high', highOpt]])]]),
+  };
+  const trig = e2.doc.createElement('button');
+  trig.setAttribute('data-testid', 'model-selector-trigger');
+  trig.__reactFiber$test = { memoizedProps: { value: fiberProps }, return: null };
+  e2.doc.body.appendChild(trig);
+  const g2 = upstreamLib.installEffortMemoryGuard({
+    document: e2.doc, window: e2.win, MutationObserver: null,
+  });
+  try {
+    assert.equal(g2.getMemory().models['Gemini Kept'], 'low', 'in-memory Map is seeded from stored object');
+    fiberProps.selectedModel = highOpt;
+    g2.rescan();
+    const persisted = JSON.parse(e2.lsMap.get('ag.prism.effortMemory.v1'));
+    assert.ok(persisted.models && typeof persisted.models === 'object' && !Array.isArray(persisted.models));
+    assert.ok(Object.keys(persisted.models).length > 0, 'Map serialization writes real entries instead of {}');
+    assert.ok(persisted.orch && typeof persisted.orch === 'object');
+  } finally {
+    g2.stop();
+  }
+});

@@ -37,7 +37,7 @@
   const ANTIFRUSTRATION_CSS = [
     '@keyframes ag-af-dot-pulse{0%,100%{opacity:.78;transform:scale(1);}50%{opacity:1;transform:scale(1.18);}}',
     'html[data-ag-cs-style]{',
-    '& .ag-af-new-out-dot{position:absolute;top:-2px;right:-2px;width:6px;height:6px;border-radius:999px;background:var(--ag-prism-accent);box-shadow:0 0 0 1.5px var(--ag-prism-bg-popover);pointer-events:none;will-change:opacity,transform;animation:ag-af-dot-pulse 1.8s ease-in-out infinite;}',
+    '& .ag-af-new-out-dot{position:fixed;left:0;top:0;right:auto;bottom:auto;width:6px;height:6px;margin:0;border-radius:999px;background:var(--ag-prism-accent);box-shadow:0 0 0 1.5px var(--ag-prism-bg-popover);pointer-events:none;z-index:2147483000;will-change:opacity,transform;animation:ag-af-dot-pulse 1.8s ease-in-out infinite;}',
     '&[data-ag-cs-motion="off"] .ag-af-new-out-dot{animation:none !important;}',
     '& .ag-af-perm-folded{max-height:54px !important;overflow:hidden !important;position:relative;}',
     '& .ag-af-perm-item-hidden{display:none !important;}',
@@ -126,6 +126,8 @@
     let pendingTopShiftH = 0, pendingTopShiftTs = 0;
     let userScrollDownTs = 0, userScrollUpTs = -1e12, userPtrDownTs = 0, lastSwitchAt = -1e12, hasScrollSample = false;
     let restoringScroll = false, hasNewOutput = false, restoreRaf = 0, ptrHeld = false;
+    let lastSnapAtMs = -1e12, dotMounted = false, dotTitleVal = '', dotFullCheckAt = -1e12, dotLeft = -1, dotTop = -1;
+    let permScanAt = -1e12;
     const vpUnsubs = [];
     // #270 state
     let lastChimeAt = -1e12, lastNotifyAt = -1e12, suppressedChimes = 0, suppressedNotifies = 0;
@@ -153,7 +155,6 @@
     }
 
     const distFromBottom = (vp, sh, st) => Math.max(0, (sh !== undefined ? sh : (Number(vp?.scrollHeight) || 0)) - (st !== undefined ? st : (Number(vp?.scrollTop) || 0)) - (Number(vp?.clientHeight) || 0));
-    const checkedPosBtns = new WeakSet();
     const isActiveStreaming = () => Boolean(doc?.querySelector?.('[data-testid="status-loading-spinner"], [data-ag-turn-running="1"]'));
 
     function consumeTopPrependShift(sh, top, dist) {
@@ -188,39 +189,66 @@
       return fallback;
     }
 
-    function updateNewOutputDot() {
+    function removeNewOutputDot() {
+      if (!dotEl && !dotMounted) return;
+      try { dotEl?.remove?.(); } catch {}
+      try { doc.querySelectorAll?.('.ag-af-new-out-dot')?.forEach?.((n) => n.remove()); } catch {}
+      dotEl = null; dotMounted = false; dotTitleVal = ''; dotLeft = -1; dotTop = -1;
+    }
+
+    function updateNewOutputDot(forceCheck = false) {
       if (dead || !doc) return;
       const show = Boolean(locked && hasNewOutput && curVp);
-      const scrollBtn = show ? findBottomBtn() : null;
-      const nb = scrollBtn?.querySelector?.('[data-testid="scroll-to-bottom-unread-badge"]');
-      const hasNativeBadge = Boolean(nb && !nb.hidden && nb.getAttribute?.('aria-hidden') !== 'true' && nb.style?.display !== 'none' && nb.style?.visibility !== 'hidden');
-      if (!show || !scrollBtn || hasNativeBadge) {
-        try { dotEl?.remove?.(); } catch {}
-        try { doc.querySelectorAll?.('.ag-af-new-out-dot')?.forEach?.((n) => n.remove()); } catch {}
-        dotEl = null;
+      if (!show) { removeNewOutputDot(); return; }
+      const dotParent = doc.body || doc.documentElement;
+      if (!dotParent) return;
+      const tNow = nowFn();
+      const needsScan = forceCheck || !dotEl || dotEl.isConnected === false || dotEl.parentNode !== dotParent || (tNow - dotFullCheckAt >= 1000);
+      const scrollBtn = needsScan || dotEl ? findBottomBtn() : null;
+      if (!scrollBtn) {
+        if (needsScan) {
+          try { doc.querySelectorAll?.('.ag-af-new-out-dot')?.forEach?.((n) => n.remove()); } catch {}
+          dotEl = null; dotMounted = false; dotTitleVal = ''; dotLeft = -1; dotTop = -1; dotFullCheckAt = tNow;
+        }
         return;
       }
-      try { doc.querySelectorAll?.('.ag-af-new-out-dot')?.forEach?.((n) => { if (n !== dotEl || n.parentNode !== scrollBtn) n.remove(); }); } catch {}
-      if (!dotEl || dotEl.isConnected === false || dotEl.parentNode !== scrollBtn) {
+      const nb = scrollBtn.querySelector?.('[data-testid="scroll-to-bottom-unread-badge"]');
+      const hasNativeBadge = Boolean(nb && !nb.hidden && nb.getAttribute?.('aria-hidden') !== 'true' && nb.style?.display !== 'none' && nb.style?.visibility !== 'hidden');
+      if (hasNativeBadge) { removeNewOutputDot(); dotFullCheckAt = tNow; return; }
+      if (needsScan) {
+        try { doc.querySelectorAll?.('.ag-af-new-out-dot')?.forEach?.((n) => { if (n !== dotEl) n.remove(); }); } catch {}
+        dotFullCheckAt = tNow;
+      }
+      if (!dotEl || dotEl.isConnected === false || dotEl.parentNode !== dotParent) {
         try { dotEl?.remove?.(); } catch {}
         dotEl = markOwned(doc.createElement('span'));
         dotEl.className = 'ag-af-new-out-dot';
         dotEl.setAttribute('aria-hidden', 'true');
-        if (!checkedPosBtns.has(scrollBtn)) {
-          checkedPosBtns.add(scrollBtn);
-          if (scrollBtn.style && (!scrollBtn.style.position || scrollBtn.style.position === 'static')) {
-            try { if (win?.getComputedStyle?.(scrollBtn)?.position === 'static') scrollBtn.style.position = 'relative'; } catch {}
-          }
-        }
-        scrollBtn.appendChild(dotEl);
+        dotParent.appendChild(dotEl);
+        dotMounted = true;
+        dotTitleVal = '';
+        dotLeft = -1; dotTop = -1;
       }
-      dotEl.setAttribute('title', tr('newOutput'));
+      if (isFn(scrollBtn.getBoundingClientRect)) {
+        const r = scrollBtn.getBoundingClientRect();
+        if (r && (r.width || r.height || r.right || r.bottom)) {
+          const nextL = Math.round(r.right - 4), nextT = Math.round(r.top - 2);
+          if (nextL !== dotLeft) { dotEl.style.left = `${nextL}px`; dotLeft = nextL; }
+          if (nextT !== dotTop) { dotEl.style.top = `${nextT}px`; dotTop = nextT; }
+        }
+      }
+      const nextTitle = tr('newOutput');
+      if (dotTitleVal !== nextTitle) {
+        dotEl.setAttribute('title', nextTitle);
+        dotTitleVal = nextTitle;
+      }
     }
 
     function unbindViewport() {
       while (vpUnsubs.length) try { vpUnsubs.pop()(); } catch {}
       ptrHeld = false;
       curVp = null;
+      lastSnapAtMs = -1e12;
     }
 
     function onViewportWheel(ev) {
@@ -241,6 +269,16 @@
       }
     }
 
+    function onKeyDownCapture(ev) {
+      if (dead || !ev || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      const k = ev.key;
+      if (k !== 'ArrowDown' && k !== 'PageDown' && k !== 'End' && !(k === ' ' && !ev.shiftKey)) return;
+      const rawT = ev.target;
+      const tg = rawT?.nodeType === 3 ? rawT.parentElement : rawT;
+      if (tg?.closest?.('input,textarea,select,[contenteditable="true"],[contenteditable=""],[role="textbox"],[role="combobox"]')) return;
+      userScrollDownTs = nowFn();
+    }
+
     function onViewportPointerDown() {
       if (dead) return;
       userPtrDownTs = nowFn();
@@ -254,7 +292,7 @@
       const sh = Number(curVp.scrollHeight) || 0;
       const dist = distFromBottom(curVp, sh, top);
       if (curCid && resolveCascadeId(win, doc) !== curCid) {
-        lastSwitchAt = tNow; hasScrollSample = false;
+        lastSwitchAt = tNow; hasScrollSample = false; lastSnapAtMs = -1e12;
         lastTop = top; lastScrollH = sh; lastDist = dist;
         return;
       }
@@ -262,16 +300,23 @@
       if (locked) {
         if (!userDriving && top > lockedTop + 24) {
           if (consumeTopPrependShift(sh, top, dist)) return;
+          if (tNow - lastSnapAtMs < 50) { lastScrollH = sh; lastDist = dist; return; }
+          lastSnapAtMs = tNow;
           restoringScroll = true;
-          try { curVp.scrollTop = lockedTop; } finally { restoringScroll = false; }
+          try {
+            if (isFn(curVp.scrollTo)) curVp.scrollTo({ top: lockedTop, behavior: 'instant' });
+            else curVp.scrollTop = lockedTop;
+          } finally { restoringScroll = false; }
           hasNewOutput = true;
+          lastTop = lockedTop; lastScrollH = sh; lastDist = distFromBottom(curVp, sh, lockedTop);
           updateNewOutputDot();
           return;
         }
         if (dist <= SCROLL_UNLOCK_DIST_PX) {
           locked = false; hasNewOutput = false; lastTop = top; lastScrollH = sh; lastDist = dist; pendingTopShiftH = 0; hasScrollSample = true;
+          lastSnapAtMs = -1e12;
           lru.delete(curCid);
-          updateNewOutputDot();
+          updateNewOutputDot(true);
           return;
         }
         lockedTop = top; lastTop = top; lastScrollH = sh; lastDist = dist; hasScrollSample = true;
@@ -333,6 +378,7 @@
       }
       if (switchedCid) {
         ptrHeld = false;
+        lastSnapAtMs = -1e12;
         userPtrDownTs = userScrollDownTs = -1e12;
         curCid = cid;
         lastSwitchAt = nowFn();
@@ -531,11 +577,14 @@
       clickTarget.addEventListener('click', onDocClickCapture, true);
       for (const e of PTR_EVS) clickTarget.addEventListener(e, onPtrCapture, true);
       clickTarget.addEventListener('blur', onPtrCapture);
+      clickTarget.addEventListener('keydown', onKeyDownCapture, true);
     }
 
-    function sync(snap) {
+    function sync(snap, forceFull) {
       if (dead) return;
-      ensureStyle(); syncScrollGuard(snap); syncPermissionCards();
+      ensureStyle(); syncScrollGuard(snap);
+      const tNow = nowFn();
+      if (forceFull !== false || tNow - permScanAt >= 800) { permScanAt = tNow; syncPermissionCards(); }
     }
 
     function destroy() {
@@ -545,6 +594,7 @@
         clickTarget.removeEventListener('click', onDocClickCapture, true);
         for (const e of PTR_EVS) clickTarget.removeEventListener(e, onPtrCapture, true);
         clickTarget.removeEventListener('blur', onPtrCapture);
+        clickTarget.removeEventListener('keydown', onKeyDownCapture, true);
       } catch {}
       if (restoreRaf) { try { win?.cancelAnimationFrame?.(restoreRaf); } catch {} restoreRaf = 0; }
       unbindViewport(); restoreAlertCooldown();
@@ -563,6 +613,7 @@
     }
 
     try { doc?.querySelectorAll?.('.ag-af-side-bar')?.forEach?.((n) => { try { n.remove(); } catch {} }); } catch {}
+    try { doc?.querySelectorAll?.('.ag-af-new-out-dot')?.forEach?.((n) => { try { n.remove(); } catch {} }); } catch {}
     installAlertCooldown(); sync();
     return {
       sync, readScrollSnapshot, destroy,

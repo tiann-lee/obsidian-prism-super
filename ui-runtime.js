@@ -135,15 +135,16 @@ try {
 const isF = !!(fF || b?.[K_FR]), cb = expAlias(stripMeta(b)), bJ = SJ(cb);
 const pR = LS.getItem(K_FCFG), pO = pj(pR), sLC = readLsObj(K_LC), sP = readLsObj(K_PR), ms = { ...sLC, ...sP };
 const co = isO(ov) ? stripMeta(ov) : null, ho = !!(co && O.keys(co).length);
-if (pL || ro) return normCfg({ ...cb, ...ms });
+const emMerge = () => { const m = { ...(isO(ms.effortMemoryMap) ? ms.effortMemoryMap : {}), ...(isO(cb.effortMemoryMap) ? cb.effortMemoryMap : {}), ...(ho && isO(co.effortMemoryMap) ? co.effortMemoryMap : {}) }, lm = isO(ms.effortMemoryMap) ? ms.effortMemoryMap : {}; for (const [k, v] of O.entries(lm)) if (typeof v === 'string' && !/^(?:low|medium|high|xhigh|max)$/.test(v) && Object.prototype.hasOwnProperty.call(m, k)) m[k] = v; return O.keys(m).length || isO(ms.effortMemoryMap) || isO(cb.effortMemoryMap) ? { effortMemoryMap: m } : {}; };
+if (pL || ro) return normCfg({ ...cb, ...ms, ...emMerge() });
 sLC && LS.removeItem?.(K_LC);
 isF && pR !== bJ && LS.setItem(K_FCFG, bJ);
-if (isF && !ho) { const nx = { ...ms, ...cb }; wCfg(nx); return normCfg(nx); }
+if (isF && !ho) { const nx = { ...ms, ...cb, ...emMerge() }; wCfg(nx); return normCfg(nx); }
 let mut = 0;
 if (pO) for (const [k, v] of O.entries(cb)) k !== K_CS && SJ(pO[k]) !== SJ(v) && (O.assign(ms, expAlias({ [k]: v })), mut = 1);
 ho && (O.assign(ms, expAlias(co)), mut = 1);
 delete ms[K_CS]; (mut || (!sP && sLC)) && wCfg(ms);
-return normCfg({ ...cb, ...ms });
+return normCfg({ ...cb, ...ms, ...emMerge() });
 } catch { return normCfg({ ...stripMeta(b), ...stripMeta(ov) }); }
 };
 

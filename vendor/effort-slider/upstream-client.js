@@ -1491,48 +1491,55 @@ if (_isF(MO) && !(findAntigravityPanel(d) || findAntigravityTrigger(d))) {
 }
 return { stop: () => { obs?.disconnect(); obs = null; detach(); }, rescan: scan, getCurrent: () => cur };
 }
-var EFFORT_MEMORY_KEY = "ag.prism.effortMemory.v1", _EFF_V = Object.create(null), _EFF_CFG_RE = /^(?:low|medium|high|xhigh|ultra|max)$/, _BAD_EFF_KEY = /^(?:__proto__|constructor|prototype)$/, _CTRL_EFF_RE = /[\x00-\x1f\x7f]/, _EFF_CFG_CAP = 32;
+var EFFORT_MEMORY_KEY = "ag.prism.effortMemory.v1", _EFF_V = Object.create(null), _EFF_CFG_OK = { low: 1, medium: 1, high: 1, xhigh: 1, max: 1 }, _BAD_EFF_KEY = /^(?:__proto__|constructor|prototype)$/, _CTRL_EFF_RE = /[\x00-\x1f\x7f]/, _EFF_CFG_CAP = 32;
 AG_EFFORT_ORDER.forEach((k) => { _EFF_V[k] = 1; });
 function _okEffKey(k) { return Boolean(k && k.length <= 120 && !_BAD_EFF_KEY.test(k) && !_CTRL_EFF_RE.test(k)); }
 function _readCfgEffMem(w, explicitMap) {
+try { var c = (w?.__agPrism || w?.__agClaudeStyle)?.getState?.()?.cfg?.effortMemoryMap; if (c && typeof c === "object" && !Array.isArray(c) && Object.keys(c).length) return c; } catch {}
 if (explicitMap && typeof explicitMap === "object" && !Array.isArray(explicitMap)) return explicitMap;
-try { var c = (w?.__agPrism || w?.__agClaudeStyle)?.getState?.()?.cfg?.effortMemoryMap; if (c && typeof c === "object" && !Array.isArray(c)) return c; } catch {}
 return null;
 }
 function _toFlatEffMem(m1, m2) {
-var ent = [], out = {};
-var push = (m, pfx) => { if (!m) return; m.forEach((v, rawK) => { var k = String(rawK || "").trim().replace(/^orch:/i, ""), fk = pfx ? "orch:" + k : k, vv = String(v || "").trim().toLowerCase(); if (_okEffKey(k) && _okEffKey(fk) && _EFF_CFG_RE.test(vv)) ent.push([fk, vv]); }); };
+var out = {};
+var tmp = {};
+var push = (m, pfx) => { if (!m) return; m.forEach((v, rawK) => { var k = String(rawK || "").trim().replace(/^orch:/i, ""), fk = pfx ? "orch:" + k : k, vv = String(v || "").trim().toLowerCase(); if (_okEffKey(k) && _okEffKey(fk) && _EFF_CFG_OK[vv]) { delete tmp[fk]; tmp[fk] = vv; } }); };
 push(m1, false); push(m2, true);
-for (var i = Math.max(0, ent.length - _EFF_CFG_CAP); i < ent.length; i++) out[ent[i][0]] = ent[i][1];
+var allK = Object.keys(tmp).slice(-_EFF_CFG_CAP).sort();
+for (var i = 0; i < allK.length; i++) out[allK[i]] = tmp[allK[i]];
 return out;
 }
 function _loadEffMem(w, explicitCfgMap) {
 var o = { models: new Map(), orch: new Map() };
-var f = (src, dst, flat) => {
+var f = (src, dst, flat, fromCfg) => {
 if (!src || typeof src !== "object" || Array.isArray(src)) return;
 var ks = Object.keys(src);
 for (var i = 0; i < ks.length; i++) {
 var rawK = ks[i], kk = String(rawK || "").trim(), v = String(src[rawK] || "").trim().toLowerCase();
 if (!_okEffKey(kk) || !_EFF_V[v]) continue;
-if (flat && kk.indexOf("orch:") === 0) { var ok = kk.slice(5).trim(); if (_okEffKey(ok) && o.orch.size < 64) o.orch.set(ok, v); }
-else if (dst.size < 64) dst.set(kk, v);
+if (flat && kk.indexOf("orch:") === 0) { var ok = kk.slice(5).trim(); if (_okEffKey(ok)) { var prevO = o.orch.get(ok); if (fromCfg && prevO && !_EFF_CFG_OK[prevO]) continue; o.orch.delete(ok); o.orch.set(ok, v); } }
+else { var prevM = dst.get(kk); if (fromCfg && prevM && !_EFF_CFG_OK[prevM]) continue; dst.delete(kk); dst.set(kk, v); }
 }
 };
-f(_readCfgEffMem(w, explicitCfgMap), o.models, true);
 var s = resolveStorage(w);
-if (!s) return o;
+if (s) {
 try {
 var p = JSON.parse(s.getItem(EFFORT_MEMORY_KEY) || "null");
 if (p && typeof p === "object") { f(p.models, o.models, false); f(p.orch, o.orch, false); }
 } catch {}
+}
+f(_readCfgEffMem(w, explicitCfgMap), o.models, true, true);
+while (o.models.size > 64) o.models.delete(o.models.keys().next().value);
+while (o.orch.size > 64) o.orch.delete(o.orch.keys().next().value);
 return o;
 }
 function _saveEffMem(w, m1, m2, cfgRef) {
 var s = resolveStorage(w);
 if (s) {
 try {
-var d = (m) => { var o = Object.create(null), a = m ? Array.from(m.entries()) : []; for (var i = Math.max(0, a.length - 64); i < a.length; i++) { var k = String(a[i][0] || "").trim(), v = String(a[i][1] || "").trim().toLowerCase(); if (_okEffKey(k) && _EFF_V[v]) o[k] = v; } return o; };
-s.setItem(EFFORT_MEMORY_KEY, JSON.stringify({ v: 1, models: d(m1), orch: d(m2) }));
+var prev = null;
+try { prev = JSON.parse(s.getItem(EFFORT_MEMORY_KEY) || "null"); } catch {}
+var d = (m, p) => { var o = Object.create(null), put = (src) => { if (!src || typeof src !== "object") return; var a = src instanceof Map ? Array.from(src.entries()) : Object.entries(src); for (var j = 0; j < a.length; j++) { var k = String(a[j][0] || "").trim(), v = String(a[j][1] || "").trim().toLowerCase(); if (_okEffKey(k) && _EFF_V[v]) { delete o[k]; o[k] = v; } } }; put(p); put(m); var ks = Object.keys(o); while (ks.length > 64) delete o[ks.shift()]; return o; };
+s.setItem(EFFORT_MEMORY_KEY, JSON.stringify({ v: 1, models: d(m1, prev && prev.models), orch: d(m2, prev && prev.orch) }));
 } catch {}
 }
 if (!cfgRef) return;
@@ -1581,7 +1588,8 @@ if (!memOnly) installStyles(doc);
 var rememberEffort = memOnly ? true : opts.rememberEffort !== false;
 var _loadedMem = rememberEffort ? _loadEffMem(win, opts.effortMemoryMap) : { models: new Map(), orch: new Map() };
 var _effMap = _loadedMem.models, _orchEffMap = _loadedMem.orch, _lastHostEff = new Map();
-var _cfgMemRef = { j: JSON.stringify(_toFlatEffMem(_effMap, _orchEffMap)), h: Boolean(_readCfgEffMem(win, opts.effortMemoryMap)) };
+var _initCfgEm = _readCfgEffMem(win, opts.effortMemoryMap);
+var _cfgMemRef = { j: JSON.stringify(_toFlatEffMem(_effMap, _orchEffMap)), c: _initCfgEm && Object.keys(_initCfgEm).length ? JSON.stringify(_initCfgEm) : "" };
 var _curEffMap = () => (rememberEffort ? _effMap : null);
 var _recEff = (m, b, e) => { if (!rememberEffort || !b || !e || !_EFF_V[e] || m.get(b) === e) return; m.delete(b); m.set(b, e); _saveEffMem(win, _effMap, _orchEffMap, _cfgMemRef); };
 var _syncHostEff = (isO, b, e, m) => {
@@ -2134,13 +2142,23 @@ _withMut(() => { var liveCtx = getLiveContext(); if (liveCtx) _syncAgDom(liveCtx
 }
 function scan() {
 if (_intMutDepth > 0) return;
-if (rememberEffort && !_cfgMemRef.h) {
+if (rememberEffort) {
 var _lateC = _readCfgEffMem(win, opts.effortMemoryMap);
-if (_lateC) {
-var _lateLd = _loadEffMem(null, _lateC);
-_lateLd.models.forEach((v, k) => { if (!_effMap.has(k)) _effMap.set(k, v); });
-_lateLd.orch.forEach((v, k) => { if (!_orchEffMap.has(k)) _orchEffMap.set(k, v); });
-_cfgMemRef.j = JSON.stringify(_toFlatEffMem(_lateLd.models, _lateLd.orch)); _cfgMemRef.h = true;
+if (_lateC && typeof _lateC === "object" && Object.keys(_lateC).length) {
+var _lateJson = JSON.stringify(_lateC);
+if (_lateJson !== _cfgMemRef.c) {
+for (var _lk of Object.keys(_lateC)) {
+var _lv = String(_lateC[_lk] || "").trim().toLowerCase();
+if (!_okEffKey(_lk) || !_EFF_V[_lv]) continue;
+if (_lk.indexOf("orch:") === 0) { var _lok = _lk.slice(5).trim(); if (_okEffKey(_lok)) { var _prevLo = _orchEffMap.get(_lok); if (_prevLo && !_EFF_CFG_OK[_prevLo]) continue; _orchEffMap.delete(_lok); _orchEffMap.set(_lok, _lv); } }
+else { var _prevLm = _effMap.get(_lk); if (_prevLm && !_EFF_CFG_OK[_prevLm]) continue; _effMap.delete(_lk); _effMap.set(_lk, _lv); }
+}
+while (_effMap.size > 64) _effMap.delete(_effMap.keys().next().value);
+while (_orchEffMap.size > 64) _orchEffMap.delete(_orchEffMap.keys().next().value);
+_cfgMemRef.c = _lateJson;
+_cfgMemRef.j = JSON.stringify(_toFlatEffMem(_effMap, _orchEffMap));
+_saveEffMem(win, _effMap, _orchEffMap, null);
+}
 }
 }
 _withMut(() => {
@@ -2272,7 +2290,7 @@ if(memOnly){if(onMC)doc.removeEventListener?.("click",onMC,true);lk=null;_clrSib
 rescan:()=>{scan();bP();},
 setRememberEffort:(on)=>{
 var nx=on!==false;if(nx===rememberEffort)return;rememberEffort=nx;_lastHostEff.clear();
-if(nx){var ld=_loadEffMem(win,opts.effortMemoryMap);ld.models.forEach((v,k)=>{if(!_effMap.has(k))_effMap.set(k,v);});ld.orch.forEach((v,k)=>{if(!_orchEffMap.has(k))_orchEffMap.set(k,v);});_cfgMemRef.j=JSON.stringify(_toFlatEffMem(_effMap,_orchEffMap));}
+if(nx){var ld=_loadEffMem(win,opts.effortMemoryMap);ld.models.forEach((v,k)=>{_effMap.delete(k);_effMap.set(k,v);});ld.orch.forEach((v,k)=>{_orchEffMap.delete(k);_orchEffMap.set(k,v);});_cfgMemRef.j=JSON.stringify(_toFlatEffMem(_effMap,_orchEffMap));var _cm=_readCfgEffMem(win,opts.effortMemoryMap);_cfgMemRef.c=_cm&&Object.keys(_cm).length?JSON.stringify(_cm):"";}
 else{_effMap.clear();_orchEffMap.clear();_cfgMemRef.j="{}";}
 scan();
 },

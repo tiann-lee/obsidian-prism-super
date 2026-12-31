@@ -186,7 +186,7 @@
           : { activeTurnEl, dirtyTurns: useDirty };
         gallery.syncTurns(turns, galOpts);
       }
-      if (anti) anti.sync(scrollSnap);
+      if (anti) anti.sync(scrollSnap, forceFull);
       if (custNav) custNav.sync();
     }
 

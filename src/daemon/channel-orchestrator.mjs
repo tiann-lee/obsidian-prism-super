@@ -54,7 +54,7 @@ import {
 import { verifyAndHealEntry, verifyAndHealEntryUnlocked } from './session-heal.mjs';
 
 const require = createRequire(import.meta.url);
-const { syncMascotFeatureOnPatch } = require('../config/schema.cjs');
+const { syncMascotFeatureOnPatch, mergeEffortMemoryMap, sanitizeEffortMemoryPatch } = require('../config/schema.cjs');
 
 export class ChannelOrchestrator {
   constructor(deps = {}) {
@@ -622,6 +622,11 @@ export class ChannelOrchestrator {
     const validPatch = {};
     let count = 0;
     for (const [k, v] of Object.entries(entriesObj)) {
+      if (k === 'effortMemoryMap') {
+        const cleanEffort = sanitizeEffortMemoryPatch(v);
+        if (cleanEffort !== null) { validPatch[k] = cleanEffort; count += 1; }
+        continue;
+      }
       if (cdp.validateConfigEntry(k, v)) {
         validPatch[k] = v;
         count += 1;
@@ -634,6 +639,9 @@ export class ChannelOrchestrator {
     }
     const cfgPath = path.join(this._rootDir, 'config.json');
     const expandedPatch = typeof cdp.reconcileConfigAliases === 'function' ? cdp.reconcileConfigAliases(validPatch) : validPatch;
+    if (Object.prototype.hasOwnProperty.call(expandedPatch, 'effortMemoryMap')) {
+      expandedPatch.effortMemoryMap = mergeEffortMemoryMap(current.effortMemoryMap, expandedPatch.effortMemoryMap);
+    }
     const next = syncMascotFeatureOnPatch(current, expandedPatch, { ...current, ...expandedPatch });
     try {
       this._configFingerprintTracker.recordSelfWrite(next);

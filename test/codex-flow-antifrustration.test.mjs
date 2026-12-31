@@ -323,6 +323,7 @@ test('S3 #267: scroll-up lock blocks host hijack, shows 6px dot on scroll-bottom
   vp.scrollTop = 1400; // at bottom
   const scrollBtn = doc.createElement('button');
   scrollBtn.className = 'agy-scroll-bottom';
+  scrollBtn.getBoundingClientRect = () => ({ left: 1068, right: 1100, top: 879, bottom: 911, width: 32, height: 32 });
   conv.appendChild(vp);
   conv.appendChild(scrollBtn);
   doc.body.appendChild(conv);
@@ -342,8 +343,12 @@ test('S3 #267: scroll-up lock blocks host hijack, shows 6px dot on scroll-bottom
   vp.dispatchEvent({ type: 'scroll' });
   assert.equal(vp.scrollTop, 500, 'scroll-up lock must block host auto-scroll hijack');
   assert.equal(doc.querySelector('.ag-af-new-out-pill'), null, 'legacy floating pill must be deleted');
-  const dot = scrollBtn.querySelector('.ag-af-new-out-dot');
-  assert.ok(dot, 'subtle 6px dot must mount on .agy-scroll-bottom');
+  const dot = doc.querySelector('.ag-af-new-out-dot');
+  assert.ok(dot, 'subtle 6px dot must mount');
+  assert.equal(dot.parentNode, doc.body, 'dot mounts on body position:fixed so button contain:paint cannot clip it');
+  assert.equal(scrollBtn.querySelector('.ag-af-new-out-dot'), null);
+  assert.equal(dot.style.left, '1096px');
+  assert.equal(dot.style.top, '877px');
   assert.equal(dot.getAttribute('aria-hidden'), 'true');
   assert.ok(dot.getAttribute('title'));
 
@@ -499,7 +504,7 @@ test('S3 #266 & #267 unread-badge yield: retires legacy side-bar & dead subagent
   vp.scrollTop = 200;
   doc.body.appendChild(vp);
   ctl.sync({ locked: true, hasNewOutput: true, vp });
-  assert.equal(scrollBtn.querySelector('.ag-af-new-out-dot'), null, 'dot must yield when native unread badge is visible');
+  assert.equal(doc.querySelector('.ag-af-new-out-dot'), null, 'dot must yield when native unread badge is visible');
 
   ctl.destroy();
   assert.equal(subPane.querySelector('.ag-af-side-bar'), null);
@@ -876,7 +881,9 @@ test('Issue #419: AGY 2.40.0 dual .agy-scroll-bottom mounts dot strictly on bott
     assert.equal(ctl.getDebugState().hasNewOutput, true);
     assert.equal(ctl.getDebugState().lruSize, 1);
     assert.equal(topBtn.querySelector('.ag-af-new-out-dot'), null, 'Dot must never mount on top-4 Scroll to Top button');
-    assert.ok(bottomBtn.querySelector('.ag-af-new-out-dot'), 'Dot must mount on bottom-4 Scroll to Bottom button');
+    assert.ok(doc.querySelector('.ag-af-new-out-dot'), 'Dot must mount for bottom-4 Scroll to Bottom button');
+    assert.equal(doc.querySelector('.ag-af-new-out-dot').parentNode, doc.body);
+    assert.equal(bottomBtn.querySelector('.ag-af-new-out-dot'), null, 'Dot must not be a child of button (contain:paint clipping)');
 
     // 2) Clicking top-4 button records userScrollUpTs and does NOT unlock or clear dot/LRU
     now = 2500;
@@ -885,7 +892,7 @@ test('Issue #419: AGY 2.40.0 dual .agy-scroll-bottom mounts dot strictly on bott
     assert.equal(ctl.getDebugState().locked, true, 'Top button click must not unlock scroll lock');
     assert.equal(ctl.getDebugState().hasNewOutput, true);
     assert.equal(ctl.getDebugState().lruSize, 1);
-    assert.ok(bottomBtn.querySelector('.ag-af-new-out-dot'));
+    assert.ok(doc.querySelector('.ag-af-new-out-dot'));
 
     // 3) Clicking bottom-4 button (via inner child) immediately unlocks, clears dot, and deletes LRU
     now = 3200;
@@ -1007,4 +1014,175 @@ test('S3 #267 overlay scrollbar: held drag on host overlay-scrollbar outside the
   assert.equal(getWinListenerCount(), 0, 'destroy() must remove click + pointer capture and blur listeners');
   win.dispatchEvent({ type: 'pointerdown', button: 0, target: thumb });
   assert.equal(ctl.getDebugState().ptrHeld, false);
+});
+
+test('S3 #267 keyboard down-scroll & snap-back coalescing: PageDown/ArrowDown/Space never fight user, non-user jumps still snap back cleanly', () => {
+  const { win, doc, getWinListenerCount } = createMiniDom('/conversations/conv-kb');
+  let now = 1000;
+  const conv = doc.createElement('div');
+  conv.setAttribute('data-testid', 'conversation-view');
+  conv.setAttribute('data-cascade-id', 'conv-kb');
+  const vp = doc.createElement('div');
+  vp.setAttribute('data-testid', 'autoscroll-viewport');
+  vp.scrollHeight = 4000;
+  vp.clientHeight = 600;
+  vp.scrollTop = 3400;
+  const scrollBtn = doc.createElement('button');
+  scrollBtn.className = 'agy-scroll-bottom bottom-4';
+  let topWrites = 0, lastWritten = 0;
+  Object.defineProperty(vp, 'scrollTop', {
+    get() { return lastWritten; },
+    set(v) { topWrites += 1; lastWritten = Number(v) || 0; },
+    configurable: true,
+  });
+  conv.appendChild(vp);
+  conv.appendChild(scrollBtn);
+  doc.body.appendChild(conv);
+
+  lastWritten = 3400;
+  const ctl = antiMod.createAntiFrustrationController({ win, doc, getLang: () => 'en', now: () => now });
+  try {
+    // Bind viewport via explicit sync (createController's initial sync ran before listeners / with initial snapshot)
+    ctl.sync({ vp, cid: 'conv-kb', top: 3400, sh: 4000, dist: 0 }, true);
+    now = 2000;
+    ctl.sync({ vp, cid: 'conv-kb', top: 3400, sh: 4000, dist: 0 }, true);
+    // Lock at 2000 by wheel up
+    vp.dispatchEvent({ type: 'wheel', deltaY: -200 });
+    vp.scrollTop = 2000;
+    vp.dispatchEvent({ type: 'scroll' });
+    assert.equal(ctl.getDebugState().locked, true);
+
+    // Non-user jump down 120px -> snaps back to 2000 once
+    now += 200;
+    topWrites = 0;
+    vp.scrollTop = 2120;
+    vp.dispatchEvent({ type: 'scroll' });
+    assert.equal(vp.scrollTop, 2000, 'non-user jump must snap back to lockedTop');
+    assert.equal(topWrites, 2, 'one external write + one snap-back write');
+
+    // Trailing async scroll event reentry within 50ms must NOT write scrollTop again
+    const writesAfterFirst = topWrites;
+    vp.scrollTop = 2130; // simulate host smooth-scroll trailing frame
+    now += 20;
+    // Note: setting scrollTop directly is external write; scroll event within 50ms is coalesced
+    vp.dispatchEvent({ type: 'scroll' });
+    assert.equal(topWrites, writesAfterFirst + 1, 'coalesced trailing frame must not trigger a second snap write');
+
+    // After coalescing window (>50ms), non-user jump snaps again
+    now += 100;
+    topWrites = 0;
+    vp.scrollTop = 2150;
+    vp.dispatchEvent({ type: 'scroll' });
+    assert.equal(vp.scrollTop, 2000, 'later non-user jump still snaps back');
+    assert.equal(topWrites, 2);
+
+    // Repeated snap-backs must write dot title at most once and query document for dot at most once per 1s
+    const dot = doc.querySelector('.ag-af-new-out-dot');
+    assert.ok(dot, 'dot mounted');
+    let dotTitleSets = 0;
+    const origDotSetAttribute = dot.setAttribute.bind(dot);
+    dot.setAttribute = (k, v) => { if (k === 'title') dotTitleSets += 1; return origDotSetAttribute(k, v); };
+    let dotQsaCalls = 0;
+    const origDocQsa = doc.querySelectorAll;
+    doc.querySelectorAll = (sel) => { if (sel === '.ag-af-new-out-dot') dotQsaCalls += 1; return origDocQsa(sel); };
+    let snapWrites = 0;
+    const origScrollTo = vp.scrollTo.bind(vp);
+    vp.scrollTo = (arg) => { snapWrites += 1; return origScrollTo(arg); };
+    for (let i = 0; i < 15; i++) {
+      now += 52; // > 50ms coalescing window, total 780ms stays inside the 1000ms full-check window
+      vp.scrollTop = 2200 + i;
+      vp.dispatchEvent({ type: 'scroll' });
+    }
+    assert.equal(snapWrites, 15, 'every spaced non-user jump still snaps back once');
+    assert.equal(dotTitleSets, 0, 'unchanged title must not be re-set across 15 snap-backs');
+    assert.equal(dotQsaCalls, 0, 'redundant global dot queries must be skipped while dot is mounted');
+
+    // Keyboard PageDown in non-input target drives user scroll (no snap-back) and unlocks near bottom
+    now += 100;
+    win.dispatchEvent({ type: 'keydown', key: 'PageDown', target: doc.body });
+    vp.scrollTop = 2150;
+    vp.dispatchEvent({ type: 'scroll' });
+    assert.equal(vp.scrollTop, 2150, 'PageDown user scroll must not snap back');
+    now += 100;
+    win.dispatchEvent({ type: 'keydown', key: 'ArrowDown', target: doc.body });
+    vp.scrollTop = 3300;
+    vp.dispatchEvent({ type: 'scroll' });
+    assert.equal(vp.scrollTop, 3300);
+    now += 100;
+    win.dispatchEvent({ type: 'keydown', key: 'ArrowDown', target: doc.body });
+    vp.scrollTop = vp.scrollHeight - vp.clientHeight - 20; // dist 20 < 48
+    vp.dispatchEvent({ type: 'scroll' });
+    assert.equal(ctl.getDebugState().locked, false, 'keyboard scroll to bottom unlocks');
+    assert.equal(doc.querySelector('.ag-af-new-out-dot'), null);
+
+    // Re-lock, then verify Shift+Space and input target keydown do NOT count as down-scroll driver
+    now += 100;
+    vp.dispatchEvent({ type: 'wheel', deltaY: -200 });
+    vp.scrollTop = 1800;
+    vp.dispatchEvent({ type: 'scroll' });
+    assert.equal(ctl.getDebugState().locked, true);
+    const inputEl = doc.createElement('textarea');
+    doc.body.appendChild(inputEl);
+    now += 500; // expire any prior down driver
+    win.dispatchEvent({ type: 'keydown', key: 'ArrowDown', target: inputEl });
+    vp.scrollTop = 1900;
+    vp.dispatchEvent({ type: 'scroll' });
+    assert.equal(vp.scrollTop, 1800, 'ArrowDown inside textarea must not drive chat viewport');
+
+    now += 500;
+    win.dispatchEvent({ type: 'keydown', key: ' ', shiftKey: true, target: doc.body });
+    vp.scrollTop = 1950;
+    vp.dispatchEvent({ type: 'scroll' });
+    assert.equal(vp.scrollTop, 1800, 'Shift+Space scrolls UP, must not drive down');
+
+    now += 500;
+    win.dispatchEvent({ type: 'keydown', key: ' ', shiftKey: false, target: doc.body });
+    vp.scrollTop = 1950;
+    vp.dispatchEvent({ type: 'scroll' });
+    assert.equal(vp.scrollTop, 1950, 'unshifted Space scrolls down and is user-driven');
+  } finally {
+    ctl.destroy();
+  }
+  assert.equal(getWinListenerCount(), 0, 'all capture listeners (incl. keydown) removed on destroy');
+});
+
+test('S3 #269 permission-card scan throttle: background sync(forceFull=false) throttles to 800ms, explicit sync scans immediately', () => {
+  const { win, doc } = createMiniDom('/conversations/conv-perm-throttle');
+  let now = 1000;
+  const vp = doc.createElement('div');
+  vp.setAttribute('data-testid', 'autoscroll-viewport');
+  doc.body.appendChild(vp);
+
+  let permQueries = 0;
+  const origQsa = doc.querySelectorAll;
+  doc.querySelectorAll = (sel) => {
+    if (typeof sel === 'string' && sel.includes('inline-permission-card')) permQueries += 1;
+    return origQsa(sel);
+  };
+
+  const ctl = antiMod.createAntiFrustrationController({ win, doc, getLang: () => 'en', now: () => now });
+  try {
+    const initQueries = permQueries;
+    assert.ok(initQueries >= 1, 'init sync() scans once');
+
+    const perm = doc.createElement('div');
+    perm.setAttribute('data-testid', 'inline-permission-card');
+    const long1 = doc.createElement('code');
+    long1.textContent = 'x'.repeat(120);
+    perm.appendChild(long1);
+    doc.body.appendChild(perm);
+
+    // Background sync false within 800ms must skip permission scan
+    permQueries = 0;
+    ctl.sync(null, false);
+    assert.equal(permQueries, 0, 'throttled background sync must not scan permissions within 800ms');
+    assert.equal(ctl.getDebugState().foldedCount, 0);
+
+    // Explicit sync() (forceFull undefined) scans immediately
+    ctl.sync();
+    assert.equal(permQueries, 1);
+    assert.equal(ctl.getDebugState().foldedCount, 1);
+  } finally {
+    ctl.destroy();
+  }
 });

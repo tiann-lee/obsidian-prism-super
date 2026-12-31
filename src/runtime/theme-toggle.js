@@ -168,11 +168,19 @@
       tT = ST(() => { tT = 0; toast.remove(); }, 1800);
     };
 
+    const applyMode = (provider, mode, resolved) => {
+      const result = requestAppearance(provider, mode);
+      nativeResolved = result === 'matched' || result === 'requested' ? resolved : null;
+      dom(mode, de(), mode === 'auto' ? nativeResolved : null);
+      sO(mode); aR();
+      return result;
+    };
+
     const tg = (m = 'toggle', ox, oy) => {
       const h = de();
       if (isD() || !h) return { ok: false };
       const nv = m === 'dark' || m === 'light' || m === 'auto' ? m : (pd ?? dk()) ? 'light' : 'dark';
-      // Only a user action writes Appearance. Passive sync and disposal stay local.
+      // User-initiated switch. Passive DOM observation and disposal stay local.
       const provider = themeProvider(W, D);
       const systemDark = nv === 'auto' ? osD() : undefined;
       const autoDark = typeof systemDark === 'boolean' && (provider || (sn && sn[4] !== systemDark))
@@ -204,10 +212,7 @@
       const persistNow = () => { if (!pDone && ok()) { pDone = 1; try { eO(nv); } catch {} } };
       const cm = () => {
         if (!ok()) return;
-        d.nativeTheme = requestAppearance(provider, nv);
-        nativeResolved = d.nativeTheme === 'matched' || d.nativeTheme === 'requested' ? rt : null;
-        dom(nv, h, nv === 'auto' ? nativeResolved : null);
-        sO(nv); aR();
+        d.nativeTheme = applyMode(provider, nv, rt);
         persistNow();
         try { W.dispatchEvent?.(new CustomEvent('ag-prism-theme-switch', { detail: { ...d, forceSlotSync: true, deferHeavy: Boolean(ext && (hadFrz || useVt)) } })); } catch {}
       };
@@ -280,8 +285,15 @@
       }
     };
 
+    // A confirmed settings change can arrive after the runtime has restarted
+    // with an older snapshot. Apply it once, without a transition or save.
+    const restoreMode = (mode) => {
+      if (isD() || pd !== null || mode !== ov() || !Object.hasOwn(HOST_MODE, mode)) return;
+      applyMode(themeProvider(W, D), mode, mode === 'auto' ? (osD() ? 'dark' : 'light') : mode);
+    };
     W.__agPrismToggleTheme = tg;
-    return { ov, dk, isWpOn, dom, syncBtn, mount, hasBtn: () => Boolean(bt && bt.isConnected), stop, dispose: () => stop(true) };
+    return { ov, dk, isWpOn, dom, syncBtn, mount, restoreMode, switching: () => pd !== null,
+      hasBtn: () => Boolean(bt && bt.isConnected), stop, dispose: () => stop(true) };
   }
 
   function mountForDock({ W, D, S, sa, patchConfig, ok, isDead }) {
@@ -296,6 +308,7 @@
       gM: (fn) => fn(), sA: sa,
     });
     return {
+      restoreMode: ctl.restoreMode, switching: ctl.switching,
       sync: (m = 1) => { ok(() => ctl.dom(S.config.themeOverride || 'auto', D.documentElement)); if (m) ok(() => ctl.mount()); ok(() => ctl.syncBtn()); },
       hasBtn: () => ctl.hasBtn(),
       dispose: () => ctl.dispose(),

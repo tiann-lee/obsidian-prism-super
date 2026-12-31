@@ -210,3 +210,47 @@ test('superseded or disposed transitions never write obsolete native modes or Pr
   assert.deepEqual(updates, []);
   assert.deepEqual(patches, [{ themeOverride: 'dark' }]);
 });
+
+test('A newer saved Dock mode repairs stale host and chat state after a reload without another save', () => {
+  const { hydCfg } = require('../vendor/prism-dock/dock-host-trigger.js');
+  const { S, controller, native, doc, updates, patches } = createHost();
+  const noop = () => {};
+  const R = {
+    S, D: doc, gT: () => controller, sAT: noop, uH: noop, dPr: noop,
+    ht: { thm: noop, lay: noop },
+    aCfg(patch) {
+      if (patch.themeOverride === S.config.themeOverride) return {};
+      Object.assign(S.config, patch);
+      return patch;
+    },
+  };
+  try {
+    hydCfg(R, { themeOverride: 'light' }, 0);
+    assert.equal(native.mode, 2);
+    assert.equal(doc.documentElement.getAttribute('data-ag-cs-theme'), 'light');
+    assert.equal(doc.documentElement.getAttribute('data-ag-cs-conv-text-color'), 'off');
+    assert.equal(doc.querySelector('#ag-prism-theme-toggle').getAttribute('data-override'), 'light');
+    hydCfg(R, { themeOverride: 'light' }, 0);
+    assert.deepEqual(updates, [2]);
+    assert.deepEqual(patches, []);
+  } finally { controller.dispose(); }
+});
+
+test('An earlier Dock read cannot supersede a pending theme transition', () => {
+  const { hydCfg } = require('../vendor/prism-dock/dock-host-trigger.js');
+  const { S, W, doc, controller, updates, patches } = createHost();
+  let commit;
+  doc.startViewTransition = fn => { commit = fn; };
+  try {
+    W.__agPrismToggleTheme('light');
+    const cfg = { themeOverride: 'dark', language: 'en' };
+    hydCfg({ S, tC: controller, aCfg(patch) {
+      assert.deepEqual(patch, { language: 'en' });
+      return {};
+    } }, cfg, 0);
+    assert.equal(cfg.themeOverride, 'dark');
+    commit();
+    assert.deepEqual(updates, [2]);
+    assert.deepEqual(patches, [{ themeOverride: 'light' }]);
+  } finally { controller.dispose(); }
+});

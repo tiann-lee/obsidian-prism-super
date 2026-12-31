@@ -281,8 +281,11 @@ function syncShell(R,cfg,wpState){
 function hydCfg(R,cfg,bEp){
   const{S,D,aCfg,dPr,ht,sAT,uH}=R;
   const pT=S.theme,pL=S.lang,pM=S.agyDockManaged,pAt=S.activeTab;
+  // A settings read may finish before the view transition commits its local write.
+  if(R.tC?.switching?.()&&'themeOverride' in cfg){cfg={...cfg};delete cfg.themeOverride;}
   const u=aCfg(cfg,!0,bEp,!1),ks=u?Object.keys(u):[];
   if(!ks.length)return;
+  if('themeOverride' in u)R.gT?.()?.restoreMode?.(u.themeOverride);
   sAT();ht.thm();ht.lay();uH();ht.syncWidth?.();
   if(syncNeedsDraw(S,R.m,R.sr,D,ks,{tabChanged:S.activeTab!==pAt,thCh:S.theme!==pT||S.lang!==pL||S.agyDockManaged!==pM,themeCh:S.theme!==pT,langCh:S.lang!==pL,mgrCh:S.agyDockManaged!==pM}))dPr();
 }

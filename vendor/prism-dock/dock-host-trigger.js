@@ -87,10 +87,10 @@ function createDockHostTrigger(R){
 }
 const unp=(s,sp)=>{const o={};for(const p of s.split(';')){const[g,vs]=p.split('=');if(!sp)o[g]=vs;else for(const x of vs.split(' ')){const[k,v]=x.split(':');o[k]=g+(v||k);}}return F(o);};
 const CLASSIC_SKIN_KEYS=new Set(['palette','lightPreset','darkAura','darkAuraStyle','accentTone','cornerStyle','logoInk']);
-const keyToTab=(k)=>((k==='themeId'||k==='borealisHomePreset'||CLASSIC_SKIN_KEYS.has(k))?'themes':k==='mascot'?'mascot':(k==='promptEnhancer'||k.startsWith('thought'))?'ai':/^(?:theme|motion|chatFont|codeFont|codeLig|uiFont|terminalFont|customCss|customAssets|visualAccents|ambient|home|hostAccent|convRipple|convTextColor|userBubble|permissionIconTone|spinnerTone|titlebarIconBlend|batterySaver|composerRestyle|composerRadius|composerPrismRim|placeholderStyle)/.test(k)?'appearance':/^(?:telemetry|effort|periodic|composer|sidebar|sidePanel|contextGuard|compactThreshold|project|smoothCaret|scrollBottom|contextMenu|omni|linkTarget|inlineDiff|strictInputFocus)/.test(k)?'workspace':/^(?:codexFlow|sideStage|nativeSkin)/.test(k)?'system':'system');
+const keyToTab=(k)=>((k==='themeId'||k==='borealisHomePreset'||CLASSIC_SKIN_KEYS.has(k))?'themes':k==='mascot'?'mascot':(k==='promptEnhancer'||k.startsWith('thought'))?'ai':/^(?:theme|motion|targetFps|performanceMode|ignoreReducedMotion|chatFont|codeFont|codeLig|uiFont|terminalFont|customCss|customAssets|visualAccents|ambient|home|hostAccent|convRipple|convTextColor|userBubble|permissionIconTone|spinnerTone|titlebarIconBlend|batterySaver|composerRestyle|composerRadius|composerPrismRim|placeholderStyle)/.test(k)?'appearance':/^(?:telemetry|effort|periodic|composer|sidebar|sidePanel|contextGuard|compactThreshold|project|smoothCaret|scrollBottom|contextMenu|omni|linkTarget|inlineDiff|strictInputFocus)/.test(k)?'workspace':/^(?:codexFlow|sideStage|nativeSkin)/.test(k)?'system':'system');
 const[WP_I18N,KEY_I18N,VAL_I18N]=[
   'wp=enabled:MasterEnable directorMood:OpticsMood stage:OpticsStage fit:Fit opacity:Opacity blurPx:Blur pauseOnBlur:PauseBlur adaptiveTint:AdaptiveTint bottomAura:BottomAura',
-  'app=themeId:ThemeId borealisHomePreset:BorealisHomePreset uiFontSize:UiFontSize chatFontWeight:ChatFontWeight userBubbleStyle:UserBubbleStyle permissionIconTone:PermissionIconTone convTextColor:ConvTextColor hostAccent:HostAccent homeUsagePanel:HomeUsagePanel homeGlowColor:HomeGlowColor spinnerTone:SpinnerTone titlebarIconBlend:TitlebarIconBlend uiFont:UiFont uiFontCustom:UiFontCustom terminalFont:TerminalFont terminalFontCustom:TerminalFontCustom customCss:CustomCss;=pollIntervalMs:sysPollInterval prismDockPinned:actPin mascot:masGrpRoster hiddenDockTabs:sysModulesTitle features.dockWidthPx:dockResizeLabel telemetryCardOrder:wsTelCardOrder telemetryMetrics:wsTelMetrics composerRestyle:wsComposerRestyle composerRadius:wsComposerRadius composerPrismRim:wsComposerPrismRim placeholderStyle:wsPlaceholderStyle codexFlow:modTitleCodexSuite',
+  'app=ambientGlowCustomHex:AmbientGlowHex themeId:ThemeId borealisHomePreset:BorealisHomePreset uiFontSize:UiFontSize chatFontWeight:ChatFontWeight userBubbleStyle:UserBubbleStyle permissionIconTone:PermissionIconTone convTextColor:ConvTextColor hostAccent:HostAccent homeUsagePanel:HomeUsagePanel homeGlowColor:HomeGlowColor spinnerTone:SpinnerTone titlebarIconBlend:TitlebarIconBlend uiFont:UiFont uiFontCustom:UiFontCustom terminalFont:TerminalFont terminalFontCustom:TerminalFontCustom customCss:CustomCss;=pollIntervalMs:sysPollInterval prismDockPinned:actPin mascot:masGrpRoster hiddenDockTabs:sysModulesTitle features.dockWidthPx:dockResizeLabel telemetryCardOrder:wsTelCardOrder telemetryMetrics:wsTelMetrics composerRestyle:wsComposerRestyle composerRadius:wsComposerRadius composerPrismRim:wsComposerPrismRim placeholderStyle:wsPlaceholderStyle codexFlow:modTitleCodexSuite',
   'ao.=warm host prism:glowPrism rainbow:glowRainbow cyber:glowCyber sunset:glowSunset aurora:glowAurora plasma:glowPlasma tinted aura duotone neon subtle vivid follow cobalt iris amber mono sharp soft accent custom studio full ultra native camp obsidian:obs balanced:bal crystal:crys alabaster:alab foreground:fg default:def system-sans:sysSans medium:med performance:perf quality:qual nerd-mono:nerdMono;appTheme=dark:Dark light:Light;wpStage=melt:Melt island:Island aperture:Aperture;wpMood=editorial:Editorial focus:Focus;wpFit=cover:Cover contain:Contain;mas=crab:Crab minis:Minis quad:Quad quad-minis:QuadMinis;aiThought=machine:Machine ai:Llm llm:Llm;dock.ai.=preload expand bilingual;dock.sys.=stable:channelStable beta:channelBeta;ws=keyboard3d:Picker3d compact:Compact both:Both builtin:SidePane external:External smooth:Smooth instant:Instant silver:PrismRimSilver pill:RadPill round:RadRound',
 ].map((s)=>unp(s,1));
 const LANG_NAMES=unp('zh-CN=简体中文;zh-TW=繁體中文;en=English;ja=日本語;ko=한국어;es=Español;fr=Français;de=Deutsch;tr=Türkçe;vi=Tiếng Việt;pt-BR=Português (BR);ru=Русский');
@@ -118,6 +118,17 @@ function collectMods(S,DEF,SKIP,st){
 }
 const UF=F({pollIntervalMs:' ms',ambientIntensity:'%',targetFps:' FPS',compactThreshold:'%'});
 function formatModVal(t,lg,tL,k,v){
+  if(k==='placeholderStyle')return t(v==='host'?'wsHost':'wsStudio');
+  if(k==='telemetryMetrics'&&v)return String(v).split(',').filter(Boolean).map(metric=>{
+    const key='wsMet'+metric[0].toUpperCase()+metric.slice(1);
+    const label=t(key);
+    return label&&label!==key?label:metric;
+  }).join(', ');
+  if((k==='ambientGlowHeight'||k==='ambientGlowDensity')&&Number.isFinite(+v))return Math.round(+v*100)+'%';
+  if(k==='ambientGlowCellSize')return v+' px';
+  if(k==='ambientGlowSpeed')return v+'x';
+  if(k==='ambientGlowStyle'&&v==='ascii')return 'ASCII';
+  if(k==='ambientGlowStyle'&&v==='aura')return t('ao.glowAura');
   if(k==='composerPrismRim'&&v==='on')return t('wsPrismRimOn');
   if(k==='userBubbleStyle'&&v==='prism')return t('ao.prism');
   if(v===true||v==='on')return t('dock.common.on');if(v===false||v==='off')return t('ao.off');
@@ -132,9 +143,13 @@ function formatModVal(t,lg,tL,k,v){
   if(k==='chatFontWeight'&&s==='medium')return t('ao.fwMed');
   return VAL_I18N[s]?t(VAL_I18N[s]):s;
 }
-function resolveModTitle(o,ms,ctx,t){
+function resolveModTitle(o,ms,ctx,t,items){
   if(o.wpField&&WP_I18N[o.wpField])return t(WP_I18N[o.wpField]);
-  let x=0;try{x=isF(ms?.[o.tab]?.getSearchItems)?ms[o.tab].getSearchItems(ctx):0;}catch{}
+  let x=items?.get(o.tab);
+  if(x===undefined){
+    try{x=ms?.[o.tab]?.getSearchItems?.(ctx)??null;}catch{x=null;}
+    items?.set(o.tab,x);
+  }
   if(Array.isArray(x)){const h=x.find((u)=>u&&(u.key===o.key||u.id===`${o.tab}:${o.key}`)),l=h&&(h.title||h.label);if(typeof l==='string'&&l.trim())return l.trim();}
   return KEY_I18N[o.key]?t(KEY_I18N[o.key]):o.key;
 }
@@ -145,12 +160,18 @@ function focusFieldIn(m,raw,cls,tT,dead,o){
   if(!g)return null;
   const op=(n)=>{if(n&&!n.open){n.open=true;sa(n,'open','');}},isB=(n)=>!!(n&&(ga(n,'data-collapsed')==='1'||n.inert===true||n.hasAttribute?.('inert'))),tn=(n)=>String(n?.tagName||'').toUpperCase();
   let bw=0;for(let p=g;p&&p!==m;p=p.parentElement||p.parentNode)if(isB(p)){bw=p;break;}
-  const tg=bw?(bw.previousElementSibling||bw.closest?.('[data-prism-group],[data-dock-section],.prism-card,.dock-card')||bw.parentElement||g):g;
+  let glowParent='';
+  if(bw&&ga(bw,'data-app-subparams')==='ambientGlowFx'){
+    const off=q(m,'[data-testid="prism-dock-ambientIntensity-0"]');
+    glowParent=off&&ga(off,'aria-pressed')==='true'?'ambientIntensity':'ambientGlowStyle';
+  }else if(s==='ambientGlowCustomHex'&&g.style?.display==='none')glowParent='ambientGlowColor';
+  const glowControl=glowParent&&q(m,`[data-prism-control="${glowParent}"]`);
+  const tg=glowControl|| (bw?(bw.previousElementSibling||bw.closest?.('[data-prism-group],[data-dock-section],.prism-card,.dock-card')||bw.parentElement||g):g);
   for(let p=tg;p&&p!==m;p=p.parentElement||p.parentNode)if(tn(p)==='DETAILS')op(p);
-  if(bw)try{o?.onBlockedParent?.(tg,g);}catch{}else op(q(g,'details'));
-  try{tg.scrollIntoView?.({behavior:'smooth',block:'center'});}catch{}
+  if(bw||glowControl)try{o?.onBlockedParent?.(tg,g);}catch{}else op(q(g,'details'));
+  try{tg.scrollIntoView?.({behavior:ga(m.closest?.('.prism-dock'),'data-motion')==='off'?'instant':'smooth',block:'center'});}catch{}
   tg.classList?.add?.(cls);
-  if(!bw)try{(/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(tn(tg))?tg:q(tg,'input:not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled]),[tabindex]'))?.focus?.();}catch{}
+  if(!bw||glowControl)try{(/^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(tn(tg))?tg:q(tg,'[aria-pressed="true"]:not([disabled])')||q(tg,'input:not([disabled]),select:not([disabled]),textarea:not([disabled]),button:not([disabled]):not(.dock-reset-btn),[tabindex]'))?.focus?.({preventScroll:true});}catch{}
   const id=setTimeout(()=>{tT?.delete?.(id);if(!dead?.())tg.classList?.remove?.(cls);},1800);tT?.add?.(id);return tg;
 }
 function resetModItem(R,o){
@@ -175,10 +196,10 @@ function resetModItem(R,o){
 }
 function renderSearch(R,m,q0){
   const{S,W,t,el,dv,bt,tabLbl:tL,hidSet,clrQ,reenable:re,switchTab:sw,setPinned:sP,empty,reg,ctx,isO,ALL_TABS}=R;
-  const{modules:ms}=reg(W),h=hidSet(S.config.hiddenDockTabs),p=[],qr=q0.trim().toLowerCase(),sc='dock-search-card';
+  const{modules:ms}=reg(W),h=hidSet(S.config.hiddenDockTabs),p=[],terms=q0.toLowerCase().trim().split(/\s+/),sc='dock-search-card';
   p.push({id:'dock:prismDockPinned',key:'prismDockPinned',fieldId:'prismDockPinned',tab:'system',subtab:'general',title:t('actPin'),sectionLabel:t('dockTitle'),keywords:['pin','dock','固定','置顶'],onRun:()=>{clrQ();sP(!S.pinned);}});
   for(const i of ALL_TABS){const x=isF(ms[i]?.getSearchItems)?(ms[i].getSearchItems(ctx)||[]):[];if(Array.isArray(x)&&x.length){for(const o of x)if(isO(o))p.push({...o,tab:o.tab||i,hiddenModule:h.has(o.tab||i)});}else if(h.has(i))p.push({id:`module-${i}`,tab:i,title:tL(i),desc:t('searchDisabledModule'),keywords:[i,tL(i)],hiddenModule:true});}
-  const hs=p.filter((o)=>{if(S.agyDockManaged&&o.managedHide)return false;const w=Array.isArray(o.keywords)?o.keywords:typeof o.keywords==='string'?[o.keywords]:[];return[o.title,o.label,o.desc,o.description,o.key,o.sectionLabel,o.section,o.tab,tL(o.tab),...w].filter(Boolean).join(' ').toLowerCase().includes(qr);});
+  const hs=p.filter((o)=>{if(S.agyDockManaged&&o.managedHide)return false;const w=Array.isArray(o.keywords)?o.keywords:typeof o.keywords==='string'?[o.keywords]:[];const text=[o.title,o.label,o.desc,o.description,o.key,o.sectionLabel,o.section,o.tab,tL(o.tab),...w].filter(Boolean).join(' ').toLowerCase();return terms.every(term=>text.includes(term));});
   if(!hs.length)return empty(t('searchNoMatch'));
   const l=dv('dock-search-results');
   for(const o of hs){
@@ -192,11 +213,11 @@ function renderSearch(R,m,q0){
 function renderModified(R,m){
   const{S,W,t,el,dv,bt,tabLbl:tL,gMod,switchTab:sw,empty,reg,ctx}=R,x=gMod(),dm='dock-modified-';
   if(!x.length)return empty(t('modifiedFilterEmpty'));
-  const l=dv(`${dm}list`),ms=reg(W).modules;
+  const l=dv(`${dm}list`),ms=reg(W).modules,items=new Map();
   for(const o of x){
-    const w=resolveModTitle(o,ms,ctx,t),fm=(v)=>formatModVal(t,S.lang,tL,o.key,v),d=fm(o.defVal),c=fm(o.current),rl=`${t('btnResetDefault')}: ${d}`;
+    const w=resolveModTitle(o,ms,ctx,t,items),fm=(v)=>formatModVal(t,S.lang,tL,o.key,v),d=fm(o.defVal),c=fm(o.current),rl=`${t('btnResetDefault')}: ${d}`;
     const rb=bt('dock-reset-btn',{title:rl,[AL]:`${t('btnResetDefault')} ${w}`,onClick:()=>{void resetModItem(R,o);}},el('span',{class:'dot-icon','aria-hidden':'true',text:'\u21ba'}));
-    sa(rb,'title',rl);l.appendChild(el('div',{class:`${dm}row`,'data-modified-key':o.key},el('div',{class:`${dm}info`,onClick:()=>{S.modifiedOnly=false;sw(o.tab,o.subtab||'',{highlightSection:o.key});}},el('div',{class:`${dm}key`,text:w}),el('div',{class:`${dm}diff`,text:`${tL(o.tab)} · ${d} \u2192 ${c}`})),rb));
+    sa(rb,'title',rl);l.appendChild(el('div',{class:`${dm}row`,'data-modified-key':o.key},bt(`${dm}info`,{onClick:()=>{S.modifiedOnly=false;sw(o.tab,o.subtab||'',{highlightSection:o.key});}},el('div',{class:`${dm}key`,text:w}),el('div',{class:`${dm}diff`,text:`${tL(o.tab)} · ${d} \u2192 ${c}`})),rb));
   }
   m.appendChild(l);
 }

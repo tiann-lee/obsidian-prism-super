@@ -317,10 +317,13 @@
       }
       if(fromDraw&&snap&&snap.size){
         const curSnap=snap;snap=null;
-        for(const[k,p]of curSnap){
-          if(now-p.ts>FLIP_TTL)continue;
-          const grp=findGrp(k,p.isSub),cur=grp?findAct(grp):null;
-          if(grp&&cur&&runFly(grp,cur,p,lv,0)===1)break;
+        // Match once per visible group instead of searching the full panel per snapshot.
+        for(const group of mn?.querySelectorAll?.(SEG_Q)||[]){
+          if(group.closest?.('details:not([open]),[inert]'))continue;
+          const previous=curSnap.get(gKey(group));
+          if(!previous||now-previous.ts>FLIP_TTL)continue;
+          const active=findAct(group);
+          if(active&&runFly(group,active,previous,lv,0)===1)break;
         }
       }
     };
@@ -442,7 +445,9 @@
       if(!gs.length)return;
       const m=new Map(),now=Date.now();
       for(let i=0;i<gs.length;i++){
-        const g=gs[i],a=findAct(g),b=a?readBox(g,a):null,k=b?gKey(g):'';
+        const g=gs[i];
+        if(g.closest?.('details:not([open]),[inert]'))continue;
+        const a=findAct(g),b=a?readBox(g,a):null,k=b?gKey(g):'';
         if(k)m.set(k,{key:k,isSub:!!cl(g,'contains','dock-subtabs'),x:b.x,y:b.y,w:b.w,h:b.h,ts:now});
       }
       snap=m.size?m:null;
